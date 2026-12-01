@@ -1,0 +1,22 @@
+{
+  "contract": "telar/decision-routing/proposal/v1",
+  "context_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+  "action": "relisten",
+  "candidate_id": "relisten-1",
+  "arguments": {
+    "route_preset": "deep"
+  },
+  "question_version": "telar/questions/v1",
+  "requested_model": "jev-1.13.0",
+  "actual_model": "jev-1.13.0",
+  "probabilities": {
+    "relisten-1": 0.72,
+    "sound-1": 0.18,
+    "stop": 0.1
+  },
+  "input_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+  "usage_tokens": 512,
+  "latency_ms": 843,
+  "abstained": false,
+  "error": null
+}

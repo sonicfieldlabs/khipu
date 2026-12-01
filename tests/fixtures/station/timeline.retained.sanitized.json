@@ -1,0 +1,3205 @@
+{
+  "contract": "telar/station-timeline/v1",
+  "session": {
+    "kind": "loop",
+    "id": "sanitized-retained-loop",
+    "key": "loop:sanitized-retained-loop"
+  },
+  "basis": "reconstructed_from_receipt",
+  "events": [
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_04027d785778e3fa762fb314",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_7b75863966c845276ba2758b"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_e2e603cc07b1e248003c2dad",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_04027d785778e3fa762fb314"
+      },
+      "position": 0
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_21c87c00c3c3c0f7da731b7f",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_6c5f7d9bd9daee02d439e23a"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_16cfc3ba7377e3f55fc6ff10",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_21c87c00c3c3c0f7da731b7f"
+      },
+      "position": 1
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_22148ba5cd77c1e80cd5fb0f",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_c3c394ff74cd4976c958b934"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_627a56d5beed87fc64b2d56e",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_22148ba5cd77c1e80cd5fb0f"
+      },
+      "position": 2
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_3c0c710d1915616721ab5188",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_362b2d8ebf0250f1ea293833"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_6a866ae224eea9b6308aa295",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_3c0c710d1915616721ab5188"
+      },
+      "position": 3
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_4b93800aef1324c52bcb9b2f",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_78e490a7042ff37ef62c7799"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_ea85f4160a7ce91d8b5e034d",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_4b93800aef1324c52bcb9b2f"
+      },
+      "position": 4
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_6bbd18033058f9ded1ac9192",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_c99e659ab61366f615d0c62e"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_8630e77c32078410844ba206",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_6bbd18033058f9ded1ac9192"
+      },
+      "position": 5
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_702bb60f00a0cc05206a5fd3",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_51a760813fc23f6384ae32fe"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_b911c92a457c0097bb6e2b01",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_702bb60f00a0cc05206a5fd3"
+      },
+      "position": 6
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_8a7dc9f21d4126054af02cb7",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_3713da7486eb9ea36b073640"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_423945b46759288b60a4a62f",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_8a7dc9f21d4126054af02cb7"
+      },
+      "position": 7
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_9920471e5b75c3a8ccf95a67",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_97509b8699cd515bee4cffe5"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_9625acbf2d185c3974c8044b",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_9920471e5b75c3a8ccf95a67"
+      },
+      "position": 8
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_b999fe53f2a965e1dce2240c",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_760ad80c017320c5c42aa54a"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "signal",
+        "source_kind": "library"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_b999fe53f2a965e1dce2240c"
+      },
+      "position": 9
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_ccc704957c1bcbcd77432291",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_5648df4d265a4c2158a98570"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_2b288db30bd5954b9c6ea367",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_ccc704957c1bcbcd77432291"
+      },
+      "position": 10
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_cdde487c7d7005888a56231d",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_ed4b083b76263b902468e322"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_bb5ccc8b45880d3376bbe0fc",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_cdde487c7d7005888a56231d"
+      },
+      "position": 11
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_e08194acdb13a1f6ee45418f",
+      "family": "program",
+      "kind": "program.started",
+      "actor": {
+        "role": "coordinator",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "loop",
+        "id": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "refs": {
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:14:34.701778+00:00"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "started",
+      "facts": {
+        "program_kind": "san_254637f72efcddb6a545bccb",
+        "cycles_planned": 2,
+        "steps_planned": 1,
+        "role": "custom",
+        "allow_generation": true,
+        "modulated": false
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_e08194acdb13a1f6ee45418f"
+      },
+      "position": 12
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_e39591ff6cec6c547da0ce8a",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_640274092559b2c4dfad69a4"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_6365303bed9ea24d18b78307",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_e39591ff6cec6c547da0ce8a"
+      },
+      "position": 13
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_ee72cc5e3dfae299cee02e35",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_56642279fce13d09bc99e016"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_7d0e930f1977b98566c6b4bc",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_ee72cc5e3dfae299cee02e35"
+      },
+      "position": 14
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_f15a8cc1b86e41d9d62f47d6",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_787c03d501d96cd121f2b2ad"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_ebd216f438f9da99121f5990",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_f15a8cc1b86e41d9d62f47d6"
+      },
+      "position": 15
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_f1fbbd59dc2c9b43b4443a0b",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_f5c9284dbb377d272803072a"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_4ce5113f521b209a3167e185",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_f1fbbd59dc2c9b43b4443a0b"
+      },
+      "position": 16
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_fce826d47afc68a9431b971c",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_8cc8046a0a21e417e8180d2f"
+      },
+      "order_at": "2026-09-24T02:14:34.701778+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_fdf59df7ee837f8a203a1de8",
+        "stub": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_fce826d47afc68a9431b971c"
+      },
+      "position": 17
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7eb49a4c42f01bbd149689ec",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_3fb8c479cd932ee9943d80e5"
+      },
+      "order_at": "2026-09-24T02:14:36.680220+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_760ad80c017320c5c42aa54a",
+        "target": "san_87863638c09b5fb6d558f1f4",
+        "edge_kind": "source",
+        "edge_type": "derivation",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7eb49a4c42f01bbd149689ec"
+      },
+      "position": 18
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_bbe161fe191a9c577c22646a",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_87863638c09b5fb6d558f1f4"
+      },
+      "order_at": "2026-09-24T02:14:36.680220+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "node_kind": "listening",
+        "stage": "complete",
+        "model": "san_c1c58eabfe7be8974c54ff9f"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_bbe161fe191a9c577c22646a"
+      },
+      "position": 19
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_c390f4a63ed5aca531331eb9",
+      "family": "signal",
+      "kind": "run.admitted",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:14:36.680220+00:00"
+      },
+      "order_at": "2026-09-24T02:14:36.680220+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "admitted",
+      "facts": {
+        "source_kind": "library",
+        "route_preset": "san_fbb7b5bf4ca348eeeebf8cc3",
+        "window_seconds": 10.0,
+        "retention_mode": "san_1daf82f62247f3a1d148c2d8",
+        "reasoning": false,
+        "initiator_class": "san_a394571d6072e1ab5d568d08"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_c390f4a63ed5aca531331eb9"
+      },
+      "position": 20
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_35bc7fee87d77b9303894227",
+      "family": "signal",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:14:36.684298+00:00"
+      },
+      "order_at": "2026-09-24T02:14:36.684298+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "source",
+        "latency_ms": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_35bc7fee87d77b9303894227"
+      },
+      "position": 21
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_f5593d20f3d8bc066f71ef42",
+      "family": "listening",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:53.435122+00:00"
+      },
+      "order_at": "2026-09-24T02:15:53.435122+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "listening",
+        "latency_ms": 76750
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_f5593d20f3d8bc066f71ef42"
+      },
+      "position": 22
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_c3d5c830a56048fca2b030d3",
+      "family": "memory",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:53.473336+00:00"
+      },
+      "order_at": "2026-09-24T02:15:53.473336+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "memory",
+        "latency_ms": 36
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_c3d5c830a56048fca2b030d3"
+      },
+      "position": 23
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_34ac2930deb6a7651fac4067",
+      "family": "reasoning",
+      "kind": "path.started",
+      "actor": {
+        "role": "reasoner",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b3cb98e3f28037a3fcfaf978"
+      },
+      "refs": {
+        "chain": "san_b3cb98e3f28037a3fcfaf978",
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "record": "san_a99b988edfa7d068a3dc1474",
+        "parent_chain": "san_daada7d645e9592af3886895"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:53.475177+00:00"
+      },
+      "order_at": "2026-09-24T02:15:53.475177+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "started",
+      "facts": {
+        "origin": "san_0fcd568a5cb9bdb4677b6935",
+        "source_kind": "library",
+        "subject_generated": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_34ac2930deb6a7651fac4067"
+      },
+      "position": 24
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_533f51ff0c9aa39e9c601e2c",
+      "family": "listening",
+      "kind": "listening.account_retained",
+      "actor": {
+        "role": "route",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_b67cee143faf62bd902c010c",
+          "model": "san_7ab70e7fea2356d6f583e69f"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "record": "san_a99b988edfa7d068a3dc1474"
+      },
+      "clock": {
+        "kind": "ingestion",
+        "at": "2026-09-24T02:15:53Z"
+      },
+      "order_at": "2026-09-24T02:15:53Z",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "passes": 1,
+        "models": [
+          "san_7ab70e7fea2356d6f583e69f"
+        ],
+        "listening_count": 4,
+        "absence_count": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_533f51ff0c9aa39e9c601e2c"
+      },
+      "position": 25
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_545f49ae113a81639693ce55",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_a783c7db55a9662da6503838"
+      },
+      "order_at": "2026-09-24T02:15:53Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_760ad80c017320c5c42aa54a",
+        "target": "san_9e6e2fd576b50280aba50026",
+        "edge_kind": "source_reference",
+        "edge_type": "source_input",
+        "traffic_type": "audio",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_545f49ae113a81639693ce55"
+      },
+      "position": 26
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7a0e1e10c75a152c677e55b3",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_28f102dee257ee7ee307da44"
+      },
+      "order_at": "2026-09-24T02:15:53Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_87863638c09b5fb6d558f1f4",
+        "target": "san_9e6e2fd576b50280aba50026",
+        "edge_kind": "listened",
+        "edge_type": "derivation",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7a0e1e10c75a152c677e55b3"
+      },
+      "position": 27
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_d70cdd1f43a7563e87f127bb",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_9e6e2fd576b50280aba50026"
+      },
+      "order_at": "2026-09-24T02:15:53Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_a99b988edfa7d068a3dc1474",
+        "accounts": 4,
+        "listeners": 1,
+        "absences": 1,
+        "disagreements": 0,
+        "source_kind": "imported"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_d70cdd1f43a7563e87f127bb"
+      },
+      "position": 28
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_dbb5d686275c07c6a42f217c",
+      "family": "memory",
+      "kind": "memory.record_retained",
+      "actor": {
+        "role": "memory"
+      },
+      "subject": {
+        "owner": "akousmata",
+        "kind": "record",
+        "id": "san_a99b988edfa7d068a3dc1474"
+      },
+      "refs": {
+        "record": "san_a99b988edfa7d068a3dc1474"
+      },
+      "clock": {
+        "kind": "ingestion",
+        "at": "2026-09-24T02:15:53Z"
+      },
+      "order_at": "2026-09-24T02:15:53Z",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "facts": {
+        "listening_count": 4,
+        "distinct_listeners": 1,
+        "disagreement_count": 0,
+        "honest_absence_count": 1,
+        "source_type": "imported",
+        "ordinal": 66
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_dbb5d686275c07c6a42f217c"
+      },
+      "position": 29
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7a0c758c012b02efe13a800c",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_afab5a5bccde35be5fb07c19"
+      },
+      "order_at": "2026-09-24T02:15:54.838447+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_9e6e2fd576b50280aba50026",
+        "target": "san_7d77dacdf28bb294523cf006",
+        "edge_kind": "attention",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7a0c758c012b02efe13a800c"
+      },
+      "position": 30
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_a290bd760a80572f0e7a7c83",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_7d77dacdf28bb294523cf006"
+      },
+      "order_at": "2026-09-24T02:15:54.838447+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "node_kind": "attention",
+        "provider": "san_6c621d1a05138a7888d37d92"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_a290bd760a80572f0e7a7c83"
+      },
+      "position": 31
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_b55867eea6281be982ebb36b",
+      "family": "reasoning",
+      "kind": "reasoning.decision_requested",
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b3cb98e3f28037a3fcfaf978"
+      },
+      "basis": "reconstructed_from_receipt",
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_b55867eea6281be982ebb36b"
+      },
+      "order_at": "2026-09-24T02:15:54.838447+00:00",
+      "order_basis": "native_clock",
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:54.838447+00:00"
+      },
+      "position": 32,
+      "status": "withheld",
+      "disclosure": "san_d6461ef27699a9005f741b07"
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7d9986698048cddf0c0b6a0e",
+      "family": "reasoning",
+      "kind": "reasoning.decision_completed",
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b3cb98e3f28037a3fcfaf978"
+      },
+      "basis": "reconstructed_from_receipt",
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7d9986698048cddf0c0b6a0e"
+      },
+      "order_at": "2026-09-24T02:15:57.297502+00:00",
+      "order_basis": "native_clock",
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:57.297502+00:00"
+      },
+      "position": 33,
+      "status": "withheld",
+      "disclosure": "san_d6461ef27699a9005f741b07"
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_864edf33ef654b9482adceed",
+      "family": "routing",
+      "kind": "routing.admitted",
+      "actor": {
+        "role": "router",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_6c621d1a05138a7888d37d92"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b3cb98e3f28037a3fcfaf978"
+      },
+      "refs": {
+        "chain": "san_b3cb98e3f28037a3fcfaf978",
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "decision": "san_7e27e402038a75dc8365d015"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:57.335818+00:00"
+      },
+      "order_at": "2026-09-24T02:15:57.335818+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "admitted",
+      "facts": {
+        "action": "san_6c45cb72a36e63d522aa54ed",
+        "is_authorizing": false,
+        "initiator_class": "san_734b16fef3c7a575c578527a"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_864edf33ef654b9482adceed"
+      },
+      "position": 34
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_99d08cefa2002aaa67c40be5",
+      "family": "reasoning",
+      "kind": "path.ended",
+      "actor": {
+        "role": "reasoner",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b3cb98e3f28037a3fcfaf978"
+      },
+      "refs": {
+        "chain": "san_b3cb98e3f28037a3fcfaf978",
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:57.336636+00:00"
+      },
+      "order_at": "2026-09-24T02:15:57.336636+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "has_error": false,
+        "records": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_99d08cefa2002aaa67c40be5"
+      },
+      "position": 35
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_5330c97152f1d00b6c5734ba",
+      "family": "reasoning",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:15:57.370976+00:00"
+      },
+      "order_at": "2026-09-24T02:15:57.370976+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "reasoning",
+        "latency_ms": 3897
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_5330c97152f1d00b6c5734ba"
+      },
+      "position": 36
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_1011f17386c1ce057fe68694",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_f028865a601801317e0f30ce"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_5648df4d265a4c2158a98570",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_1011f17386c1ce057fe68694"
+      },
+      "position": 37
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_1552fe4d81501aa1c9871134",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_0a9a496a6a6e94b05e0b3242"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_51a760813fc23f6384ae32fe",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_1552fe4d81501aa1c9871134"
+      },
+      "position": 38
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_16df5c175f184ea5e0923468",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_b1ace2591f2b146fce078c2a"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_c99e659ab61366f615d0c62e",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_16df5c175f184ea5e0923468"
+      },
+      "position": 39
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_1dde4bf425c71bf689a51adb",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_f63b7272f37db3297dea8071"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_ed4b083b76263b902468e322",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_1dde4bf425c71bf689a51adb"
+      },
+      "position": 40
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_2554958a6505554606c919f3",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_a5d34311e0b1243ce843fe43"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_c3c394ff74cd4976c958b934",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_2554958a6505554606c919f3"
+      },
+      "position": 41
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_3aea3d8ce8a0ef47a893968f",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_a768d4fe42ce74a234758874"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "sound",
+        "sound_id": "san_61ce2a1b615b38fff79d2599",
+        "sound_kind": "generated",
+        "provider": "san_5311708c9cc1f41744a537df",
+        "duration": 10.0,
+        "model": "san_201a7abfb80a2604a3dcabec"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_3aea3d8ce8a0ef47a893968f"
+      },
+      "position": 42
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_420737c080daf3470b47780f",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_f3cea284e2b8157f6ca53ab1"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_f5c9284dbb377d272803072a",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_420737c080daf3470b47780f"
+      },
+      "position": 43
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_4737ec60ced0c5bc4f0da4d4",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_ae87db6c02e942cd4776e7df"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_56642279fce13d09bc99e016",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_4737ec60ced0c5bc4f0da4d4"
+      },
+      "position": 44
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_4ca3ffa13635f7110c8d6023",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_ab27585ecb901243cfb3ac78"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_7b75863966c845276ba2758b",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_4ca3ffa13635f7110c8d6023"
+      },
+      "position": 45
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_509470abcb0a573d4b4bd224",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_77676855b5960565fa267ac3"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_8cc8046a0a21e417e8180d2f",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_509470abcb0a573d4b4bd224"
+      },
+      "position": 46
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_50bf64e7c10911f0a46b1113",
+      "family": "sounding",
+      "kind": "sounding.rendered",
+      "actor": {
+        "role": "generator",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_5311708c9cc1f41744a537df",
+          "model": "san_201a7abfb80a2604a3dcabec"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "sound": "san_61ce2a1b615b38fff79d2599"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:16:20.317406+00:00"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "rendered",
+      "facts": {
+        "duration_seconds": 10.0,
+        "sound_kind": "generated",
+        "sound_role": "output"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_50bf64e7c10911f0a46b1113"
+      },
+      "position": 47
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_613b4cce490aa5e1c95b52d4",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_e53aab9f3081d7c0cba29eea"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_787c03d501d96cd121f2b2ad",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_613b4cce490aa5e1c95b52d4"
+      },
+      "position": 48
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_829d9617f8149a07161c1c3c",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_d37dd29d40cc1b037e723c1c"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_6c5f7d9bd9daee02d439e23a",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_829d9617f8149a07161c1c3c"
+      },
+      "position": 49
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_9464dd17b006517673c74b0f",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_e9f82476d24dde6021615348"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_362b2d8ebf0250f1ea293833",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_9464dd17b006517673c74b0f"
+      },
+      "position": 50
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_bb05c3104005d86e94c8bf2b",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_b367b3ceeb53387876559db3"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_78e490a7042ff37ef62c7799",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_bb05c3104005d86e94c8bf2b"
+      },
+      "position": 51
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_c2c8befef0cc9cc8f18c296d",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_8f7b741ae10f6167659c9cf4"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_640274092559b2c4dfad69a4",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_c2c8befef0cc9cc8f18c296d"
+      },
+      "position": 52
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_d1d18197cef8aa9a5ae80071",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_97f1f506961a7e7e5cd752f1"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_97509b8699cd515bee4cffe5",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_d1d18197cef8aa9a5ae80071"
+      },
+      "position": 53
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_e663449653e5ea22666ba767",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_d11420ca21f74e22399d0de1"
+      },
+      "order_at": "2026-09-24T02:16:20.317406+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_3713da7486eb9ea36b073640",
+        "target": "san_a768d4fe42ce74a234758874",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_e663449653e5ea22666ba767"
+      },
+      "position": 54
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_0447efd43fc88f16647a9ee4",
+      "family": "sounding",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:16:43.966241+00:00"
+      },
+      "order_at": "2026-09-24T02:16:43.966241+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "generation",
+        "latency_ms": 46594
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_0447efd43fc88f16647a9ee4"
+      },
+      "position": 55
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_f0fd1749b22f80f3912e5758",
+      "family": "sounding",
+      "kind": "sounding.job_submitted",
+      "actor": {
+        "role": "generator",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_5311708c9cc1f41744a537df",
+          "model": "san_201a7abfb80a2604a3dcabec"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "job": "san_bd687f91ef28eb57c082218f"
+      },
+      "order_at": "2026-09-24T02:16:43.966241+00:00",
+      "order_basis": "parent_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "queued",
+      "facts": {
+        "mode": "san_24e7d8a1aa331005bb9311bb"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_f0fd1749b22f80f3912e5758"
+      },
+      "position": 56
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_b14ac5eb748cd81cb7334f9e",
+      "family": "transport",
+      "kind": "run.complete",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_daada7d645e9592af3886895"
+      },
+      "refs": {
+        "run": "san_daada7d645e9592af3886895",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:16:52.434360+00:00"
+      },
+      "order_at": "2026-09-24T02:16:52.434360+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "has_error": false,
+        "recovered": false
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_b14ac5eb748cd81cb7334f9e"
+      },
+      "position": 57
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_e346357c10e4fe2b58f3c69f",
+      "family": "program",
+      "kind": "program.step",
+      "actor": {
+        "role": "coordinator",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "loop",
+        "id": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "refs": {
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "run": "san_daada7d645e9592af3886895",
+        "record": "san_a99b988edfa7d068a3dc1474"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:16:52.491571+00:00"
+      },
+      "order_at": "2026-09-24T02:16:52.491571+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "event_family": "san_acba25512100f80b56fc3ccd",
+        "cycle": 1,
+        "step": 1,
+        "index_convention": "san_b23a6a8439c0dde5515893e7"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_e346357c10e4fe2b58f3c69f"
+      },
+      "position": 58
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_048cf7c769660a1f3de8d826",
+      "family": "signal",
+      "kind": "run.admitted",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:17:01.411253+00:00"
+      },
+      "order_at": "2026-09-24T02:17:01.411253+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "admitted",
+      "facts": {
+        "source_kind": "library",
+        "route_preset": "san_fbb7b5bf4ca348eeeebf8cc3",
+        "window_seconds": 10.0,
+        "retention_mode": "san_1daf82f62247f3a1d148c2d8",
+        "reasoning": false,
+        "initiator_class": "san_a394571d6072e1ab5d568d08"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_048cf7c769660a1f3de8d826"
+      },
+      "position": 59
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_6cb2d1aa910757c50f5b0cb2",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_fa92a901ebb90269a96246ce"
+      },
+      "order_at": "2026-09-24T02:17:01.411253+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_760ad80c017320c5c42aa54a",
+        "target": "san_1a60d603c91ed790fbb98044",
+        "edge_kind": "source",
+        "edge_type": "derivation",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_6cb2d1aa910757c50f5b0cb2"
+      },
+      "position": 60
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7513e990f27915dd91454657",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_1059d7009cbfba92f9da2563"
+      },
+      "order_at": "2026-09-24T02:17:01.411253+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_87863638c09b5fb6d558f1f4",
+        "target": "san_1a60d603c91ed790fbb98044",
+        "edge_kind": "execution_order",
+        "edge_type": "execution_succession",
+        "traffic_type": "control",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7513e990f27915dd91454657"
+      },
+      "position": 61
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_adcbfba0d52fcc9f0ba422d7",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_1a60d603c91ed790fbb98044"
+      },
+      "order_at": "2026-09-24T02:17:01.411253+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "node_kind": "listening",
+        "stage": "complete",
+        "model": "san_c1c58eabfe7be8974c54ff9f"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_adcbfba0d52fcc9f0ba422d7"
+      },
+      "position": 62
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_a0267e525dfbaebac9e92d9f",
+      "family": "signal",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:17:01.415141+00:00"
+      },
+      "order_at": "2026-09-24T02:17:01.415141+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "source",
+        "latency_ms": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_a0267e525dfbaebac9e92d9f"
+      },
+      "position": 63
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_52d57cc126cfb1e61cb3754e",
+      "family": "listening",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:17:58.520576+00:00"
+      },
+      "order_at": "2026-09-24T02:17:58.520576+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "listening",
+        "latency_ms": 57105
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_52d57cc126cfb1e61cb3754e"
+      },
+      "position": 64
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_88a74e25658120cc059ddb3a",
+      "family": "memory",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:17:58.556691+00:00"
+      },
+      "order_at": "2026-09-24T02:17:58.556691+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "memory",
+        "latency_ms": 35
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_88a74e25658120cc059ddb3a"
+      },
+      "position": 65
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_ba6ceb8669c1324204b6fd32",
+      "family": "reasoning",
+      "kind": "path.started",
+      "actor": {
+        "role": "reasoner",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b5c0006fdb78b1c008d86ef1"
+      },
+      "refs": {
+        "chain": "san_b5c0006fdb78b1c008d86ef1",
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "record": "san_7d3aad944457473b405fb510",
+        "parent_chain": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:17:58.558934+00:00"
+      },
+      "order_at": "2026-09-24T02:17:58.558934+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "started",
+      "facts": {
+        "origin": "san_0fcd568a5cb9bdb4677b6935",
+        "source_kind": "library",
+        "subject_generated": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_ba6ceb8669c1324204b6fd32"
+      },
+      "position": 66
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_0aed3055872d579af8cf50f7",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_cfc9000e48063d0588055927"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_9e6e2fd576b50280aba50026",
+        "target": "san_999920a1736e6b2168dc3b7d",
+        "edge_kind": "shared_label",
+        "edge_type": "interpretive",
+        "traffic_type": "context",
+        "edge_basis": "derived"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_0aed3055872d579af8cf50f7"
+      },
+      "position": 67
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_281abfa8893cbe75c5ed5154",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_d6d24902b9e4ed4168784887"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_760ad80c017320c5c42aa54a",
+        "target": "san_999920a1736e6b2168dc3b7d",
+        "edge_kind": "source_reference",
+        "edge_type": "source_input",
+        "traffic_type": "audio",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_281abfa8893cbe75c5ed5154"
+      },
+      "position": 68
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_5df8f47565967a713f0d2a5b",
+      "family": "listening",
+      "kind": "listening.account_retained",
+      "actor": {
+        "role": "route",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_b67cee143faf62bd902c010c",
+          "model": "san_7ab70e7fea2356d6f583e69f"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "record": "san_7d3aad944457473b405fb510"
+      },
+      "clock": {
+        "kind": "ingestion",
+        "at": "2026-09-24T02:17:58Z"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "passes": 1,
+        "models": [
+          "san_7ab70e7fea2356d6f583e69f"
+        ],
+        "listening_count": 4,
+        "absence_count": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_5df8f47565967a713f0d2a5b"
+      },
+      "position": 69
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_90804244d4161c9183c14069",
+      "family": "memory",
+      "kind": "memory.record_retained",
+      "actor": {
+        "role": "memory"
+      },
+      "subject": {
+        "owner": "akousmata",
+        "kind": "record",
+        "id": "san_7d3aad944457473b405fb510"
+      },
+      "refs": {
+        "record": "san_7d3aad944457473b405fb510"
+      },
+      "clock": {
+        "kind": "ingestion",
+        "at": "2026-09-24T02:17:58Z"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "facts": {
+        "listening_count": 4,
+        "distinct_listeners": 1,
+        "disagreement_count": 0,
+        "honest_absence_count": 1,
+        "source_type": "imported",
+        "ordinal": 67
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_90804244d4161c9183c14069"
+      },
+      "position": 70
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_d6fddb38b0695ec4ef888022",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_999920a1736e6b2168dc3b7d"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "memory",
+        "record_id": "san_7d3aad944457473b405fb510",
+        "accounts": 4,
+        "listeners": 1,
+        "absences": 1,
+        "disagreements": 0,
+        "source_kind": "imported"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_d6fddb38b0695ec4ef888022"
+      },
+      "position": 71
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_dad4a53f48f64a3f0f4a68b8",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_869e3e5bf0425f3ef09adae7"
+      },
+      "order_at": "2026-09-24T02:17:58Z",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_1a60d603c91ed790fbb98044",
+        "target": "san_999920a1736e6b2168dc3b7d",
+        "edge_kind": "listened",
+        "edge_type": "derivation",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_dad4a53f48f64a3f0f4a68b8"
+      },
+      "position": 72
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_6f6c2ecc36a5d4456ca9a1b5",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_e6fa6e8dc6bba0e8352c46dc"
+      },
+      "order_at": "2026-09-24T02:18:06.595753+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_999920a1736e6b2168dc3b7d",
+        "target": "san_f8f7d645521ac2382aa4e1fc",
+        "edge_kind": "attention",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_6f6c2ecc36a5d4456ca9a1b5"
+      },
+      "position": 73
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_77c2a91cab2e39076246a0a1",
+      "family": "reasoning",
+      "kind": "reasoning.decision_requested",
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b5c0006fdb78b1c008d86ef1"
+      },
+      "basis": "reconstructed_from_receipt",
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_77c2a91cab2e39076246a0a1"
+      },
+      "order_at": "2026-09-24T02:18:06.595753+00:00",
+      "order_basis": "native_clock",
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:06.595753+00:00"
+      },
+      "position": 74,
+      "status": "withheld",
+      "disclosure": "san_d6461ef27699a9005f741b07"
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_d607fba6709547855b8d48d6",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_f8f7d645521ac2382aa4e1fc"
+      },
+      "order_at": "2026-09-24T02:18:06.595753+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "node_kind": "attention",
+        "provider": "san_6c621d1a05138a7888d37d92"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_d607fba6709547855b8d48d6"
+      },
+      "position": 75
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_d83dba00692b6b164915bc8f",
+      "family": "reasoning",
+      "kind": "reasoning.decision_completed",
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b5c0006fdb78b1c008d86ef1"
+      },
+      "basis": "reconstructed_from_receipt",
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_d83dba00692b6b164915bc8f"
+      },
+      "order_at": "2026-09-24T02:18:08.102862+00:00",
+      "order_basis": "native_clock",
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:08.102862+00:00"
+      },
+      "position": 76,
+      "status": "withheld",
+      "disclosure": "san_d6461ef27699a9005f741b07"
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_40dc0848321ecad7bcb124ba",
+      "family": "routing",
+      "kind": "routing.admitted",
+      "actor": {
+        "role": "router",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_6c621d1a05138a7888d37d92"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b5c0006fdb78b1c008d86ef1"
+      },
+      "refs": {
+        "chain": "san_b5c0006fdb78b1c008d86ef1",
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "decision": "san_a9ea1f68c9ee1b0fb0513d39"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:08.368428+00:00"
+      },
+      "order_at": "2026-09-24T02:18:08.368428+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "admitted",
+      "facts": {
+        "action": "san_6c45cb72a36e63d522aa54ed",
+        "is_authorizing": false,
+        "initiator_class": "san_734b16fef3c7a575c578527a"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_40dc0848321ecad7bcb124ba"
+      },
+      "position": 77
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_226aec90862e09b333a4f6c1",
+      "family": "reasoning",
+      "kind": "path.ended",
+      "actor": {
+        "role": "reasoner",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "attention",
+        "id": "san_b5c0006fdb78b1c008d86ef1"
+      },
+      "refs": {
+        "chain": "san_b5c0006fdb78b1c008d86ef1",
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:08.369540+00:00"
+      },
+      "order_at": "2026-09-24T02:18:08.369540+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "has_error": false,
+        "records": 1
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_226aec90862e09b333a4f6c1"
+      },
+      "position": 78
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_b093a4af3fe5d0e0c4808c72",
+      "family": "reasoning",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:08.406371+00:00"
+      },
+      "order_at": "2026-09-24T02:18:08.406371+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "reasoning",
+        "latency_ms": 9849
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_b093a4af3fe5d0e0c4808c72"
+      },
+      "position": 79
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_067917933fc71ceb56cf0d5c",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_31cbeacd7c573dbb540a9694"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_c99e659ab61366f615d0c62e",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_067917933fc71ceb56cf0d5c"
+      },
+      "position": 80
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_0a5e279ebd671268e144dd78",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_fc38cbbc6cd719cfe7a23d26"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_78e490a7042ff37ef62c7799",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_0a5e279ebd671268e144dd78"
+      },
+      "position": 81
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_3545e9af08c3cdf565c28ff0",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_de981146a9b74e106f922363"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_ed4b083b76263b902468e322",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_3545e9af08c3cdf565c28ff0"
+      },
+      "position": 82
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_36937b9ba56abfc56a430940",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_364c73b47e99bedc3472143b"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_97509b8699cd515bee4cffe5",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_36937b9ba56abfc56a430940"
+      },
+      "position": 83
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_39de3f6965b27722f1441149",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_b6340ae06d972e03b30012f3"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_6c5f7d9bd9daee02d439e23a",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_39de3f6965b27722f1441149"
+      },
+      "position": 84
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_434c43c77e54e7f27f7d505e",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_880b9752dc5aa84d20e7f85a"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_8cc8046a0a21e417e8180d2f",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_434c43c77e54e7f27f7d505e"
+      },
+      "position": 85
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_44c21bc6d97f079e1c7163c2",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_456fe60824e3f8f59b4dea08"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_c3c394ff74cd4976c958b934",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_44c21bc6d97f079e1c7163c2"
+      },
+      "position": 86
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_4a1e0442c65950655e893809",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_db31e0b1dddc14eb4f3750dc"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_3713da7486eb9ea36b073640",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_4a1e0442c65950655e893809"
+      },
+      "position": 87
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_4adf3c4e800e1c1c29ca4476",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_0ca911829b6755219fd0cbda"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_56642279fce13d09bc99e016",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_4adf3c4e800e1c1c29ca4476"
+      },
+      "position": 88
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_69527fa0b1c4b23507c52a92",
+      "family": "graph",
+      "kind": "graph.node_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_node",
+        "id": "san_935fe327c6192d5821c8744d"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "retained",
+      "facts": {
+        "node_kind": "sound",
+        "sound_id": "san_354e750be0aa02ec09e46b9f",
+        "sound_kind": "generated",
+        "provider": "san_5311708c9cc1f41744a537df",
+        "duration": 10.0,
+        "model": "san_201a7abfb80a2604a3dcabec"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_69527fa0b1c4b23507c52a92"
+      },
+      "position": 89
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_7929dd1a51eb5e5b81f77201",
+      "family": "sounding",
+      "kind": "sounding.rendered",
+      "actor": {
+        "role": "generator",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_5311708c9cc1f41744a537df",
+          "model": "san_201a7abfb80a2604a3dcabec"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "sound": "san_354e750be0aa02ec09e46b9f"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:18:32.411901+00:00"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "rendered",
+      "facts": {
+        "duration_seconds": 10.0,
+        "sound_kind": "generated",
+        "sound_role": "output"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_7929dd1a51eb5e5b81f77201"
+      },
+      "position": 90
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_87cf0026146eb93fa1dbee06",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_9ab5e273adaecfdab5b57771"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_787c03d501d96cd121f2b2ad",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_87cf0026146eb93fa1dbee06"
+      },
+      "position": 91
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_a17699423782210f2e4c3f0d",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_557d91c9d2e44400f4d8a2b5"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_f5c9284dbb377d272803072a",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_a17699423782210f2e4c3f0d"
+      },
+      "position": 92
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_c8290c97a9560b7eb033aa39",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_a9158d5a286c44008fa55b7c"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_51a760813fc23f6384ae32fe",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_c8290c97a9560b7eb033aa39"
+      },
+      "position": 93
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_e685f69a8bad90f246b26076",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_0e8be781d1f45b82067b56c6"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_5648df4d265a4c2158a98570",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_e685f69a8bad90f246b26076"
+      },
+      "position": 94
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_ee600c10049493b8aec9efd6",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_0dffc109ca0e2664ff2c8203"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_7b75863966c845276ba2758b",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_ee600c10049493b8aec9efd6"
+      },
+      "position": 95
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_f24d7f5f9c40c34701e8cf12",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_bfd5e38aaeda161c3eed7cd7"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_362b2d8ebf0250f1ea293833",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_f24d7f5f9c40c34701e8cf12"
+      },
+      "position": 96
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_fdf7d439f0d8b9360870c32c",
+      "family": "graph",
+      "kind": "graph.edge_added",
+      "subject": {
+        "owner": "telar",
+        "kind": "graph_edge",
+        "id": "san_2639f07ca0f9d50f0f472465"
+      },
+      "order_at": "2026-09-24T02:18:32.411901+00:00",
+      "order_basis": "derived_from_related_receipt",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "source": "san_640274092559b2c4dfad69a4",
+        "target": "san_935fe327c6192d5821c8744d",
+        "edge_kind": "influence",
+        "edge_type": "account_context",
+        "traffic_type": "context",
+        "edge_basis": "recorded"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_fdf7d439f0d8b9360870c32c"
+      },
+      "position": 97
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_1fe43357c787d51e5fbc9a2b",
+      "family": "sounding",
+      "kind": "sounding.job_submitted",
+      "actor": {
+        "role": "generator",
+        "lane": "san_93c4d64a4743bde5d64176df",
+        "deployment": {
+          "provider": "san_5311708c9cc1f41744a537df",
+          "model": "san_201a7abfb80a2604a3dcabec"
+        }
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "job": "san_654e33431f20c5e7fb4e8764"
+      },
+      "order_at": "2026-09-24T02:19:19.147643+00:00",
+      "order_basis": "parent_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "queued",
+      "facts": {
+        "mode": "san_24e7d8a1aa331005bb9311bb"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_1fe43357c787d51e5fbc9a2b"
+      },
+      "position": 98
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_28071c27709694fc5890b2ea",
+      "family": "sounding",
+      "kind": "run.stage_completed",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:19:19.147643+00:00"
+      },
+      "order_at": "2026-09-24T02:19:19.147643+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "stage": "generation",
+        "latency_ms": 70739
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_28071c27709694fc5890b2ea"
+      },
+      "position": 99
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_6dc6526d99b7f01ce2e1cd77",
+      "family": "transport",
+      "kind": "run.complete",
+      "actor": {
+        "role": "listener",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "run",
+        "id": "san_21d10497f049e5a0fb8a7d59"
+      },
+      "refs": {
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:19:36.855021+00:00"
+      },
+      "order_at": "2026-09-24T02:19:36.855021+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "has_error": false,
+        "recovered": false
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_6dc6526d99b7f01ce2e1cd77"
+      },
+      "position": 100
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_5be4b5e847849f33070c6ca3",
+      "family": "program",
+      "kind": "program.step",
+      "actor": {
+        "role": "coordinator",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "loop",
+        "id": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "refs": {
+        "program": "san_7fd9d3a3a50cc98fa5d204ad",
+        "run": "san_21d10497f049e5a0fb8a7d59",
+        "record": "san_7d3aad944457473b405fb510"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:19:36.954459+00:00"
+      },
+      "order_at": "2026-09-24T02:19:36.954459+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "event_family": "san_acba25512100f80b56fc3ccd",
+        "cycle": 2,
+        "step": 1,
+        "index_convention": "san_b23a6a8439c0dde5515893e7"
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_5be4b5e847849f33070c6ca3"
+      },
+      "position": 101
+    },
+    {
+      "contract": "telar/station-event/v1",
+      "id": "ev_c2f62815dc9c90cda15486c7",
+      "family": "program",
+      "kind": "program.ended",
+      "actor": {
+        "role": "coordinator",
+        "lane": "san_93c4d64a4743bde5d64176df"
+      },
+      "subject": {
+        "owner": "telar",
+        "kind": "loop",
+        "id": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "refs": {
+        "program": "san_7fd9d3a3a50cc98fa5d204ad"
+      },
+      "clock": {
+        "kind": "execution",
+        "at": "2026-09-24T02:19:36.956331+00:00"
+      },
+      "order_at": "2026-09-24T02:19:36.956331+00:00",
+      "order_basis": "native_clock",
+      "basis": "reconstructed_from_receipt",
+      "status": "complete",
+      "facts": {
+        "cycle": 2,
+        "step": 1,
+        "runs": 2,
+        "has_stopping_reason": true
+      },
+      "evidence": {
+        "store": "sanitized retained trace",
+        "locator": "ev_c2f62815dc9c90cda15486c7"
+      },
+      "position": 102
+    }
+  ],
+  "counts": {
+    "signal": 4,
+    "listening": 4,
+    "processing": 0,
+    "reasoning": 10,
+    "routing": 2,
+    "memory": 4,
+    "graph": 67,
+    "sounding": 6,
+    "program": 4,
+    "swarm": 0,
+    "modulation": 0,
+    "transport": 2,
+    "events": 103,
+    "records": 2,
+    "sounds": 2,
+    "failures": 0,
+    "runs": 2,
+    "programs": 1,
+    "attention_paths": 2,
+    "discoveries": 0
+  },
+  "lanes": [
+    {
+      "lane": "san_93c4d64a4743bde5d64176df",
+      "role": "listener",
+      "program": "san_7fd9d3a3a50cc98fa5d204ad"
+    }
+  ],
+  "boundaries": [],
+  "problems": [],
+  "limits": {},
+  "cannot_establish": [
+    "Sanitized retained package trace; replay parity does not qualify live producers."
+  ],
+  "session_totals": {
+    "signal": 4,
+    "listening": 4,
+    "processing": 0,
+    "reasoning": 10,
+    "routing": 2,
+    "memory": 4,
+    "graph": 67,
+    "sounding": 6,
+    "program": 4,
+    "swarm": 0,
+    "modulation": 0,
+    "transport": 2,
+    "events": 103,
+    "runs": 2,
+    "programs": 1,
+    "attention_paths": 2,
+    "discoveries": 0,
+    "records": 2,
+    "sounds": 2,
+    "failures": 0
+  },
+  "counts_scope": "returned_view"
+}

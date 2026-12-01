@@ -1,0 +1,45 @@
+operator_root = "/absolute/private/path/centaur-station"
+trial_root = "/absolute/private/path/centaur-station/trial"
+khipu_checkout = "/absolute/path/to/khipu"
+oida_checkout = "/absolute/path/to/oida"
+germ_checkout = "/absolute/path/to/germ"
+akousmata_checkout = "/absolute/path/to/akousmata"
+python = "/absolute/path/to/python"
+khipu_python = "/absolute/path/to/khipu/.venv/bin/python"
+oida_python = "/absolute/path/to/oida/.venv/bin/python"
+germ_python = "/absolute/path/to/germ/.venv/bin/python"
+akousmata_python = "/absolute/path/to/akousmata/.venv/bin/python"
+
+# The admitted local planner is optional: `planning_config` (its deployment manifest) with
+# `[ports] planner`. Its admission names the worker it evaluated by its path, so when Oída runs
+# from another checkout the planner is still served from the admitted one:
+# planner_checkout = "/absolute/path/to/the/admitted/oida"
+# planner_python = "/absolute/path/to/the/admitted/oida/.venv/bin/python"
+
+# Audio delivered to Khipu is kept in `arrivals/` inside operator_root, outside every workspace.
+# Name another folder only to keep it on another volume:
+# arrivals_root = "/absolute/private/path/arrivals"
+
+# Exact private HTTPS origins only. Empty means loopback only.
+tailnet_origins = []
+
+[ports]
+khipu = 5188
+oida = 8765
+germ = 5178
+akousmata = 8766
+
+[profiles]
+oida = "stub"
+germ = "mock"
+
+[runtime]
+# Load model weights on first use rather than at startup. Left false, a
+# mac-mps stack holds about 10 GB resident from the moment it starts, whether
+# or not anything listens.
+oida_prewarm = false
+# "single" keeps one model in memory: loading a second evicts the first.
+oida_resident = "single"
+# Opening the Hugging Face hub does not download anything by itself; it stops
+# the refusal, so an operator can add a model deliberately.
+allow_model_downloads = false

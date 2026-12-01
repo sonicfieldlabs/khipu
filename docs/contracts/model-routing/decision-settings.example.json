@@ -1,0 +1,21 @@
+{
+  "contract": "telar/decision-routing/settings/v1",
+  "enabled": true,
+  "provider_id": "typesafe",
+  "model_id": "jev-1.13.0",
+  "allowed_actions": ["stop", "relisten", "analyze", "retrieve", "generate"],
+  "fallback": "provider",
+  "fallback_provider_id": "rules",
+  "fallback_model_id": null,
+  "allow_external_text": false,
+  "limits": {
+    "deadline_seconds": 120,
+    "max_output_tokens": 1024,
+    "max_cost_usd": 0.5,
+    "max_steps": 8,
+    "max_relistens": 2,
+    "max_generations": 1,
+    "max_branches": 1
+  },
+  "revision": "settings-rev-1"
+}

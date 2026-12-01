@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/auditum-unit.schema.json",
+  "title": "Auditum Unit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["unit_id", "unit_type", "label", "confidence", "evidence_basis"],
+  "properties": {
+    "unit_id": { "type": "string", "minLength": 1 },
+    "unit_type": {
+      "enum": [
+        "event",
+        "layer",
+        "quality",
+        "temporal_relation",
+        "source_hypothesis",
+        "evocation",
+        "unknown"
+      ]
+    },
+    "label": { "type": "string", "minLength": 1 },
+    "taxonomy_path": { "type": "array", "items": { "type": "string" } },
+    "start_seconds": { "type": ["number", "null"], "minimum": 0 },
+    "end_seconds": { "type": ["number", "null"], "minimum": 0 },
+    "salience": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence_basis": {
+      "enum": [
+        "capture_verified",
+        "expert_verified",
+        "measured",
+        "listener_consensus",
+        "intended_evocation",
+        "ambiguous"
+      ]
+    },
+    "accepted_labels": { "type": "array", "items": { "type": "string" } },
+    "forbidden_labels": { "type": "array", "items": { "type": "string" } },
+    "attributes": { "type": "object", "additionalProperties": true }
+  }
+}
+

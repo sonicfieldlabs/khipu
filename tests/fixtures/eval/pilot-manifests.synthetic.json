@@ -1,0 +1,539 @@
+{
+  "contract": "auditum-swe/pilot-suite/v1",
+  "version": "1.0.0",
+  "description": "Synthetic schema fixture only; no corpus, recording, rights or semantic ground truth is supplied.",
+  "total_excerpts": 24,
+  "rules": {
+    "blind_subject_invariants": {
+      "no_web_search": true,
+      "no_tool_execution": true,
+      "no_metadata_leakage": true,
+      "no_gold_truth_leakage": true,
+      "no_earworm_retrieval": true,
+      "seal_responses_before_memory": true,
+      "no_silent_fallback": true,
+      "no_majority_vote_label": true
+    },
+    "max_duration_seconds": 60.0
+  },
+  "rubric_axes": [
+    "schema_reliability",
+    "grounded_event_time_coverage",
+    "omissions",
+    "unsupported_claims",
+    "abstention_quality",
+    "context_influence",
+    "source_mode_attribution",
+    "latency_ms",
+    "cost_usd"
+  ],
+  "excerpts": [
+    {
+      "id": "synthetic-pilot-01",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 01",
+      "language": "none",
+      "sample_rate_hz": 24000,
+      "channels": 2,
+      "duration_seconds": 15.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 15.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-02",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 02",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 20.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 20.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-03",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 03",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 12.5,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 12.5
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-04",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 04",
+      "language": "none",
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "duration_seconds": 18.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 18.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-05",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 05",
+      "language": "none",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "duration_seconds": 30.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 30.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-06",
+      "category": "environmental",
+      "title": "Synthetic coverage slot 06",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 10.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 10.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-07",
+      "category": "music",
+      "title": "Synthetic coverage slot 07",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 22.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 22.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-08",
+      "category": "music",
+      "title": "Synthetic coverage slot 08",
+      "language": "none",
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "duration_seconds": 25.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 25.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-09",
+      "category": "music",
+      "title": "Synthetic coverage slot 09",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 16.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 16.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-10",
+      "category": "music",
+      "title": "Synthetic coverage slot 10",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 20.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 20.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-11",
+      "category": "music",
+      "title": "Synthetic coverage slot 11",
+      "language": "la",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 28.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 28.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-12",
+      "category": "music",
+      "title": "Synthetic coverage slot 12",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 30.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 30.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-13",
+      "category": "speech",
+      "title": "Synthetic coverage slot 13",
+      "language": "es",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "duration_seconds": 14.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 14.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-14",
+      "category": "speech",
+      "title": "Synthetic coverage slot 14",
+      "language": "es",
+      "sample_rate_hz": 24000,
+      "channels": 2,
+      "duration_seconds": 18.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 18.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-15",
+      "category": "speech",
+      "title": "Synthetic coverage slot 15",
+      "language": "en",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "duration_seconds": 20.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 20.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-16",
+      "category": "speech",
+      "title": "Synthetic coverage slot 16",
+      "language": "en",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 15.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 15.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-17",
+      "category": "speech",
+      "title": "Synthetic coverage slot 17",
+      "language": "pt",
+      "sample_rate_hz": 24000,
+      "channels": 1,
+      "duration_seconds": 16.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 16.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-18",
+      "category": "speech",
+      "title": "Synthetic coverage slot 18",
+      "language": "pt",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "duration_seconds": 19.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 19.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-19",
+      "category": "control",
+      "title": "Synthetic coverage slot 19",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 10.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 10.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-20",
+      "category": "control",
+      "title": "Synthetic coverage slot 20",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 15.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 15.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "medium",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-21",
+      "category": "control",
+      "title": "Synthetic coverage slot 21",
+      "language": "none",
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "duration_seconds": 20.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 20.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-22",
+      "category": "control",
+      "title": "Synthetic coverage slot 22",
+      "language": "en",
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "duration_seconds": 15.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 15.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-23",
+      "category": "control",
+      "title": "Synthetic coverage slot 23",
+      "language": "none",
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "duration_seconds": 8.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 8.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "low",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    },
+    {
+      "id": "synthetic-pilot-24",
+      "category": "control",
+      "title": "Synthetic coverage slot 24",
+      "language": "es",
+      "sample_rate_hz": 16000,
+      "channels": 1,
+      "duration_seconds": 12.0,
+      "source_interval": {
+        "start_seconds": 0.0,
+        "seconds": 12.0
+      },
+      "acoustic_tags": [
+        "synthetic_placeholder"
+      ],
+      "ambiguity_level": "high",
+      "status": "unfilled",
+      "source_sha256": null,
+      "rights_status": "unverified",
+      "proposed_review_targets": []
+    }
+  ],
+  "status": "synthetic_non_runnable",
+  "runnable": false,
+  "synthetic": true
+}

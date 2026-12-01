@@ -1,0 +1,249 @@
+"""Read-only operational views; fixed owner probes and attributed usage only."""
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from akousma.resource_admission import admission_status
+from fastapi import APIRouter, HTTPException
+
+from .operations import now, recent, safe_error
+from .programs import plan_summary
+from .source_inputs import owner_request
+
+
+def build_router(
+    origins, get_control, get_programs, situated, get_transport=None, generation_ready=lambda: True
+):
+    router = APIRouter(prefix="/api/owner/monitoring")
+    from .monitoring_events import CONTRACT
+    from .monitoring_events import build_router as events_router
+
+    events_router(origins, generation_ready, router=router)
+
+    @router.get("/capabilities")
+    def capabilities():
+        def probe(item):
+            owner, path = item
+            try:
+                value = owner_request(origins[owner], path, timeout=5, response_limit=512 * 1024)
+                if (
+                    not isinstance(value, dict)
+                    or value.get("contract") != "listening-stack/capability-catalog/v1"
+                    or value.get("owner") != owner
+                ):
+                    raise ValueError("Owner capability contract unavailable")
+                return dict(owner=owner, status="available", catalog=value)
+            except Exception as exc:
+                return dict(owner=owner, status="unavailable", error=safe_error(exc))
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            owners = list(
+                pool.map(
+                    probe,
+                    [
+                        ("oida", "/capabilities"),
+                        ("germ", "/capabilities"),
+                        ("akousmata", "/api/capabilities"),
+                    ],
+                )
+            )
+        return dict(owners=owners, admission=admission_status())
+
+    @router.get("/state")
+    def state():
+        control = get_control().state(summary=True)
+        paths = situated.state(recover=False)["chains"]
+        from .disclosure import monitoring_disclosure, without_withheld_paths
+
+        # D-11: paths that depend on a decision Oída withholds are left out, and everything
+        # computed from paths below is computed without them. If Oída cannot be asked, the
+        # paths stay and monitoring_disclosure falls back to its all-or-nothing snapshot.
+        filtered = without_withheld_paths(paths, origins) if "oida" in origins else None
+        withheld, known = None, None
+        if filtered:
+            paths, decisions, dropped, known = filtered
+            withheld = {"decisions": decisions, "paths": dropped}
+
+        programs_service = get_programs()
+        program_state = programs_service.state(summary=True)
+        programs = program_state["programs"]
+        # A service without modulation must not take the whole feed down.
+        modulation = getattr(programs_service, "modulation_state", lambda: {})()
+        operations = recent(120)
+        swarms = programs_service.swarms(limit=10)
+        for swarm in swarms:
+            for agent in swarm["agents"]:
+                child = None
+                if agent["run_ids"]:
+                    try:
+                        child = get_control().get(agent["run_ids"][-1])
+                    except HTTPException:
+                        child = None  # A missing run row must not take the whole feed down.
+                if child:
+                    analysis_receipt = (child.get("results") or {}).get("analysis_receipt")
+                    child = {
+                        k: v
+                        for k, v in child.items()
+                        if k in {"id", "status", "stage", "waiting_for"}
+                    }
+                    if analysis_receipt:
+                        child["analysis_receipt"] = analysis_receipt
+                agent["current_run"] = child
+                agent["paths"] = [
+                    p
+                    for p in paths
+                    if p.get("parent_id") in agent["run_ids"]
+                    or p.get("parent_id")
+                    in [
+                        d["id"]
+                        for d in agent.get("discoveries", [])
+                        + ([agent["discovery_current"]] if agent.get("discovery_current") else [])
+                    ]
+                ]
+                # Live cards need current activity; full plans, events and evidence
+                # remain in the dedicated History endpoint.
+                agent.pop("reasoning_settings", None)
+                agent.pop("initial_plan", None)
+                agent.pop("discoveries", None)
+                agent.pop("events", None)
+                # A Swarm agent's plan carries a whole modulation rack; the live card
+                # needs its shape, not its contents.
+                agent["plan"] = plan_summary(agent["plan"])
+                current = agent.get("discovery_current")
+                if current:
+                    agent["discovery_current"] = {
+                        k: v
+                        for k, v in current.items()
+                        if k in {"id", "stage", "status", "waiting_for", "completed"}
+                    }
+            swarm.pop("request", None)
+        decisions = [d for c in paths for d in c.get("decisions", [])]
+        from .model_telemetry import model_telemetry
+
+        telemetry = model_telemetry(paths, control["runs"])
+        telemetry["model_activity"] = sorted(
+            telemetry["model_activity"] + control.pop("model_activity", []),
+            key=lambda row: row.get("timestamp") or "",
+            reverse=True,
+        )[:200]
+        reported = [d["usage"] for d in decisions if d.get("usage")]
+        recorded_influences = []
+        for swarm in swarms:
+            for agent in swarm["agents"]:
+                run = agent.get("current_run") or {}
+                receipt = run.get("analysis_receipt") or {}
+                if receipt.get("reused") and receipt.get("producer_run_id"):
+                    recorded_influences.append(
+                        dict(
+                            swarm_id=swarm["id"],
+                            source_run_id=receipt["producer_run_id"],
+                            target_run_id=run.get("id"),
+                            kind="shared_analysis",
+                            basis="recorded",
+                            reason="A retained analysis receipt records reuse; this is not independent corroboration.",
+                        )
+                    )
+        result = dict(
+            change_stream=dict(
+                contract=CONTRACT, owner="oida", coverage="owner_journal", polling_required=True
+            )
+            if "oida" in origins
+            else None,
+            transport=get_transport().state() if get_transport else None,
+            checked_at=now(),
+            resource_admission=admission_status(),
+            control=control,
+            program_state=program_state,
+            modulation=modulation,
+            operations=operations,
+            swarms=swarms,
+            recorded_influences=recorded_influences[:100],
+            programs=[
+                dict(
+                    id=p["id"],
+                    status=p["status"],
+                    name=p["plan"]["name"],
+                    budget=p.get("budget"),
+                    cycle=p["cycle"],
+                    step=p["step"],
+                    waiting_for=p.get("waiting_for"),
+                )
+                for p in programs
+            ],
+            runs=[
+                dict(
+                    id=r["id"],
+                    status=r["status"],
+                    stage=r["stage"],
+                    waiting_for=r.get("waiting_for"),
+                    steps=r["steps"],
+                    error=r.get("error"),
+                    source=r["options"]["source"],
+                    record_id=r["results"].get("record_id"),
+                    updated_at=r["updated_at"],
+                )
+                for r in control["runs"]
+            ],
+            paths=[
+                dict(
+                    id=c["id"],
+                    status=c["status"],
+                    origin=c["origin"],
+                    record_id=c["record_id"],
+                    budget=c.get("budget"),
+                    error=c.get("error"),
+                )
+                for c in paths
+            ],
+            **telemetry,
+            usage=dict(
+                reported_decisions=len(reported),
+                decisions=len(decisions),
+                input_tokens=sum(u.get("input_tokens") or 0 for u in reported)
+                if reported
+                else None,
+                output_tokens=sum(u.get("output_tokens") or 0 for u in reported)
+                if reported
+                else None,
+                cost_usd=None,
+                cost_status="Owner adapters do not report billing. Token totals cover only decisions with reported usage.",
+            ),
+            retention="Most recent 120 operational entries, 100 attention paths and 30 Control runs; full receipts remain in History.",
+        )
+
+        return monitoring_disclosure(
+            result, origins, evidence=paths, withheld=withheld, known=known
+        )
+
+    @router.get("/diagnostics")
+    def diagnostics():
+        probes = [
+            (owner, "/api/health" if owner == "akousmata" else "/health") for owner in origins
+        ]
+
+        def probe(item):
+            owner, path = item
+            start = time.monotonic()
+            try:
+                owner_request(origins[owner], path, timeout=4, response_limit=128 * 1024)
+                return dict(
+                    owner=owner,
+                    status="reachable",
+                    latency_ms=round((time.monotonic() - start) * 1000),
+                )
+            except Exception as exc:
+                return dict(
+                    owner=owner,
+                    status="unavailable",
+                    error=safe_error(exc),
+                    latency_ms=round((time.monotonic() - start) * 1000),
+                )
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return dict(
+                checked_at=now(),
+                probes=list(pool.map(probe, probes)),
+                action="Read-only local owner checks; no models loaded or jobs retried",
+            )
+
+    return router

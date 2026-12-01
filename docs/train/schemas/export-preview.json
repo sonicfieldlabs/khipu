@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-export-preview:v1",
+  "$defs": {
+    "PreviewRow": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "family_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Family Ids",
+          "type": "array"
+        },
+        "input": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Input",
+          "type": "object"
+        },
+        "review_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Review Ids",
+          "type": "array"
+        },
+        "future_grants": {
+          "const": "awaiting_scoped_grant",
+          "title": "Future Grants",
+          "type": "string"
+        },
+        "trainable": {
+          "const": false,
+          "title": "Trainable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "record_id",
+        "family_ids",
+        "input",
+        "review_ids",
+        "future_grants",
+        "trainable"
+      ],
+      "title": "PreviewRow",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-export-preview/v1"
+    },
+    "kind": {
+      "const": "export-preview"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "enum": [
+            "g_caption",
+            "o_task",
+            "h_decision"
+          ],
+          "title": "Track",
+          "type": "string"
+        },
+        "selected": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Selected",
+          "type": "array"
+        },
+        "is_release": {
+          "const": false,
+          "default": false,
+          "title": "Is Release",
+          "type": "boolean"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/PreviewRow"
+          },
+          "maxItems": 100,
+          "title": "Rows",
+          "type": "array"
+        },
+        "excluded": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Excluded",
+          "type": "integer"
+        },
+        "trainable": {
+          "const": false,
+          "title": "Trainable",
+          "type": "boolean"
+        },
+        "gaps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gaps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "track",
+        "selected",
+        "rows",
+        "excluded",
+        "trainable",
+        "gaps"
+      ],
+      "title": "PreviewRecord",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

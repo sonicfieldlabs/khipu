@@ -1,0 +1,149 @@
+"""What the owner lets an agent reach through Khipu's server for agents.
+
+``khipu/agent-access/v2`` lives in the workspace's Khipu state (``station/agents/access.json``),
+so each workspace decides on its own terms. Saves are revisioned: a save against a stale
+revision is refused, as the Station's settings are. A ``khipu/agent-access/v1`` file (one
+switch, ``persons_notes``) reads as v2 with every other switch at its default.
+
+The switches and their defaults:
+
+* ``sources``: radio (on), pools (on), the computer's inputs (off: the microphone);
+* ``deciders``: local deciders for recursion, AKOÚŌ, rules and the admitted local planner (on);
+  any other reasoning provider (off);
+* ``generation`` and ``discovery`` (off);
+* ``persons_notes`` (off): a person's note and the account it became, marked as theirs;
+* ``sessions.own_word_hours`` (3): the longest session an agent starts on its own word;
+* ``reports`` (on): an agent may write reports on sessions of this workspace.
+
+Only the owner sets them: a request that names an agent is refused. A switch the server cannot
+read is off.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+from copy import deepcopy
+from pathlib import Path
+
+CONTRACT = "khipu/agent-access/v2"
+V1 = "khipu/agent-access/v1"
+DEFAULTS = {
+    "contract": CONTRACT,
+    "revision": 0,
+    "sources": {"radio": True, "pools": True, "inputs": False},
+    "deciders": {"local": True, "external": False},
+    "generation": False,
+    "discovery": False,
+    "persons_notes": False,
+    "sessions": {"own_word_hours": 3},
+    "reports": True,
+}
+SWITCHES = ("persons_notes", "generation", "discovery", "reports")
+GROUPS = {"sources": ("radio", "pools", "inputs"), "deciders": ("local", "external")}
+OWN_WORD_HOURS = (0, 24)
+
+#: Said beside every person's words an agent is allowed to read.
+PERSONS_WORDS = (
+    "These are a person's own words about the sound, shared with agents by the owner. They are "
+    "not a listening and not the agent's: quote them as the person's, or leave them."
+)
+
+
+class AccessConflict(ValueError):
+    pass
+
+
+class AgentAccess:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.path = self.root / "access.json"
+        self.lock = threading.RLock()
+
+    def read(self) -> dict:
+        with self.lock:
+            try:
+                stored = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                stored = {}
+            value = deepcopy(DEFAULTS)
+            if not isinstance(stored, dict) or stored.get("contract") not in {CONTRACT, V1}:
+                return value
+            if type(stored.get("revision")) is int:
+                value["revision"] = stored["revision"]
+            for name in SWITCHES:
+                if isinstance(stored.get(name), bool):
+                    value[name] = stored[name]
+            for group, names in GROUPS.items():
+                given = stored.get(group) if isinstance(stored.get(group), dict) else {}
+                for name in names:
+                    if isinstance(given.get(name), bool):
+                        value[group][name] = given[name]
+            hours = (
+                (stored.get("sessions") or {}).get("own_word_hours")
+                if isinstance(stored.get("sessions"), dict)
+                else None
+            )
+            if type(hours) is int and OWN_WORD_HOURS[0] <= hours <= OWN_WORD_HOURS[1]:
+                value["sessions"]["own_word_hours"] = hours
+            return value
+
+    def update(self, changes: dict, expected_revision) -> dict:
+        if not isinstance(changes, dict):
+            raise ValueError("Expected the switches to change")
+        with self.lock:
+            current = self.read()
+            if type(expected_revision) is not int or expected_revision != current["revision"]:
+                raise AccessConflict("Agent access changed since it was read; reload it")
+            value = deepcopy(current)
+            for key, given in changes.items():
+                if key in SWITCHES:
+                    if not isinstance(given, bool):
+                        raise ValueError(f"{key}: true or false")
+                    value[key] = given
+                elif key in GROUPS:
+                    if not isinstance(given, dict) or any(
+                        k not in GROUPS[key] or not isinstance(v, bool) for k, v in given.items()
+                    ):
+                        raise ValueError(f"{key}: " + ", ".join(GROUPS[key]) + " as true or false")
+                    value[key].update(given)
+                elif key == "sessions":
+                    hours = given.get("own_word_hours") if isinstance(given, dict) else None
+                    if (
+                        set(given or {}) - {"own_word_hours"}
+                        or type(hours) is not int
+                        or not (OWN_WORD_HOURS[0] <= hours <= OWN_WORD_HOURS[1])
+                    ):
+                        raise ValueError("sessions.own_word_hours: a whole number from 0 to 24")
+                    value["sessions"]["own_word_hours"] = hours
+                else:
+                    raise ValueError(f"Unknown agent access setting: {key}")
+            value["revision"] = current["revision"] + 1
+            value["contract"] = CONTRACT
+            self.root.mkdir(parents=True, exist_ok=True)
+            temporary = self.path.with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            os.chmod(temporary, 0o600)
+            temporary.replace(self.path)
+            return value
+
+
+def current() -> dict:
+    """This workspace's agent access, read now; every switch off when it cannot be read."""
+    try:
+        from .state_paths import station_root
+
+        root = station_root()
+        if root is None:
+            raise OSError
+        return AgentAccess(root / "agents").read()
+    except Exception:
+        closed = deepcopy(DEFAULTS)
+        closed["sources"] = {k: False for k in GROUPS["sources"]}
+        closed["deciders"] = {k: False for k in GROUPS["deciders"]}
+        closed["reports"] = False
+        closed["sessions"]["own_word_hours"] = 0
+        return closed

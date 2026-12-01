@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "AudioModel": {
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "model_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Deployment Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_id",
+        "model_id",
+        "deployment_id"
+      ],
+      "title": "AudioModel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "model_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "audio_model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AudioModel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "title": "ModelSelection",
+  "type": "object"
+}

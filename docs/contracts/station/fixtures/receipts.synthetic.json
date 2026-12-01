@@ -1,0 +1,201 @@
+{
+  "note": "Constructed receipts for the Listening Station contract fixtures. Nothing here was executed. Every string containing CANARY is content that must never appear in an event.",
+  "runs": [
+    {
+      "id": "run-synthetic-a",
+      "created_at": "2026-09-23T10:00:00+00:00",
+      "updated_at": "2026-09-23T10:01:30+00:00",
+      "status": "complete",
+      "stage": "complete",
+      "initiator_class": "schedule_program_dispatch",
+      "options": {
+        "retention_mode": "preserve",
+        "reasoning": true,
+        "source": {"kind": "library", "label": "CANARY source label", "ref": "CANARY-ref", "route_preset": "deep", "listening_mode": "timbre", "seconds": 10}
+      },
+      "steps": [
+        {"stage": "source", "at": "2026-09-23T10:00:01+00:00", "detail": "CANARY step detail", "latency_ms": 5},
+        {"stage": "listening", "at": "2026-09-23T10:00:40+00:00", "detail": "Listening complete", "latency_ms": 39000},
+        {"stage": "memory", "at": "2026-09-23T10:00:41+00:00", "latency_ms": 30},
+        {"stage": "reasoning", "at": "2026-09-23T10:00:55+00:00", "latency_ms": 14000},
+        {"stage": "generation", "at": "2026-09-23T10:01:20+00:00", "latency_ms": 25000},
+        {"stage": "generation_review", "at": "2026-09-23T10:01:29+00:00", "latency_ms": 9000}
+      ],
+      "results": {
+        "record_id": "akm_synthetic_a",
+        "record_created_at": "2026-09-23T10:00:40.500000+00:00",
+        "summary": "CANARY account summary",
+        "listening_count": 2,
+        "absence_count": 1,
+        "pass_provenance": [
+          {"contract": "oida/pass-provenance/v1", "provider": "local-moss", "model": "/Users/someone/weights/MOSS-Audio-4B-Instruct", "pass_id": "pass-1"}
+        ],
+        "reasoning_chain": {"id": "chain-synthetic-a", "contract": "listening-swarm/reasoning-chain/v1"},
+        "generation_jobs": [
+          {"job_id": "job-synthetic-1", "provider": "stable_audio_mlx", "model": "sm-sfx", "mode": "text-to-audio", "status": "done"}
+        ],
+        "sounds": [
+          {"sound_id": "sound_text-to-audio_CANARY_prompt_slug_in_the_identity_0001", "key": "0000000000000000000000000000000000000000000000000000000000000001", "kind": "generated", "title": "CANARY sound title", "created_at": "2026-09-23T10:01:19+00:00", "provider": "stable_audio_mlx", "model": "sm-sfx", "duration": 12.0, "memory_ids": ["akm_synthetic_a"], "parents": []}
+        ],
+        "generation_review": {"status": "complete", "record_id": "akm_synthetic_review", "parent_record_id": "akm_synthetic_a", "independent_corroboration": false}
+      },
+      "error": null
+    },
+    {
+      "id": "run-synthetic-b",
+      "created_at": "2026-09-23T10:02:00+00:00",
+      "updated_at": "2026-09-23T10:02:20+00:00",
+      "status": "failed",
+      "stage": "listening",
+      "options": {
+        "retention_mode": "temp_buffer",
+        "reasoning": false,
+        "source": {"kind": "radio", "label": "CANARY station name", "ref": "CANARY-stream", "route_preset": "signal", "seconds": 10}
+      },
+      "steps": [
+        {"stage": "queue", "at": "not a timestamp", "detail": "Shared listening hardware", "latency_ms": 1200},
+        {"stage": "source", "at": "2026-09-23T10:02:05+00:00", "latency_ms": 4000}
+      ],
+      "results": {},
+      "error": "CANARY error text with /Users/someone/path"
+    },
+    {
+      "id": "run-synthetic-c",
+      "created_at": "2026-09-23T10:03:00+00:00",
+      "updated_at": "2026-09-23T10:03:10+00:00",
+      "status": "complete",
+      "options": {"source": {"kind": "library", "label": "CANARY label c", "route_preset": "deep"}},
+      "steps": [
+        {"stage": "source", "at": "2026-09-23T10:03:01+00:00", "latency_ms": 2},
+        {"stage": "listening", "at": "2026-09-23T10:03:02+00:00", "latency_ms": 100},
+        {"stage": "memory", "at": "2026-09-23T10:03:03+00:00", "latency_ms": 20}
+      ],
+      "results": {
+        "record_id": "akm_synthetic_missing",
+        "analysis_receipt": {"reused": true, "producer_run_id": "run-synthetic-a", "operation_id": "control-run-synthetic-a", "independent_corroboration": false}
+      }
+    }
+  ],
+  "programs": [
+    {
+      "id": "program-synthetic-loop",
+      "swarm_id": "swarm-synthetic",
+      "created_at": "2026-09-23T09:59:59+00:00",
+      "updated_at": "2026-09-23T10:03:20+00:00",
+      "status": "complete",
+      "cycle": 2,
+      "step": 1,
+      "plan": {"kind": "loop", "name": "CANARY private loop name", "role": "field", "cycles": 2, "steps": [{}], "allow_generation": true, "modulation": {"sources": []}},
+      "run_ids": ["run-synthetic-a", "run-synthetic-c"],
+      "stopping_reason": "CANARY stopping prose",
+      "events": [
+        {"type": "modulation", "cycle": 1, "step": 1, "at": "2026-09-23T09:59:59.500000+00:00", "applied": [{"destination": "source.seconds", "from": 10, "to": 20}], "skipped": []},
+        {"type": "run", "cycle": 1, "step": 1, "run_id": "run-synthetic-a", "status": "complete", "record_id": "akm_synthetic_a", "at": "2026-09-23T10:00:00+00:00"},
+        {"type": "run", "cycle": 2, "step": 1, "run_id": "run-synthetic-c", "status": "complete", "at": "2026-09-23T10:03:00+00:00"}
+      ],
+      "discoveries": [
+        {
+          "id": "discovery-synthetic",
+          "created_at": "2026-09-23T09:59:00+00:00",
+          "updated_at": "2026-09-23T09:59:50+00:00",
+          "status": "complete",
+          "options": {"direction": "CANARY direction"},
+          "candidates": [
+            {"id": "cand-1", "provider": "Internet Archive", "title": "CANARY candidate title", "state": "listened", "found_at": "2026-09-23T09:59:10+00:00", "listening": {"record_id": "akm_synthetic_a", "at": "2026-09-23T09:59:30+00:00", "summary": "CANARY candidate summary"}},
+            {"id": "cand-2", "provider": "Wikimedia Commons", "title": "CANARY failed title", "state": "failed", "found_at": "2026-09-23T09:59:20+00:00", "error": "CANARY candidate error"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "program-synthetic-chain",
+      "swarm_id": "swarm-synthetic",
+      "created_at": "2026-09-23T09:59:59+00:00",
+      "updated_at": "2026-09-23T10:02:30+00:00",
+      "status": "stopped",
+      "plan": {"kind": "chain", "name": "CANARY chain name", "role": "archive", "cycles": 1, "steps": [{}, {}]},
+      "run_ids": ["run-synthetic-b", "run-synthetic-absent"],
+      "events": [
+        {"type": "run", "cycle": 1, "step": 1, "run_id": "run-synthetic-b", "status": "failed", "at": "2026-09-23T10:02:00+00:00"}
+      ]
+    }
+  ],
+  "swarms": [
+    {"id": "swarm-synthetic", "created_at": "2026-09-23T09:59:58+00:00", "name": "CANARY swarm name", "agent_ids": ["program-synthetic-loop", "program-synthetic-chain"]}
+  ],
+  "chains": [
+    {
+      "id": "chain-synthetic-a",
+      "contract": "listening-swarm/reasoning-chain/v1",
+      "parent_id": "run-synthetic-a",
+      "origin": "control",
+      "created_at": "2026-09-23T10:00:41+00:00",
+      "updated_at": "2026-09-23T10:00:56+00:00",
+      "status": "complete",
+      "record_id": "akm_synthetic_a",
+      "record_ids": ["akm_synthetic_a"],
+      "source": {"kind": "library", "label": "CANARY chain source"},
+      "decisions": [
+        {
+          "id": "decision-synthetic-1",
+          "record_id": "akm_synthetic_a",
+          "created_at": "2026-09-23T10:00:42+00:00",
+          "completed_at": "2026-09-23T10:00:50+00:00",
+          "status": "complete",
+          "action": "relisten",
+          "provider_id": "local_structured",
+          "model_id": "/opt/CANARY/models/small-reasoner",
+          "basis": "CANARY basis prose",
+          "latency_ms": 8000,
+          "event_type": "attention",
+          "compared_records": [{"record_id": "akm_synthetic_older", "sha256": "0000000000000000000000000000000000000000000000000000000000000002"}],
+          "context_sources": [{"kind": "memory", "reference": "akm_synthetic_older", "text": "CANARY retrieved text"}],
+          "decision": {"summary": "CANARY decision summary", "findings": [{"kind": "inferred", "text": "CANARY finding"}], "next_move": {"action": "relisten", "reason": "CANARY reason"}},
+          "routing": {"contract": "oida/routing-decision/v1", "id": "routing-synthetic-1", "rationale": "CANARY routing rationale"}
+        },
+        {
+          "id": "decision-synthetic-2",
+          "created_at": "2026-09-23T10:00:53+00:00",
+          "status": "running",
+          "provider_id": "local_structured"
+        }
+      ],
+      "decision_receipts": [
+        {"decision_id": "decision-synthetic-1", "created_at": "2026-09-23T10:00:50.500000+00:00", "execution_state": "admitted", "action": "relisten", "is_authorizing": false, "provider_id": "local_structured", "summary": "CANARY receipt summary"}
+      ],
+      "moves": [
+        {"action": "relisten", "at": "2026-09-23T10:00:52+00:00", "status": "complete", "from_record_id": "akm_synthetic_a", "record_id": "akm_synthetic_review", "detail": "CANARY move detail", "source": {"listening_mode": "rhythm", "route_preset": "deep", "model_id": "MOSS-Audio-4B-Thinking"}}
+      ],
+      "landmarks": [{"id": "landmark-1", "record_id": "akm_synthetic_a", "type": "anchor", "at": "2026-09-23T10:00:41+00:00"}]
+    },
+    {
+      "id": "chain-synthetic-failed",
+      "parent_id": "run-synthetic-b",
+      "origin": "control",
+      "created_at": "2026-09-23T10:02:10+00:00",
+      "updated_at": "2026-09-23T10:02:11+00:00",
+      "status": "failed",
+      "error": "CANARY chain error",
+      "record_ids": []
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "discovery-standalone",
+      "created_at": "2026-09-23T08:00:00+00:00",
+      "updated_at": "2026-09-23T08:05:00+00:00",
+      "status": "stopped",
+      "candidates": [{"id": "cand-s", "provider": "Library", "title": "CANARY", "state": "found", "found_at": "2026-09-23T08:01:00+00:00"}]
+    }
+  ],
+  "operations": [
+    {"id": "op-synthetic-1", "kind": "listening", "owner": "oida", "model": "MOSS-Audio-4B-Instruct", "modality": "deep", "source_kind": "library", "status": "complete", "created_at": "2026-09-23T10:00:02+00:00", "completed_at": "2026-09-23T10:00:39+00:00", "latency_ms": 37000, "reference": "control-run-synthetic-a"},
+    {"id": "op-synthetic-2", "kind": "reasoning", "owner": "oida", "status": "failed", "created_at": "2026-09-23T10:00:42+00:00", "completed_at": "2026-09-23T10:00:43+00:00", "error": "CANARY operation error", "reference": "chain-synthetic-a"},
+    {"id": "op-synthetic-3", "kind": "listening", "owner": "oida", "status": "complete", "created_at": "2026-09-23T07:00:00+00:00", "completed_at": "2026-09-23T07:00:10+00:00", "reference": "dashboard-unrelated"}
+  ],
+  "records": [
+    {"akousma_id": "akm_synthetic_a", "created_at": "2026-09-23T10:00:40.500000+00:00", "summary": "CANARY record summary", "tags": ["CANARY-tag"], "listening_count": 2, "honest_absence_count": 1, "disagreement_count": 0, "source_type": "recorded"},
+    {"akousma_id": "akm_synthetic_review", "created_at": "2026-09-23T10:01:28+00:00", "summary": "CANARY review summary", "listening_count": 1, "source_type": "recorded"},
+    {"akousma_id": "akm_synthetic_older", "created_at": "2026-09-22T10:00:00+00:00", "summary": "CANARY older summary", "listening_count": 1, "source_type": "imported"}
+  ]
+}

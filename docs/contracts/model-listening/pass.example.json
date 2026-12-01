@@ -1,0 +1,39 @@
+{
+  "contract": "centaur/listening-pass/v1",
+  "step_id": "pass-0",
+  "requested": {
+    "provider_id": "google",
+    "model_id": "fixture-model",
+    "deployment_id": "fixture"
+  },
+  "actual": null,
+  "revision": null,
+  "excerpt": {
+    "source_ref": "fixture",
+    "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "start_sample": 0,
+    "end_sample": 960000,
+    "sample_rate": 16000
+  },
+  "submitted_sha256": null,
+  "transformations": [],
+  "input_binding": "unknown",
+  "route": "basic",
+  "modality": "field",
+  "prompt_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "context_record_refs": [],
+  "status": "skipped",
+  "request_id": null,
+  "started_at": "2026-09-12T00:00:00Z",
+  "ended_at": null,
+  "latency_ms": null,
+  "input_tokens": null,
+  "output_tokens": null,
+  "estimated_cost_usd": null,
+  "reported_cost_usd": null,
+  "record_ref": null,
+  "limitations": [
+    "Fixture only; no provider request"
+  ]
+}

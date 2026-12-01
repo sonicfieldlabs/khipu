@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://khipu.local/eval/v1/sound_matter.schema.json",
+  "type": "object",
+  "required": [
+    "matter_summary",
+    "morphology",
+    "spectral_tonal",
+    "dynamics",
+    "texture_microsound",
+    "material_process_hypotheses",
+    "source_context_hypotheses",
+    "evocations",
+    "uncertainties",
+    "unknowns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "matter_summary": {
+      "type": "string"
+    },
+    "morphology": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "spectral_tonal": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "dynamics": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "texture_microsound": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "material_process_hypotheses": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "source_context_hypotheses": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "evocations": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "uncertainties": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "unknowns": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    }
+  }
+}

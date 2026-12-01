@@ -1,0 +1,245 @@
+{
+ "contract": "khipu/direction-examples/v1",
+ "catalog": {
+  "pools": [
+   {
+    "id": "field",
+    "name": "Field",
+    "folders": [
+     {
+      "id": "<x>",
+      "name": "x"
+     },
+     {
+      "id": "<z>",
+      "name": "z"
+     }
+    ]
+   }
+  ],
+  "stations": [
+   {
+    "id": "<station x>",
+    "name": "x"
+   },
+   {
+    "id": "<station y>",
+    "name": "y"
+   }
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "The computer's input"
+   }
+  ],
+  "presets": [
+   {
+    "id": "<preset>",
+    "name": "Plain"
+   }
+  ]
+ },
+ "note": "The examples of eme's message of 30 November 2026, each with what a person would write by hand. `<…>` names an id of the catalogue the test gives; `<some>` means any non-empty choice from it. They test what the planner's order holds, not its wording.",
+ "examples": [
+  {
+   "sentence": "escucha todos los audios en la carpeta x",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "pools": [
+      {
+       "pool": "field",
+       "folders": [
+        "<x>"
+       ]
+      }
+     ]
+    },
+    "selection": {
+     "mode": "all",
+     "order": "listed"
+    },
+    "hearing": {
+     "file": {
+      "mode": "whole"
+     }
+    },
+    "recursion": {
+     "enabled": false
+    }
+   },
+   "note": "Every file of folder x, each heard whole, in the folder's order; ends when all are heard."
+  },
+  {
+   "sentence": "escucha todo lo que hay en la pool",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "pools": [
+      {
+       "pool": "field"
+      }
+     ]
+    },
+    "selection": {
+     "mode": "all",
+     "order": "listed"
+    },
+    "hearing": {
+     "file": {
+      "mode": "whole"
+     }
+    },
+    "recursion": {
+     "enabled": false
+    }
+   },
+   "note": "The whole pool (the only one, or the one named), each file whole."
+  },
+  {
+   "sentence": "escucha 10 audios de la pool",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "pools": [
+      {
+       "pool": "field"
+      }
+     ]
+    },
+    "selection": {
+     "mode": "count",
+     "count": 10,
+     "order": "decider"
+    },
+    "recursion": {
+     "enabled": true
+    }
+   },
+   "note": "Ten files the decider chooses; recursion on."
+  },
+  {
+   "sentence": "escucha estaciones de radio durante 1 hora y cambia de estación cada 5 minutos",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "radio": {
+      "stations": "<some>"
+     }
+    },
+    "timing": {
+     "form": "bounded",
+     "hours": 1
+    },
+    "hearing": {
+     "station": {
+      "stay_seconds": 300
+     }
+    },
+    "recursion": {
+     "enabled": false
+    }
+   },
+   "note": "Stations from the catalogue, one hour, a new station every five minutes."
+  },
+  {
+   "sentence": "escucha durante 3 horas los audios de la carpeta x",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "pools": [
+      {
+       "pool": "field",
+       "folders": [
+        "<x>"
+       ]
+      }
+     ]
+    },
+    "timing": {
+     "form": "bounded",
+     "hours": 3
+    },
+    "selection": {
+     "mode": "all",
+     "when_done": "again"
+    },
+    "recursion": {
+     "enabled": false
+    }
+   },
+   "note": "Three hours of folder x; start over when every file was heard."
+  },
+  {
+   "sentence": "escucha 24 horas la estación x y la y, además de la carpeta z",
+   "language": "es",
+   "expect": {
+    "sources": {
+     "radio": {
+      "stations": [
+       "<station x>",
+       "<station y>"
+      ]
+     },
+     "pools": [
+      {
+       "pool": "field",
+       "folders": [
+        "<z>"
+       ]
+      }
+     ]
+    },
+    "timing": {
+     "form": "bounded",
+     "hours": 24
+    },
+    "rotation": {
+     "order": "listed"
+    }
+   },
+   "note": "Two stations and a folder in turn, for 24 hours."
+  },
+  {
+   "sentence": "listen to the microphone for a minute every quarter of an hour, all night",
+   "language": "en",
+   "expect": {
+    "sources": {
+     "inputs": [
+      {
+       "input": "default"
+      }
+     ]
+    },
+    "timing": {
+     "form": "pulsed",
+     "pulse": {
+      "listen_seconds": 20,
+      "every_seconds": 900
+     }
+    }
+   },
+   "note": "Pulses of the input every 15 minutes. An input window is at most 20 seconds, so a minute is said in `assumed` or `unplaced`; 'all night' needs hours (10 assumed)."
+  },
+  {
+   "sentence": "keep listening to the radio on your own",
+   "language": "en",
+   "expect": {
+    "sources": {
+     "radio": {
+      "stations": "<some>"
+     }
+    },
+    "timing": {
+     "form": "open"
+    },
+    "background": true,
+    "recursion": {
+     "enabled": true
+    }
+   },
+   "note": "Open, the line's background, recursion on."
+  }
+ ]
+}

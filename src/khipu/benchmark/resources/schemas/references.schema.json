@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://khipu.local/eval/v1/references.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "references"
+  ],
+  "properties": {
+    "contract": {
+      "const": "khipu/eval-references/v1"
+    },
+    "references": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "item_id",
+          "basis",
+          "description",
+          "role_simulations",
+          "semantic_gold_available"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "basis": {
+            "const": "synthetic_generator"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "role_simulations": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "authentic_slot",
+                "constructed_slot",
+                "near_foil_slot"
+              ]
+            }
+          },
+          "semantic_gold_available": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}

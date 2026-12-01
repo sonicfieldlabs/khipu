@@ -1,0 +1,359 @@
+{
+  "baseline_commit": "52a1d8e",
+  "scope": "Generated PCM and fixture grades only; no real listening",
+  "files": {
+    "eval-phase12-dataset.json.gz": {
+      "raw_sha256": "f9d101f3d0950e1d515971ff2558b8c989ac08fc071d183b42506a3eb8daaef4",
+      "gzip_sha256": "35946380b96c9d47fd7ea7a79ab55ac84353bedb2d2178018325a0ddb79395a0"
+    },
+    "eval-phase12-study.json.gz": {
+      "raw_sha256": "f6db18c477cc479093459f264db5083603ee0f223e305e85e531121c0fbbf3c0",
+      "gzip_sha256": "60df8ee565c0c5c5f359b1f624e26ea0b9d65c5d8fe04b455d7070689dde4f32"
+    }
+  },
+  "comparison": {
+    "id": "a5f2f14a80859f2c9968f165be4454d0",
+    "workspace": {
+      "id": "ws-test",
+      "generation": "one"
+    },
+    "created_at": "2026-09-28T19:55:41.093962+00:00",
+    "body": {
+      "contract": "khipu/study-comparison/v1",
+      "policy_sha256": "0105ca9c561b3e6f824f782324a69460fbe2cbae6ae4000c545b29673bb2e070",
+      "configuration": {
+        "study_id": "7bad3c63cfe91119aad01d71bf7d33d0",
+        "arm_a": "a",
+        "arm_b": "b",
+        "choices": [
+          {
+            "evaluation_id": "eea2d1897c6788f3c1a152c49e4fb8a0",
+            "review_ids": [
+              "4e1bf77f72644bd8e3f811df08e8e25b",
+              "abafecadea232bdecd1fe817d6392abc"
+            ]
+          },
+          {
+            "evaluation_id": "49eabab41133dd1ffcb95469cafa126a",
+            "review_ids": [
+              "c1a3843676acf48376095152a4a8a620",
+              "2dafef63cdda761c539ab845829cf864"
+            ]
+          }
+        ]
+      },
+      "study_sha256": "1008281506aedd6cfd6c622c1ab93eff044a0503509d099ae2db0db013f2ddee",
+      "run_sha256": "a9fc141c59165eb382fe58c18f10a5a2343d95244f3e2c867928b6dd954ad8c8",
+      "dataset_sha256": "17fb0dcd5ac452d9d79d0634315748b8443e4a71b2cc4658d5e7d88257b92b76",
+      "comparison_type": "process",
+      "arms": [
+        {
+          "id": "a",
+          "name": "Native",
+          "deployment": "khipu-conformance-v1",
+          "condition": "native"
+        },
+        {
+          "id": "b",
+          "name": "Guided",
+          "deployment": "khipu-conformance-v1",
+          "condition": "guided"
+        }
+      ],
+      "campaign_hashes": {
+        "2d2b89929489f2fc7e4635fc87cbef04": "5d0dfbd991e2117492e2bf61c3aea71d603f1434b1bc4011f4dd9332fe509a9c",
+        "06e0ea7398246a25e9403aaf15843d05": "497e860bd74dec65ee46c1452176d9c90af8978c1003022a9fabe97668dbd7b7"
+      },
+      "evaluation_bindings": [
+        {
+          "evaluation_id": "eea2d1897c6788f3c1a152c49e4fb8a0",
+          "sha256": "f4bec907351c008f033663acd6ecd4ae77173b97f3d9ae08ec1f98175ad60799",
+          "reviews": {
+            "4e1bf77f72644bd8e3f811df08e8e25b": "11c8219fb2a5794464681d54cf307c8965f6c691490d47a795b55b9b12b2322c",
+            "abafecadea232bdecd1fe817d6392abc": "a10c9598cc46a7a2161cf31cf8183723ac36c20aa2954e2b983b33486db9a2b6"
+          }
+        },
+        {
+          "evaluation_id": "49eabab41133dd1ffcb95469cafa126a",
+          "sha256": "a3c41e29e26cf7a3863c88e9047e34d453b0376c5ddf0fa0afe501c40f81acdb",
+          "reviews": {
+            "c1a3843676acf48376095152a4a8a620": "9ad5d01aff76bb8e5b230f724f2fb0730eeb9061db4904113cfb4dc437c50d7a",
+            "2dafef63cdda761c539ab845829cf864": "ade48dd1b0f8894ab5f9e9937e36189296a5f77982c684d363fd992fb400df70"
+          }
+        }
+      ],
+      "coverage": [
+        {
+          "campaign_id": "2d2b89929489f2fc7e4635fc87cbef04",
+          "status": "complete",
+          "items": [
+            {
+              "item_id": "item",
+              "exercise": "sound_matter",
+              "stratum": "pilot",
+              "expected_clips": 1,
+              "clips": [
+                {
+                  "clip_id": "5162bfacd05a958728795efbcd9af52b",
+                  "score": 100.0,
+                  "reason": "reviewed",
+                  "components": {},
+                  "aci": null
+                }
+              ],
+              "score": 100.0
+            }
+          ],
+          "excluded_trials": [],
+          "canonical_success_fraction": {
+            "sound_matter": 1.0
+          },
+          "same_arm_baseline_available": true
+        },
+        {
+          "campaign_id": "06e0ea7398246a25e9403aaf15843d05",
+          "status": "complete",
+          "items": [
+            {
+              "item_id": "item",
+              "exercise": "sound_matter",
+              "stratum": "pilot",
+              "expected_clips": 1,
+              "clips": [
+                {
+                  "clip_id": "5162bfacd05a958728795efbcd9af52b",
+                  "score": 50.0,
+                  "reason": "reviewed",
+                  "components": {},
+                  "aci": null
+                }
+              ],
+              "score": 50.0
+            }
+          ],
+          "excluded_trials": [],
+          "canonical_success_fraction": {
+            "sound_matter": 1.0
+          },
+          "same_arm_baseline_available": true
+        }
+      ],
+      "result": {
+        "method": "stratified-paired-items-v1",
+        "seed": 0,
+        "resamples": 10000,
+        "unit": "whole_item_or_matched_set",
+        "exercises": {
+          "soundscape_to_text": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          },
+          "sound_matter": {
+            "paired_items": 1,
+            "total_items": 1,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {
+              "pilot": 1
+            },
+            "small_strata": [
+              "pilot"
+            ],
+            "a": 100.0,
+            "b": 50.0,
+            "difference": 50.0,
+            "interval_95": [
+              50.0,
+              50.0
+            ]
+          },
+          "acousmatic_contract": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          },
+          "fart": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          }
+        },
+        "composite": {
+          "a": {
+            "geometric": null,
+            "arithmetic": null
+          },
+          "b": {
+            "geometric": null,
+            "arithmetic": null
+          }
+        },
+        "composite_difference_interval_95": null,
+        "scope": "paired_common_items; exploratory; no equivalence claim",
+        "acousmatic_components": {
+          "source": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          },
+          "evocation": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          },
+          "calibration": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          },
+          "aci": {
+            "paired_items": 0,
+            "total_items": 0,
+            "excluded": [],
+            "missing_strata": [],
+            "strata": {},
+            "small_strata": [],
+            "a": null,
+            "b": null,
+            "difference": null,
+            "interval_95": null
+          }
+        }
+      },
+      "execution": [
+        {
+          "arm": "a",
+          "sealed_passes": 1,
+          "physical_model_calls": 0,
+          "reported_cost_usd": 0,
+          "process_wall_ms": 1,
+          "timing_basis": "sum_of_recorded_pass_wall_times; not model latency",
+          "execution_success": {
+            "sound_matter": {
+              "completed": 1,
+              "total": 1
+            }
+          }
+        },
+        {
+          "arm": "b",
+          "sealed_passes": 1,
+          "physical_model_calls": 0,
+          "reported_cost_usd": 0,
+          "process_wall_ms": 1,
+          "timing_basis": "sum_of_recorded_pass_wall_times; not model latency",
+          "execution_success": {
+            "sound_matter": {
+              "completed": 1,
+              "total": 1
+            }
+          }
+        }
+      ],
+      "fart_classification": [
+        {
+          "arm": "a",
+          "outcomes": [],
+          "counts": {
+            "target": {
+              "target": 0,
+              "foil": 0,
+              "undetermined": 0,
+              "refused": 0
+            },
+            "foil": {
+              "target": 0,
+              "foil": 0,
+              "undetermined": 0,
+              "refused": 0
+            }
+          },
+          "total": 0,
+          "assessable": 0,
+          "missing_gold": 0,
+          "macro_f1": null,
+          "false_positive_rate": null,
+          "coverage": null,
+          "refusal_rate": null
+        },
+        {
+          "arm": "b",
+          "outcomes": [],
+          "counts": {
+            "target": {
+              "target": 0,
+              "foil": 0,
+              "undetermined": 0,
+              "refused": 0
+            },
+            "foil": {
+              "target": 0,
+              "foil": 0,
+              "undetermined": 0,
+              "refused": 0
+            }
+          },
+          "total": 0,
+          "assessable": 0,
+          "missing_gold": 0,
+          "macro_f1": null,
+          "false_positive_rate": null,
+          "coverage": null,
+          "refusal_rate": null
+        }
+      ],
+      "classification_note": "User-declared labels; no verified semantic gold. Undetermined and refusal outcomes remain visible.",
+      "quality_eligible": false,
+      "rank": null,
+      "eligibility_reasons": [
+        "synthetic_fixture",
+        "semantic_gold_unavailable",
+        "evaluator_calibration_not_established"
+      ]
+    },
+    "sha256": "24b1b26f6be172e13eb319f671fcea6bd3dc93fe91bb294742517da848033e29"
+  }
+}

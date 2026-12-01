@@ -1,0 +1,1784 @@
+{
+  "contract": "centaur/inventory/v1",
+  "generated_at": "2026-11-30T23:28:51.996288+00:00",
+  "generated_by": "scripts/generate_inventory.py",
+  "note": "Regenerated from the app's own route registration, not from a previous count. An HTTP route, a listening route and an argumentative stage in the paper are three different things and are never summed together.",
+  "http": {
+    "public_only": {
+      "configuration": {
+        "public_only": true
+      },
+      "total_path_method_pairs": 29,
+      "by_method": {
+        "DELETE": 1,
+        "GET": 25,
+        "PATCH": 1,
+        "POST": 1,
+        "PUT": 1
+      },
+      "distinct_paths": 25,
+      "routes": [
+        {
+          "path": "/",
+          "method": "GET"
+        },
+        {
+          "path": "/api/public/{path:path}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "PATCH"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "PUT"
+        },
+        {
+          "path": "/benchmark",
+          "method": "GET"
+        },
+        {
+          "path": "/build-status.json",
+          "method": "GET"
+        },
+        {
+          "path": "/cached-example",
+          "method": "GET"
+        },
+        {
+          "path": "/connections",
+          "method": "GET"
+        },
+        {
+          "path": "/control",
+          "method": "GET"
+        },
+        {
+          "path": "/dashboard",
+          "method": "GET"
+        },
+        {
+          "path": "/eval",
+          "method": "GET"
+        },
+        {
+          "path": "/history",
+          "method": "GET"
+        },
+        {
+          "path": "/line",
+          "method": "GET"
+        },
+        {
+          "path": "/monitor",
+          "method": "GET"
+        },
+        {
+          "path": "/now",
+          "method": "GET"
+        },
+        {
+          "path": "/observatory",
+          "method": "GET"
+        },
+        {
+          "path": "/remote",
+          "method": "GET"
+        },
+        {
+          "path": "/runtime.json",
+          "method": "GET"
+        },
+        {
+          "path": "/sessions",
+          "method": "GET"
+        },
+        {
+          "path": "/settings",
+          "method": "GET"
+        },
+        {
+          "path": "/stack",
+          "method": "GET"
+        },
+        {
+          "path": "/stack/{section}",
+          "method": "GET"
+        },
+        {
+          "path": "/station",
+          "method": "GET"
+        },
+        {
+          "path": "/train",
+          "method": "GET"
+        },
+        {
+          "path": "/workspaces",
+          "method": "GET"
+        }
+      ]
+    },
+    "owner_controls": {
+      "configuration": {
+        "owner_urls": {
+          "oida": "http://127.0.0.1:8865"
+        }
+      },
+      "total_path_method_pairs": 397,
+      "by_method": {
+        "DELETE": 6,
+        "GET": 214,
+        "PATCH": 1,
+        "POST": 158,
+        "PUT": 18
+      },
+      "distinct_paths": 364,
+      "routes": [
+        {
+          "path": "/",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/acoustic/jobs/{job_id}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/acoustic/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/acoustic/{operation}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/acoustics/catalog",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/acoustics/operation/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/acoustics/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/agents/access",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/agents/access",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/arrivals",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/arrivals",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/arrivals/audio/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/arrivals/by-key/{key}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/arrivals/retention",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/arrivals/retention",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/arrivals/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/arrivals/{identifier}/note",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/arrivals/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/activity",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/activity/{key}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/audio/datasets/{identifier}/{item}/{clip}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/audio/references/{item}/{clip}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/audio/tasks/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/freeze",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/{identifier}/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/{identifier}/trials/{trial_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/campaigns/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/capacity",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/collections/{kind}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/comparisons",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/comparisons",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/comparisons/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/comparisons/{identifier}/evidence",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/coverage",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/audio",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/crop",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/{identifier}/export",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/{identifier}/export/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/{identifier}/presets/{exercise}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/datasets/{identifier}/references",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations/{identifier}/adjudication-preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations/{identifier}/resolve",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/evaluations/{identifier}/task",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/exercises",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/exports",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/exports/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/historical/{identifier}/{kind}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/import",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/import/example",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/import/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/imports/{key}/forget",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/index/rebuild",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/items",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/import",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/import/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/index/rebuild",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}/artifact",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}/download",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}/readiness",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}/readiness/download",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/packages/{identifier}/remove",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/audio/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/audio/save",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/provision/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/provision/save",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/references/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/preparation/references/save",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/presets",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/presets/current",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/presets/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/qualification",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/qualification/deployments",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/reference-annotations",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/reference-annotations",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/reference-annotations/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/references/{suite}/{item}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/retention/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/retention/remove",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/retrospective",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/retrospective/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/retrospective/{key}/responses",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/reviews",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/reviews",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/reviews/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/rubrics",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/storage",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/storage/repair",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/storage/repair-preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/studies",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/studies",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/studies/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/studies/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/studies/{identifier}/evidence",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/studies/{identifier}/prepare",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/studies/{identifier}/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/study-comparisons",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/study-comparisons/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/study-comparisons/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/study-comparisons/{identifier}/export",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/study-comparisons/{identifier}/export/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/study-deployments",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/suites",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/benchmark/templates",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/benchmark/templates/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/capabilities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/control/circuit/score",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/control/circuit/stations",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/control/plan/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/control/presets",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/control/run",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/control/runs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/control/runs/{identifier}/reconcile",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/control/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/control/stop",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/covenant",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/covenant",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/decisions/admissions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/decisions/admissions/local_planner",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/decisions/exercises/results",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/decisions/export",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/decisions/{identifier}/mark",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/direction",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/discovery/runs/{rid}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/discovery/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/discovery/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/evidence/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/evidence/{identifier}/download/{view_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/evidence/{identifier}/phase/{view_id}/{other}/{other_view}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/evidence/{identifier}/views/{view_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/audio/{key}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/jobs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/jobs/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/library",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/memory-context",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/models/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/native-relisten",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/options",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/render",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/requests/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/research/jobs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/research/jobs/{identifier}/artifacts/{name}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/research/options",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/research/run",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/simulated/render",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/generation/simulated/sources",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/spectral/sources",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/generation/spectral/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/history",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/history/executions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history/executions/{kind}/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history/inscriptions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history/inscriptions/{record_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history/inscriptions/{record_id}/revisit",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/history/units",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/history/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/capabilities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/execute",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/inscriptions/executions/{operation_ref}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/providers",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/providers/{provider_id}/models",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/terms/{terms_ref}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/inscriptions/terms/{terms_ref}",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/line",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/line",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/line/skip",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/line/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/listening-profiles/adoptions",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles/adoptions/{adoption_ref}/revoke",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles/authorities",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles/authorities/{authority_ref}",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/owner/listening-profiles/drafts",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/listening-profiles/drafts/{document_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/listening-profiles/presets",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/listening-profiles/presets/{name}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles/revisions",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/listening-profiles/revisions/{revision_ref}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/listening/options",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/listening/run",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/memory",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/memory/export",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/memory/runs/{session_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/memory/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/memory/{identifier}/stack",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/models",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/modulation/agent/validate",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/modulation/catalog",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/modulation/presets",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/modulation/presets",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/modulation/presets/{identifier}/delete",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/modulation/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/modulation/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/monitoring/brief",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/monitoring/capabilities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/monitoring/diagnostics",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/monitoring/events",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/monitoring/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/observatory",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/observatory/readiness-report/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/playback-session",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/owner/playback-session",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/playback-session",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/pools",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/pools/{identifier}",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/owner/pools/{identifier}",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/pools/{identifier}/files",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/pools/{identifier}/folders/{folder}/read",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/programs/presets",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/programs/recipes",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/programs/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/programs/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/programs/swarm",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/programs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/programs/{identifier}/intervene",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/queue",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/queue",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/queue/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/reasoning/budget",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/budget",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/reasoning/chains",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}/circuit",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}/comparison",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}/intervene",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}/stop",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/reasoning/chains/{identifier}/synthesize",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/reasoning/config",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/models",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/options",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/reasoning/providers/{provider_id}/credential",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/owner/reasoning/providers/{provider_id}/credential",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/reasoning/providers/{provider_id}/probe-audio",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/reasoning/{operation}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/relay",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/relay/sessions/{identifier}/hand",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/relay/settings",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/research/local/ask",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/research/local/catalog",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/jobs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/jobs/{identifier}/abandon",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/research/local/jobs/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/research/local/read",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/research/local/recipes",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/recipes/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/research/local/records/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/relations/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/sessions/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/research/local/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/config",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/config",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/costs",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/costs/config",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/costs/{identifier}/reconcile",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/decide",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/jobs",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/jobs/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/jobs/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/options",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/qualify/typesafe",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/routing/qualify/typesafe",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/routing/queue",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/ceilings",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/ceilings",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/sessions/presets",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/presets/{identifier}",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/owner/sessions/presets/{identifier}",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/sessions/preview",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sessions/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}/brief",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}/decisions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}/reports",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}/reports/{report}",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/sessions/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sonicfield/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sonicfield/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/catalog",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/cosmo",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/devices",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/directory",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/directory/curated",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/folders",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/folders/refresh",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/local-observations",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/mic/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/mic/{identity}/chunks/{sequence}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/mic/{identity}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/radio/{station_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/registered",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/registered",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/resolve-metadata",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/system-output",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/sources/system-output/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/sources/upload",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/inscriptions/settings",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/inscriptions/settings",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/station/journal/reset",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/packages",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/packages",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/packages/{name}/{file:path}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/preview",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/publications",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/publications",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/publications/prepare",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/sessions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/settings",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/settings",
+          "method": "PUT"
+        },
+        {
+          "path": "/api/owner/station/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/accounts/{identifier}.json",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/attempts/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/attempts/{identifier}/reconcile",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/audio/{identifier}.wav",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/corpus",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/families",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/ideas",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/index/rebuild",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/intake",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/previews",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/recipes",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/recipes/{identifier}/start",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/records",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/records/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/train/research-exposures",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/reviews",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/sessions",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/sessions/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/sessions/{identifier}/resume",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/sessions/{identifier}/turn",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/sources",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/train/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/transport/actions/{identifier}/review",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/agenda",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/transport/agenda/save",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/agenda/{identifier}/disable",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/agenda/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/occurrences/{identifier}/{scheduled}/review",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/snapshots",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/transport/snapshots/save",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/snapshots/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/transport/snapshots/{identifier}/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/transport/state",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/transport/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/public/{path:path}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/audio/{alias}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/audio/{alias}/authorization",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/content",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/feed",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/hello",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/peaks/{alias}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/sessions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/sessions/{kind}/{identifier}/timeline",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v1/snapshot",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v2/inscriptions",
+          "method": "GET"
+        },
+        {
+          "path": "/api/station/v2/inscriptions/{record_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "DELETE"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "PATCH"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/{path:path}",
+          "method": "PUT"
+        },
+        {
+          "path": "/benchmark",
+          "method": "GET"
+        },
+        {
+          "path": "/build-status.json",
+          "method": "GET"
+        },
+        {
+          "path": "/cached-example",
+          "method": "GET"
+        },
+        {
+          "path": "/connections",
+          "method": "GET"
+        },
+        {
+          "path": "/control",
+          "method": "GET"
+        },
+        {
+          "path": "/dashboard",
+          "method": "GET"
+        },
+        {
+          "path": "/eval",
+          "method": "GET"
+        },
+        {
+          "path": "/history",
+          "method": "GET"
+        },
+        {
+          "path": "/line",
+          "method": "GET"
+        },
+        {
+          "path": "/monitor",
+          "method": "GET"
+        },
+        {
+          "path": "/now",
+          "method": "GET"
+        },
+        {
+          "path": "/observatory",
+          "method": "GET"
+        },
+        {
+          "path": "/remote",
+          "method": "GET"
+        },
+        {
+          "path": "/runtime.json",
+          "method": "GET"
+        },
+        {
+          "path": "/sessions",
+          "method": "GET"
+        },
+        {
+          "path": "/settings",
+          "method": "GET"
+        },
+        {
+          "path": "/stack",
+          "method": "GET"
+        },
+        {
+          "path": "/stack/{section}",
+          "method": "GET"
+        },
+        {
+          "path": "/station",
+          "method": "GET"
+        },
+        {
+          "path": "/train",
+          "method": "GET"
+        },
+        {
+          "path": "/workspaces",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  "listening": {
+    "akouo": {
+      "source": "akouo/skills/",
+      "observed_at": "2026-11-30T23:28:52.589625+00:00",
+      "scope": "External owner catalogue observation; not a Khipu source-tree invariant",
+      "skill_directories": 19,
+      "listening_modes": 17,
+      "not_listening_modes": [
+        "akouo-router",
+        "reference-layer"
+      ],
+      "modes": [
+        "accessibility-normative-listening",
+        "acoulogical-object-listening",
+        "agent-native-listening",
+        "audiovisual-scenic-listening",
+        "corpus-listening",
+        "critical-political-listening",
+        "ecological-posthuman-listening",
+        "embodied-affective-listening",
+        "forensic-archival-listening",
+        "material-event-listening",
+        "memory-lineage-listening",
+        "musical-aesthetic-listening",
+        "signal-inspection-listening",
+        "sovereign-listening",
+        "symbolic-fictional-listening",
+        "transductive-media-listening",
+        "voice-speech-listening"
+      ],
+      "note": "Counted from the skills directory, which is authoritative along with akouo.manifest.json. app/src/akouo/types.ts omits agent-native-listening and reads one fewer; it is not used here."
+    },
+    "route_presets": {
+      "source": "negotiated from Oída at runtime (controls['route_presets'])",
+      "static_count_available": false,
+      "note": "Counted only against a running owner, and true only for that owner at that moment. Any figure quoted without a date and an owner identity is unsupported."
+    }
+  }
+}

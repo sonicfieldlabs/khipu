@@ -1,0 +1,172 @@
+{
+  "$defs": {
+    "DecisionLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "deadline_seconds": {
+          "default": 120,
+          "maximum": 900,
+          "minimum": 5,
+          "title": "Deadline Seconds",
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "default": 1024,
+          "maximum": 8192,
+          "minimum": 64,
+          "title": "Max Output Tokens",
+          "type": "integer"
+        },
+        "max_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Cost Usd"
+        },
+        "max_steps": {
+          "default": 12,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        },
+        "max_relistens": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Relistens",
+          "type": "integer"
+        },
+        "max_generations": {
+          "default": 3,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Generations",
+          "type": "integer"
+        },
+        "max_branches": {
+          "default": 5,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Branches",
+          "type": "integer"
+        }
+      },
+      "title": "DecisionLimits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Versioned settings for the bounded decision-routing stage (plan \u00a76.1).\n\nDefined in T1 so saved run options can already carry it additively; the\ndecision service that consumes it is built in T3/T4. ``enabled`` defaults\nto false: a legacy disabled reasoning configuration must never enable\nautonomous routing, and nothing here flips a stored setting on by itself.",
+  "properties": {
+    "contract": {
+      "const": "telar/decision-routing/settings/v1",
+      "default": "telar/decision-routing/settings/v1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "provider_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Id"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "allowed_actions": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Allowed Actions",
+      "type": "array"
+    },
+    "fallback": {
+      "default": "stop",
+      "enum": [
+        "stop",
+        "provider"
+      ],
+      "title": "Fallback",
+      "type": "string"
+    },
+    "fallback_provider_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fallback Provider Id"
+    },
+    "fallback_model_id": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fallback Model Id"
+    },
+    "allow_external_text": {
+      "default": false,
+      "title": "Allow External Text",
+      "type": "boolean"
+    },
+    "limits": {
+      "$ref": "#/$defs/DecisionLimits"
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revision"
+    }
+  },
+  "title": "DecisionSettings",
+  "type": "object"
+}

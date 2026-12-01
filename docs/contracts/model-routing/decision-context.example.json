@@ -1,0 +1,49 @@
+{
+  "contract": "telar/decision-routing/context/v1",
+  "budget_scope_id": null,
+  "run_id": "run-1",
+  "agent_id": "agent-2",
+  "workspace_id": "ws_1241a6e0af324c6cafad5756",
+  "owner_generation": "6fbaf7cbe8ea4b4e844c969879851cec",
+  "reasoning_job_ids": [],
+  "source_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "source_segment": {
+    "start_seconds": 0.5,
+    "seconds": 12.75
+  },
+  "rendition": "mono-16k",
+  "evidence_ref": "bundle-ev-1",
+  "evidence_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "candidates": [
+    {
+      "id": "relisten-1",
+      "action": "relisten",
+      "description": "Re-listen to the same retained excerpt with the deep route",
+      "arguments": {
+        "route_preset": "deep"
+      }
+    },
+    {
+      "id": "sound-1",
+      "action": "generate",
+      "description": "Compose a response from the prepared prompt recipe",
+      "arguments": {
+        "recipe": "respond-to-texture"
+      }
+    },
+    {
+      "id": "stop",
+      "action": "stop",
+      "description": "No useful supported action remains",
+      "arguments": {}
+    }
+  ],
+  "last_actions": ["listen"],
+  "remaining": {
+    "relistens": 1,
+    "generations": 1,
+    "steps": 8
+  },
+  "permitted_operations": ["listening", "generation", "acoustic retrieval"],
+  "fresh_until": "2026-09-20T23:59:00+00:00"
+}

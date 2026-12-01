@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-research-exposure:v1",
+  "$defs": {
+    "ResearchReference": {
+      "additionalProperties": false,
+      "description": "An exact consulted reference as Oida's research-reference/v1 names it.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "sonicfield",
+            "local_passage"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "reference": {
+          "pattern": "^(sfref:[a-f0-9]{64}|[a-z0-9][a-z0-9_-]{0,127})$",
+          "title": "Reference",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "content_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reference",
+        "title",
+        "content_sha256"
+      ],
+      "title": "ResearchReference",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-research-exposure/v1"
+    },
+    "kind": {
+      "const": "research-exposure"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "description": "Research consulted for a Train record. Consultation never grants training use.",
+      "properties": {
+        "target": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/ResearchReference"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "References",
+          "type": "array"
+        },
+        "use": {
+          "const": "consultation",
+          "default": "consultation",
+          "title": "Use",
+          "type": "string"
+        },
+        "training_permission": {
+          "const": "not_granted",
+          "default": "not_granted",
+          "title": "Training Permission",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "references"
+      ],
+      "title": "ResearchExposure",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

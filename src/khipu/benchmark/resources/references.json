@@ -1,0 +1,41 @@
+{
+  "contract": "khipu/eval-references/v1",
+  "references": [
+    {
+      "id": "ref-1",
+      "item_id": "item-1",
+      "basis": "synthetic_generator",
+      "description": "Generated intermittent square pulses. No physical, ecological or bodily source is verified.",
+      "role_simulations": {},
+      "semantic_gold_available": false
+    },
+    {
+      "id": "ref-2",
+      "item_id": "item-2",
+      "basis": "synthetic_generator",
+      "description": "Generated intermittent square pulses. No physical, ecological or bodily source is verified.",
+      "role_simulations": {},
+      "semantic_gold_available": false
+    },
+    {
+      "id": "ref-3",
+      "item_id": "item-3",
+      "basis": "synthetic_generator",
+      "description": "Generated intermittent square pulses. No physical, ecological or bodily source is verified.",
+      "role_simulations": {
+        "clip-3-1": "authentic_slot",
+        "clip-3-2": "constructed_slot",
+        "clip-3-3": "near_foil_slot"
+      },
+      "semantic_gold_available": false
+    },
+    {
+      "id": "ref-4",
+      "item_id": "item-4",
+      "basis": "synthetic_generator",
+      "description": "Generated intermittent square pulses. No physical, ecological or bodily source is verified.",
+      "role_simulations": {},
+      "semantic_gold_available": false
+    }
+  ]
+}

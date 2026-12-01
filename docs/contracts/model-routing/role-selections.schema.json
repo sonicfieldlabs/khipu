@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "AudioModel": {
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "model_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Deployment Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_id",
+        "model_id",
+        "deployment_id"
+      ],
+      "title": "AudioModel",
+      "type": "object"
+    },
+    "RoleSelection": {
+      "additionalProperties": false,
+      "description": "One role's explicit selection. ``None`` fields inherit the run default.\n\nRoles are independent by construction: a reasoning provider/model pair and\na decision provider/model are separate fields, so selecting Qwen for one\ncannot silently change the other.",
+      "properties": {
+        "role": {
+          "enum": [
+            "listening",
+            "reasoning",
+            "sounding",
+            "decision",
+            "retrieval",
+            "analysis"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "deployment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provider_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider Id"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Id"
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enabled"
+        }
+      },
+      "required": [
+        "role"
+      ],
+      "title": "RoleSelection",
+      "type": "object"
+    },
+    "SpecialistSelection": {
+      "additionalProperties": false,
+      "description": "A specialist task with an optional explicit deployment.\n\nUntil the owners accept per-task deployments (T5 runtime extension), a\ntask-only request maps to the owner's configured default; an explicit\ndeployment is validated against the owner catalog when the run admits it.",
+      "properties": {
+        "task": {
+          "pattern": "^[a-z][a-z0-9_]{1,39}$",
+          "title": "Task",
+          "type": "string"
+        },
+        "deployment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "title": "SpecialistSelection",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A run's four independent role selections plus specialist deployments.",
+  "properties": {
+    "contract": {
+      "const": "telar/role-selections/v1",
+      "default": "telar/role-selections/v1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "listening": {
+      "$ref": "#/$defs/RoleSelection"
+    },
+    "reasoning": {
+      "$ref": "#/$defs/RoleSelection"
+    },
+    "sounding": {
+      "$ref": "#/$defs/RoleSelection"
+    },
+    "decision": {
+      "$ref": "#/$defs/RoleSelection"
+    },
+    "specialists": {
+      "items": {
+        "$ref": "#/$defs/SpecialistSelection"
+      },
+      "maxItems": 12,
+      "title": "Specialists",
+      "type": "array"
+    }
+  },
+  "required": [
+    "listening",
+    "reasoning",
+    "sounding",
+    "decision"
+  ],
+  "title": "RunRoleSelections",
+  "type": "object"
+}

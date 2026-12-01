@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-source:v1",
+  "$defs": {},
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-source/v1"
+    },
+    "kind": {
+      "const": "source"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "family": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "title": "Family",
+          "type": "string"
+        },
+        "receipt_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Receipt Sha256"
+        },
+        "parents": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Parents",
+          "type": "array"
+        },
+        "split": {
+          "default": "development",
+          "enum": [
+            "development",
+            "reserved"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "explore_allowed": {
+          "default": false,
+          "title": "Explore Allowed",
+          "type": "boolean"
+        },
+        "copy_allowed": {
+          "default": false,
+          "title": "Copy Allowed",
+          "type": "boolean"
+        },
+        "rights_basis": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Rights Basis",
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires At"
+        },
+        "restricted": {
+          "default": false,
+          "title": "Restricted",
+          "type": "boolean"
+        },
+        "origin": {
+          "default": "unknown",
+          "enum": [
+            "recorded",
+            "procedural",
+            "model_generated",
+            "unknown"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "audio_path": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Path"
+        },
+        "audio_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Sha256"
+        }
+      },
+      "required": [
+        "key",
+        "family",
+        "rights_basis"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

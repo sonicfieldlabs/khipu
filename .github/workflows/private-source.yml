@@ -1,0 +1,31 @@
+# Private validation is local-first; hosted runs require an explicit dispatch.
+name: Private source checks
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_private_source.py
+      - run: python3 scripts/check_khipu_naming.py
+      - name: Verify reviewed dependency bytes without installing them
+        working-directory: vendor
+        run: sha256sum --check SHA256SUMS
+      - name: Compile portable source without imports or runtime activation
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          for path in sorted(Path("src").rglob("*.py")):
+              compile(path.read_bytes(), str(path), "exec")
+          PYTHON

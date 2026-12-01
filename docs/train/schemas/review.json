@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-review:v1",
+  "$defs": {},
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-review/v1"
+    },
+    "kind": {
+      "const": "review"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "other_target": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Other Target"
+        },
+        "target": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "dimension": {
+          "enum": [
+            "technical_correctness",
+            "evidential_grounding",
+            "conceptual_fidelity",
+            "artistic_usefulness"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "accept",
+            "correct",
+            "prefer_a",
+            "both",
+            "neither",
+            "not_comparable",
+            "insufficient",
+            "evaluate_result"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "replacement": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacement"
+        },
+        "reviewer_kind": {
+          "const": "human",
+          "default": "human",
+          "title": "Reviewer Kind",
+          "type": "string"
+        },
+        "outcome_visibility": {
+          "enum": [
+            "prospective",
+            "retrospective",
+            "unknown_exposure"
+          ],
+          "title": "Outcome Visibility",
+          "type": "string"
+        },
+        "prior_outcome_exposure": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ],
+          "title": "Prior Outcome Exposure",
+          "type": "string"
+        },
+        "rubric": {
+          "const": "four-dimensions/v1",
+          "default": "four-dimensions/v1",
+          "title": "Rubric",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "dimension",
+        "operation",
+        "rationale",
+        "outcome_visibility",
+        "prior_outcome_exposure"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

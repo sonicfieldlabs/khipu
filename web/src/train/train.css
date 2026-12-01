@@ -1,0 +1,92 @@
+@layer views {
+  .train-page {
+    max-width: 1120px;
+  }
+  .train-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    padding-block: 12px;
+  }
+  .train-tabs a {
+    padding: 8px 12px;
+  }
+  .train-tabs a[aria-current="page"] {
+    background: var(--sel);
+    color: var(--ink);
+  }
+  .train-caution {
+    border-left: 2px solid var(--warn);
+    background: var(--well);
+    padding: 12px;
+  }
+  .train-limit {
+    color: var(--faint);
+    font-size: var(--text-sm);
+  }
+  .train-page form {
+    display: grid;
+    gap: 12px;
+    max-width: 72ch;
+    padding-block: 16px;
+  }
+  .train-page label {
+    display: grid;
+    gap: 8px;
+  }
+  .train-page input,
+  .train-page textarea,
+  .train-page select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .train-page textarea {
+    min-height: 90px;
+  }
+  .train-page small {
+    display: block;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .train-table-scroll {
+    overflow-x: auto;
+  }
+  .train-page table {
+    width: 100%;
+  }
+  .train-page th,
+  .train-page td {
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    padding: 8px;
+  }
+  .train-row {
+    border-bottom: 1px solid var(--line);
+    padding-block: 16px;
+    overflow-wrap: anywhere;
+  }
+  .train-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .train-page .train-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .train-roles {
+    padding-inline-start: 16px;
+  }
+  .train-roles li {
+    padding-block: 8px;
+  }
+  .train-transcript {
+    padding-inline-start: 20px;
+  }
+  .train-page audio {
+    max-width: 100%;
+  }
+}

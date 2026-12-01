@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-session:v1",
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "turns": {
+          "default": 8,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Turns",
+          "type": "integer"
+        },
+        "calls": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Calls",
+          "type": "integer"
+        },
+        "seconds": {
+          "default": 120,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "bytes": {
+          "default": 1048576,
+          "maximum": 16777216,
+          "minimum": 1024,
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "Turn": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "enum": [
+            "human",
+            "local_structured"
+          ],
+          "title": "Author",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "ladder": {
+          "enum": [
+            "interpreted",
+            "undetermined"
+          ],
+          "title": "Ladder",
+          "type": "string"
+        },
+        "configuration": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Configuration"
+        }
+      },
+      "required": [
+        "author",
+        "text",
+        "evidence",
+        "ladder"
+      ],
+      "title": "Turn",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-session/v1"
+    },
+    "kind": {
+      "const": "session"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Brief",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Sources",
+          "type": "array"
+        },
+        "agent": {
+          "default": "local_structured",
+          "enum": [
+            "local_structured",
+            "hmm-0",
+            "moss-instruct",
+            "moss-thinking"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "language": {
+          "default": "en",
+          "enum": [
+            "en",
+            "es"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        },
+        "stop_rule": {
+          "const": "budget_or_no_new_evidence",
+          "default": "budget_or_no_new_evidence",
+          "title": "Stop Rule",
+          "type": "string"
+        },
+        "logical_id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Logical Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "cancelled",
+            "stopped"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/Turn"
+          },
+          "maxItems": 32,
+          "title": "Turns",
+          "type": "array"
+        },
+        "used_turns": {
+          "maximum": 32,
+          "minimum": 0,
+          "title": "Used Turns",
+          "type": "integer"
+        },
+        "used_calls": {
+          "const": 0,
+          "title": "Used Calls",
+          "type": "integer"
+        },
+        "dialog_bytes": {
+          "maximum": 16777216,
+          "minimum": 0,
+          "title": "Dialog Bytes",
+          "type": "integer"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        },
+        "configuration": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Configuration",
+          "type": "string"
+        },
+        "instance": {
+          "title": "Instance",
+          "type": "string"
+        },
+        "stop_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stop Reason"
+        }
+      },
+      "required": [
+        "brief",
+        "sources",
+        "logical_id",
+        "state",
+        "turns",
+        "used_turns",
+        "used_calls",
+        "dialog_bytes",
+        "started_at",
+        "configuration",
+        "instance",
+        "stop_reason"
+      ],
+      "title": "SessionRecord",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

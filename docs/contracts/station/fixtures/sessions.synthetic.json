@@ -1,0 +1,121 @@
+{
+  "contract": "telar/station-sessions/v1",
+  "sessions": [
+    {
+      "key": "run:run-synthetic-c",
+      "kind": "run",
+      "id": "run-synthetic-c",
+      "status": "complete",
+      "started_at": "2026-09-23T10:03:00+00:00",
+      "ended_at": "2026-09-23T10:03:10+00:00",
+      "members": {
+        "runs": 1
+      }
+    },
+    {
+      "key": "attention:chain-synthetic-failed",
+      "kind": "attention",
+      "id": "chain-synthetic-failed",
+      "status": "failed",
+      "started_at": "2026-09-23T10:02:10+00:00",
+      "ended_at": "2026-09-23T10:02:11+00:00",
+      "parent": "run-synthetic-b",
+      "members": {
+        "decisions": 0,
+        "moves": 0
+      }
+    },
+    {
+      "key": "run:run-synthetic-b",
+      "kind": "run",
+      "id": "run-synthetic-b",
+      "status": "failed",
+      "started_at": "2026-09-23T10:02:00+00:00",
+      "ended_at": "2026-09-23T10:02:20+00:00",
+      "members": {
+        "runs": 1
+      }
+    },
+    {
+      "key": "attention:chain-synthetic-a",
+      "kind": "attention",
+      "id": "chain-synthetic-a",
+      "status": "complete",
+      "started_at": "2026-09-23T10:00:41+00:00",
+      "ended_at": "2026-09-23T10:00:56+00:00",
+      "parent": "run-synthetic-a",
+      "members": {
+        "decisions": 2,
+        "moves": 1
+      }
+    },
+    {
+      "key": "run:run-synthetic-a",
+      "kind": "run",
+      "id": "run-synthetic-a",
+      "status": "complete",
+      "started_at": "2026-09-23T10:00:00+00:00",
+      "ended_at": "2026-09-23T10:01:30+00:00",
+      "members": {
+        "runs": 1
+      }
+    },
+    {
+      "key": "loop:program-synthetic-loop",
+      "kind": "loop",
+      "id": "program-synthetic-loop",
+      "status": "complete",
+      "started_at": "2026-09-23T09:59:59+00:00",
+      "ended_at": "2026-09-23T10:03:20+00:00",
+      "swarm": "swarm-synthetic",
+      "members": {
+        "runs": 2,
+        "discoveries": 1
+      }
+    },
+    {
+      "key": "chain:program-synthetic-chain",
+      "kind": "chain",
+      "id": "program-synthetic-chain",
+      "status": "stopped",
+      "started_at": "2026-09-23T09:59:59+00:00",
+      "ended_at": "2026-09-23T10:02:30+00:00",
+      "swarm": "swarm-synthetic",
+      "members": {
+        "runs": 2,
+        "discoveries": 0
+      }
+    },
+    {
+      "key": "swarm:swarm-synthetic",
+      "kind": "swarm",
+      "id": "swarm-synthetic",
+      "status": "mixed",
+      "started_at": "2026-09-23T09:59:58+00:00",
+      "members": {
+        "agents": 2,
+        "runs": 4
+      }
+    },
+    {
+      "key": "discovery:discovery-standalone",
+      "kind": "discovery",
+      "id": "discovery-standalone",
+      "status": "stopped",
+      "started_at": "2026-09-23T08:00:00+00:00",
+      "ended_at": "2026-09-23T08:05:00+00:00",
+      "members": {
+        "candidates": 1
+      }
+    }
+  ],
+  "counts": {
+    "run": 3,
+    "loop": 1,
+    "chain": 1,
+    "swarm": 1,
+    "attention": 2,
+    "discovery": 1,
+    "session": 0
+  }
+}

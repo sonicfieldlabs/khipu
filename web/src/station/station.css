@@ -1,0 +1,1105 @@
+/* The station layer (DESIGN.md §11, U8): after every other layer, as its stylesheet once came last. */
+@layer station {
+  /* The Listening Station's src/styles/app.css (Station b4a5ce4), every selector scoped under
+     .station by a script, html and body rules dropped (ORIGIN.md). The Station's tokens.css is not
+     carried: the block below maps its variable names once to Khipu's, and the Station's base type,
+     which its html rule set, is set on .station instead. --paper, --ink, --line, --line-soft,
+     --accent and --radius are Khipu's own. */
+  .station {
+    /* Since U8 Khipu keeps no alias for --paper and --line-soft; the Station's names map here. */
+    --paper: var(--bg);
+    --line-soft: var(--line);
+    --paper-raised: var(--ctl);
+    --ink-soft: var(--muted);
+    --ink-faint: var(--muted);
+    --font-display: var(--sans);
+    --font-sans: var(--sans);
+    --font-serif: var(--sans);
+    --font-mono: var(--mono);
+    /* Khipu's hairline, kept under its own name for the rows below, which set --line to ink. */
+    --rule: var(--line);
+    --gap: 18px;
+    color: var(--ink);
+    /* Sans, as the reader's Station reads (U7); the log, times and ids keep mono. */
+    font: 14px/1.45 var(--font-sans);
+    max-width: 1640px;
+    margin: 0 auto;
+    padding: 28px 32px 20px;
+  }
+
+  .station *,
+  .station *::before,
+  .station *::after {
+    box-sizing: border-box;
+  }
+  .station button,
+  .station input,
+  .station select {
+    font: inherit;
+    color: inherit;
+  }
+  .station :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .station .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* Header */
+  .station .station-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .station .wordmark h1 {
+    margin: 0;
+    font: 300 28px/1.1 var(--font-display);
+    letter-spacing: 0.08em;
+  }
+  .station .eyebrow {
+    display: block;
+    font: 300 30px/1.1 var(--font-display);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .station .tagline {
+    margin: 0;
+    text-align: center;
+    color: var(--ink-soft);
+  }
+  .station .status {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 8px;
+    align-items: center;
+    justify-self: end;
+    text-align: left;
+  }
+  .station .status small {
+    grid-column: 1 / -1;
+    color: var(--ink-faint);
+  }
+  .station .status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+  }
+  .station .status-dot.lit {
+    background: var(--ink);
+  }
+
+  /* Transport and provenance */
+  .station .transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 4px;
+  }
+  .station .transport button,
+  .station .transport select,
+  .station .browser-controls select,
+  .station .dialog-head button {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .station .transport button:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  .station .scrub {
+    flex: 1 1 240px;
+  }
+  .station .scrub input {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .station .position {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .station .provenance {
+    margin: 6px 0 16px;
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .station .provenance.synthetic::before {
+    content: "SYNTHETIC · ";
+    color: var(--ink);
+  }
+
+  /* Panels */
+  .station .panels {
+    display: grid;
+    grid-template-columns:
+      minmax(220px, 0.75fr) minmax(320px, 1.3fr) minmax(280px, 1fr)
+      minmax(260px, 0.95fr);
+    gap: var(--gap);
+  }
+  .station .panel {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .station .panel > header {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .station .panel h2 {
+    margin: 0;
+    font: 400 15px/1.2 var(--font-sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .station .panel header p {
+    margin: 4px 0 0;
+    color: var(--ink-soft);
+  }
+  .station .panel-number {
+    margin-right: 4px;
+  }
+  .station .panel h3 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+  .station .empty {
+    color: var(--ink-faint);
+  }
+  .station .note {
+    margin: 10px 0 0;
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+  .station .panel-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    row-gap: 6px;
+    color: var(--ink-soft);
+    font-size: 13px;
+  }
+  .station .panel-foot > * + *::before {
+    content: "|";
+    margin-right: 14px;
+    color: var(--line-soft);
+  }
+  .station button.link {
+    background: none;
+    border: none;
+    padding: 0;
+    min-height: 0;
+    font-weight: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* 1. Signals */
+  .station .source-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .station .source-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+  }
+  .station .source-name small {
+    display: block;
+    color: var(--ink-faint);
+    font-size: 11px;
+  }
+  .station .toggle {
+    width: 36px;
+    height: 20px;
+    /* Khipu's global button rule sets a 42px min-height and padding; a switch keeps neither. */
+    min-height: 0;
+    padding: 0;
+    border-radius: 10px;
+    border: 1.5px solid var(--ink);
+    background: var(--paper-raised);
+    position: relative;
+    cursor: pointer;
+    flex: none;
+  }
+  .station .toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    background: var(--paper-raised);
+  }
+  .station .toggle[aria-checked="true"] {
+    background: var(--ink);
+  }
+  .station .toggle[aria-checked="true"]::after {
+    left: 18px;
+  }
+  .station .now {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .station .now-source {
+    margin: 0;
+    font-size: 16px;
+  }
+  .station .now-detail {
+    margin: 2px 0 8px;
+    color: var(--ink-soft);
+  }
+  .station .stage-meter {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+  }
+  .station .stage-meter li {
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    padding: 1px 5px;
+    color: var(--ink-faint);
+  }
+  .station .stage-meter li[aria-current="step"] {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  /* 2. Log */
+  .station .log-lines {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 440px;
+    overflow: auto;
+  }
+  .station .line {
+    display: grid;
+    grid-template-columns: 7.2em auto 1fr;
+    gap: 8px;
+    padding: 3px 0;
+  }
+  .station .line time {
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .station .line .tag {
+    white-space: nowrap;
+  }
+  .station .line .text,
+  .station .provenance,
+  .station .note {
+    overflow-wrap: anywhere;
+  }
+  .station .line.tone-muted .text {
+    color: var(--ink-soft);
+  }
+  .station .line.tone-failure .text {
+    text-decoration: underline wavy;
+    text-underline-offset: 3px;
+  }
+  .station .line.tone-failure .text::before {
+    content: "✕ ";
+  }
+
+  /* 3. Map */
+  .station .graph {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 400px;
+  }
+  .station .edge {
+    stroke: var(--ink);
+    stroke-width: 0.25;
+    fill: none;
+  }
+  .station .node {
+    fill: var(--paper-raised);
+    stroke: var(--ink);
+    stroke-width: 0.35;
+  }
+  .station .node.kind-listening,
+  .station .node.kind-sound {
+    fill: var(--ink);
+  }
+  .station .node.stub {
+    stroke-dasharray: 0.6 0.5;
+  }
+  .station .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 0.35);
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    z-index: 10;
+  }
+  .station .dialog {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    width: min(1200px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 18px 22px;
+  }
+  .station .dialog-head {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .station .dialog-head h2 {
+    margin: 0;
+    font: 400 15px var(--font-sans);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .station .dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 22px;
+    margin-top: 14px;
+  }
+  .station .dialog-body .graph {
+    max-height: 70vh;
+  }
+  .station .legend table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .station .legend th,
+  .station .legend td {
+    text-align: left;
+    border-bottom: 1px solid var(--line-soft);
+    padding: 3px 6px 3px 0;
+  }
+  .station .legend caption {
+    text-align: left;
+    margin-bottom: 6px;
+  }
+
+  /* 4. Player */
+  .station .sound-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 520px;
+    overflow: auto;
+  }
+  .station .sound-list li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .station .play {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    background: var(--paper-raised);
+    cursor: pointer;
+  }
+  .station .play:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .station .sound-name small {
+    display: block;
+    color: var(--ink-faint);
+    font-size: 11px;
+  }
+
+  /* 5. Browser */
+  .station .browser {
+    grid-column: 1 / -1;
+  }
+  .station .browser-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .station .browser-controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .station .search input {
+    width: min(420px, 70vw);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 7px 12px;
+    background: var(--paper-raised);
+  }
+  .station .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  .station .card {
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .station .no-wave {
+    height: 34px;
+    border-bottom: 1px dashed var(--ink-faint);
+    margin-bottom: 12px;
+  }
+  .station .card-head {
+    display: flex;
+    justify-content: space-between;
+  }
+  .station .withheld {
+    color: var(--ink-faint);
+    margin: 8px 0;
+  }
+  .station .chips {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 6px;
+    padding: 0;
+    font-size: 11px;
+  }
+  .station .chips li {
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    padding: 1px 6px;
+  }
+  .station .card-id {
+    color: var(--ink-faint);
+    font-size: 11px;
+  }
+
+  /* Limits and footer */
+  .station .limits {
+    margin: 16px 0 0;
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  .station .station-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-sans);
+    letter-spacing: 0.12em;
+  }
+  .station .chain {
+    list-style: none;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    color: var(--ink-faint);
+  }
+  .station .chain li + li::before {
+    content: "→";
+    margin-right: 10px;
+    color: var(--ink-faint);
+  }
+  .station .chain li[aria-current="step"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  @media (max-width: 1180px) {
+    .station .panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 720px) {
+    .station {
+      padding: 18px 14px;
+    }
+    .station .station-header,
+    .station .panels,
+    .station .dialog-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .station .line {
+      grid-template-columns: 6.4em minmax(0, 1fr);
+    }
+    .station .line .text {
+      grid-column: 2;
+    }
+    .station .status {
+      justify-self: start;
+    }
+    .station .tagline {
+      text-align: left;
+    }
+    .station .station-footer {
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .station .chain {
+      flex-wrap: wrap;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .station * {
+      scroll-behavior: auto !important;
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  /* Modes */
+  .station .modes {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .station .modes button {
+    border: none;
+    border-radius: 0;
+    background: var(--paper-raised);
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  .station .modes button + button {
+    border-left: 1px solid var(--line);
+  }
+  .station .modes button[aria-checked="true"] {
+    background: var(--ink);
+    color: var(--paper-raised);
+  }
+  .station .modes button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .station .session-picker {
+    max-width: min(560px, 60vw);
+  }
+  .station .scrub-live {
+    flex: 1 1 240px;
+    accent-color: var(--accent);
+  }
+
+  /* Shared text */
+  .station .quote {
+    display: block;
+    margin: 3px 0 2px;
+    padding-left: 10px;
+    border-left: 2px solid var(--ink);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    color: var(--ink);
+    quotes: "“" "”";
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .station .label-text {
+    color: var(--ink);
+  }
+  .station .absent {
+    display: block;
+    color: var(--ink-faint);
+    font-style: italic;
+  }
+  .station .log-lines .earlier {
+    color: var(--ink-faint);
+    font-size: 12px;
+    padding: 2px 0 6px;
+  }
+  .station .now-kind {
+    margin: 0;
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+  .station .muted {
+    color: var(--ink-faint);
+  }
+
+  /* Waveforms and playback */
+  .station .wave {
+    width: 100%;
+    height: 34px;
+    display: block;
+    margin-bottom: 12px;
+  }
+  .station .wave line {
+    stroke: var(--ink);
+    stroke-width: 0.6;
+  }
+  .station .playback-gate {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .station .playback-gate button {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  .station .playback-gate small {
+    color: var(--ink-faint);
+  }
+  .station .now-playing {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .station .playback-failure {
+    margin-top: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-left-width: 3px;
+    background: var(--paper-raised);
+    font-size: 0.85rem;
+  }
+  .station .playback-failure p {
+    margin: 0 0 6px;
+  }
+  .station .playback-failure-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .station .now-playing input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .station .now-playing-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .station .now-playing-row input[type="range"] {
+    width: 90px;
+  }
+
+  /* Cards */
+  .station .card .summary {
+    margin: 8px 0;
+    font-family: var(--font-serif);
+    font-size: 14px;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .station .chips .tag-chip {
+    border-style: solid;
+  }
+  .station .card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .station .card-foot .play {
+    width: 28px;
+    height: 28px;
+  }
+  .station .withheld-card {
+    border-style: dashed;
+  }
+
+  /* Composition */
+  .station .composition {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    font-size: 13px;
+  }
+  .station .composition summary {
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-family: var(--font-sans);
+  }
+  .station .composition dl {
+    display: grid;
+    grid-template-columns: 12em 1fr;
+    gap: 4px 16px;
+    margin: 10px 0 0;
+  }
+  .station .composition dt {
+    color: var(--ink-soft);
+  }
+  .station .composition dd {
+    margin: 0;
+  }
+  .station .composition ul {
+    margin: 0;
+    padding-left: 1.1em;
+  }
+  @media (max-width: 720px) {
+    .station .composition dl {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Khipu's own rules, not the Station's: its link buttons and footers under Khipu's global button
+     style (a 42 px minimum height), and sound names that are ids with no break in them. */
+  .station .panel-foot > button {
+    white-space: nowrap;
+  }
+  .station .sound-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Khipu's own rules for the Station page's layout (U7, 29 September 2026), after the replay
+     reader's own rules for its replay hero (read in its copy and not changed): two rows, the panels in the core's compact mode, the sources as
+     switches in the Agent Listening header. the reader's names are translated onto Khipu's tokens, so
+     the same rules read in Light and Dark. */
+  .station .station-rows {
+    --line: var(--ink);
+    --line-soft: var(--rule);
+    --radius: 4px;
+    display: grid;
+    gap: 12px;
+  }
+  .station .station-row {
+    display: grid;
+    gap: 12px;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .station .station-row-first {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  }
+  .station .station-row-second {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .station .station-row > .panel {
+    min-width: 0;
+    margin: 0;
+  }
+  .station .station-row-second > .panel {
+    height: 100%;
+  }
+  .station .station-row > .browser {
+    grid-column: auto;
+  }
+  .station .station-rows .panel-number {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .station .station-row-first,
+    .station .station-row-second {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Density: smaller type, tighter boxes. Everything is still there; only the space goes. */
+  .station .panel[data-density="compact"] {
+    padding: 10px 12px;
+    font: 13px/1.4 var(--font-sans);
+  }
+  .station .panel[data-density="compact"] > header {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+  }
+  .station .panel[data-density="compact"] h2 {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+  }
+  .station .panel[data-density="compact"] > header p,
+  .station .panel[data-density="compact"] .browser-head p {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .station .panel[data-density="compact"] .panel-foot {
+    gap: 8px;
+    padding-top: 6px;
+    font-size: 12px;
+  }
+  .station .panel[data-density="compact"] .panel-foot > * + *::before {
+    margin-right: 8px;
+  }
+  .station .panel[data-density="compact"] .quote {
+    margin: 1px 0;
+    padding-left: 8px;
+    font: inherit;
+    -webkit-line-clamp: 3;
+  }
+  .station .panel[data-density="compact"] .card .summary,
+  .station .panel[data-density="compact"] .card p {
+    font: 12px/1.4 var(--font-sans);
+  }
+
+  /* Agent Listening: a terminal. HH:MM:SS  [agent]  text, on one line; only the text wraps. */
+  .station .log[data-density="compact"] .log-lines {
+    max-height: 360px;
+    padding: 6px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: var(--paper);
+    font: 12px/1.4 var(--font-mono);
+  }
+  .station .log[data-density="compact"] .line {
+    grid-template-columns: 6.6em auto minmax(0, 1fr);
+    gap: 0 10px;
+    padding: 1px 0;
+  }
+  .station .log[data-density="compact"] .line .tag {
+    color: var(--ink-soft);
+  }
+  .station .log[data-density="compact"] .line .text {
+    grid-column: auto;
+  }
+  .station .log[data-density="compact"] .log-lines .earlier {
+    font-size: 11px;
+  }
+  @media (max-width: 700px) {
+    /* Narrow: time and agent on one row, the text under them at full width. */
+    .station .log[data-density="compact"] .line {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .station .log[data-density="compact"] .line .text {
+      grid-column: 1 / -1;
+      padding-left: 1.2em;
+    }
+  }
+
+  /* Signals, in the Agent Listening header: one chip per admitted source, on or off. */
+  .station .log > header.with-aside {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px 16px;
+  }
+  .station .log-signals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 6px;
+    max-width: 70%;
+    margin-left: auto;
+  }
+  .station .log-signals-label {
+    font: 10px var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .station .log-signals-empty {
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  .station .log-signals ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .station .signal-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    min-height: 0;
+    padding: 2px 7px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: 11px/1.3 var(--font-sans);
+    cursor: pointer;
+  }
+  .station .signal-chip small {
+    font: 10px var(--font-mono);
+    color: var(--ink-soft);
+  }
+  .station .signal-chip[aria-checked="false"] {
+    border-color: var(--rule);
+    color: var(--ink-soft);
+    text-decoration: line-through;
+  }
+  @media (max-width: 700px) {
+    .station .log-signals {
+      max-width: 100%;
+      justify-content: flex-start;
+      margin-left: 0;
+    }
+    .station .log-signals ul {
+      justify-content: flex-start;
+    }
+  }
+
+  /* Akousmata Map: the figure, then a one-line foot of icons. */
+  .station .map[data-density="compact"] .graph {
+    max-height: 300px;
+  }
+  /* Khipu's Live map pages (the reader's replays do not), so its foot may need a second line. */
+  .station .map[data-density="compact"] .panel-foot {
+    flex-wrap: wrap;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .station .map[data-density="compact"] .panel-foot > button {
+    padding: 2px 6px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1;
+    text-decoration: none;
+  }
+  .station .map[data-density="compact"] .panel-foot > button:disabled {
+    opacity: 0.4;
+  }
+  .station .map[data-density="compact"] .mode-mark {
+    font-size: 12px;
+  }
+  .station .map[data-density="compact"] .panel-foot > * + *::before {
+    content: none;
+  }
+  .station .map[data-density="compact"] .panel-foot > :last-child {
+    margin-left: auto;
+  }
+
+  /* Agent Audio: a playlist. */
+  .station .player[data-density="compact"] .sound-list {
+    max-height: 260px;
+  }
+  .station .player[data-density="compact"] .sound-list li {
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .station .player[data-density="compact"] .play {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+  .station .player[data-density="compact"] .sound-name {
+    font-size: 12px;
+  }
+  .station .player[data-density="compact"] .sound-name small {
+    display: inline;
+    margin-left: 6px;
+    font-size: 11px;
+  }
+  .station .player[data-density="compact"] .sound-length {
+    font: 11px var(--font-mono);
+    color: var(--ink-soft);
+  }
+  .station .player[data-density="compact"] .now-playing {
+    margin-top: 6px;
+  }
+
+  /* Auditum Browser: smaller cards, a tighter grid. */
+  .station .browser[data-density="compact"] .browser-head {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .station .browser[data-density="compact"] .search input {
+    width: min(260px, 60vw);
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .station .browser[data-density="compact"] .cards {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 8px;
+    max-height: 360px;
+    overflow: auto;
+  }
+  .station .browser[data-density="compact"] .card {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .station .browser[data-density="compact"] .card svg,
+  .station .browser[data-density="compact"] .no-wave {
+    height: 24px;
+    max-height: 24px;
+    margin-bottom: 4px;
+  }
+  .station .browser[data-density="compact"] .card .summary {
+    font-size: 12px;
+  }
+  .station .browser[data-density="compact"] .chips {
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  /* The transport, as the reader's reads: the session on its own line, then one line of controls
+     that the play button, the one primary, leads. */
+  .station .transport > .transport-lead {
+    order: -2;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .station .transport-lead > .session-picker {
+    flex: 1 1 320px;
+    max-width: none;
+  }
+  .station .transport .transport-play {
+    order: -1;
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-ink);
+    font-weight: 600;
+  }
+  .station .transport .transport-play:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary) 86%, var(--bg));
+    color: var(--primary-ink);
+  }
+}

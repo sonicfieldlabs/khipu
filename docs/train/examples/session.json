@@ -1,0 +1,38 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-session/v1",
+  "kind": "session",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "brief": "Canonical fixture",
+    "sources": [],
+    "agent": "local_structured",
+    "language": "en",
+    "budget": {
+      "turns": 8,
+      "calls": 4,
+      "seconds": 120,
+      "bytes": 1048576
+    },
+    "stop_rule": "budget_or_no_new_evidence",
+    "logical_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "state": "stopped",
+    "turns": [],
+    "used_turns": 0,
+    "used_calls": 0,
+    "dialog_bytes": 0,
+    "started_at": "2026-10-07T00:00:00+00:00",
+    "configuration": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "instance": "fixture",
+    "stop_reason": "not_executed"
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "70db61376febc9a1cc213919615cd8a807393781d0653f4aa8daad97a1a5e085"
+}

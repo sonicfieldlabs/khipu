@@ -1,0 +1,69 @@
+[project]
+name = "sonicfield-khipu"
+version = "0.13.0"
+description = "Khipu: local coordination and a cached public reader for the Listening Stack."
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = ["akousma==0.11.0", "akousmata==0.10.0", "akouo-contract==0.13.1", "fastapi>=0.139", "uvicorn>=0.29", "numpy>=2.0", "jsonschema>=4.22"]
+
+[project.scripts]
+khipu = "khipu.server:main"
+khipu-mcp = "khipu.agent_mcp:main"
+telar = "khipu.server:main"
+listeningstackweb = "khipu.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.28", "httpx2>=2.12,<3", "jsonschema>=4.22", "ruff>=0.15"]
+build = ["hatchling"]
+
+[tool.uv.sources]
+akousma = { path = "vendor/akousma-0.11.0-py3-none-any.whl" }
+akousmata = { path = "vendor/akousmata-0.10.0-py3-none-any.whl" }
+akouo-contract = { path = "vendor/akouo_contract-0.13.1-py3-none-any.whl" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/khipu", "src/telar", "src/listeningstackweb"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"vendor/package-payloads.json" = "khipu/legal/package-payloads.json"
+"dist" = "khipu/static"
+"dist-artifact" = "khipu/artifact"
+"vendor/licenses/germ-LICENSE" = "khipu/legal/germ-LICENSE"
+"vendor/NOTICE.md" = "khipu/legal/NOTICE.md"
+"NOTICE" = "khipu/legal/Khipu-NOTICE"
+
+# Hatch builds the release wheel from the sdist as a reproducibility check.
+# These generated readers are intentionally ignored by Git, so the source
+# archive must carry them explicitly or the second-stage wheel cannot exist.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src", "/web", "/scripts", "/tests", "/docs", "/scores",
+    "/pyproject.toml", "/uv.lock", "/package.json", "/package-lock.json",
+    "/build-inputs.json", "/tsconfig.json", "/tsconfig.tests.json", "/vite.config.ts",
+    "/vite.artifact.config.ts", "/vitest.config.ts", "/index.html", "/artifact.html",
+    "/README.md", "/CHANGELOG.md", "/DESIGN.md", "/LICENSE", "/NOTICE",
+    "/vendor/*.whl", "/vendor/compatibility.json", "/vendor/SHA256SUMS",
+    "/.github/workflows/private-source.yml",
+]
+exclude = ["/node_modules", "/.venv", "**/__pycache__", "**/*.pyc"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"vendor/package-payloads.json" = "vendor/package-payloads.json"
+"dist" = "dist"
+"dist-artifact" = "dist-artifact"
+"vendor/licenses/germ-LICENSE" = "vendor/licenses/germ-LICENSE"
+"vendor/NOTICE.md" = "vendor/NOTICE.md"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["vendor", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008", "B904"]

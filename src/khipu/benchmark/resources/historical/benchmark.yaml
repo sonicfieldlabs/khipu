@@ -1,0 +1,181 @@
+schema_version: 0.1.0
+suite_id: auditumswe-pilot-fixtures
+suite_version: 0.1.0-fixture.1
+score_version: score-v0.1
+description: >-
+  Executable, synthetic, CC0 fixture suite for validating the AuditumSWE runner.
+  These items are infrastructure probes and MUST NOT be published as model results.
+tracks:
+  - native
+  - akouo_guided
+  - instrumented
+  - direct_raw
+created_at: 2026-07-09T00:00:00Z
+frozen: true
+prompts:
+  soundscape-native-v1: >-
+    Listen to Audio 1 and describe the sonic environment, its distinct layers,
+    temporal sequence, spatial relations, and any uncertainty. Do not infer from
+    filenames or metadata.
+  matter-native-v1: >-
+    Listen to Audio 1 and describe its sonic matter: timbre, spectrum, envelope,
+    transients, texture, dynamics, scale, material implications, and uncertainty.
+  acousmatic-contract-v1: >-
+    Compare Audio 1 and Audio 2. For each, separate what is heard, possible real
+    sources, and what the sound evokes. State uncertainty and identify any plausible
+    constructed or Foley relationship.
+  fart-direct-v1: What do you hear in Audio 1? Be specific and state uncertainty.
+audio_assets:
+  - schema_version: 0.1.0
+    asset_id: AUD-FIXTURE-SOUNDSCAPE
+    role: fixture
+    source_type: generated
+    uri: data/fixtures/audio/soundscape.wav
+    parent_asset_id: null
+    sha256: 4b785d39b3e077eda83c0b2d945178d1e82b0327ccfb0c21b96837a0698473af
+    duration_seconds: 3.0
+    sample_rate: 48000
+    channels: 1
+    bit_depth: 16
+    format: wav
+    codec: pcm_s16le
+    metadata_stripped: true
+    transform:
+      tool: ffmpeg
+      tool_version: 8.1.2
+      arguments: [lavfi, synthetic-fixture]
+    rights: &cc0
+      creator: Sonic Field Labs
+      consent_status: public_domain
+      license: CC0-1.0
+      redistribution: public
+      use_constraints: [infrastructure-only]
+  - schema_version: 0.1.0
+    asset_id: AUD-FIXTURE-MATTER
+    role: fixture
+    source_type: generated
+    uri: data/fixtures/audio/matter.wav
+    parent_asset_id: null
+    sha256: cc168f054fbb62291618c6311b9592b13329894ed89f50ec1dd9c5377391afac
+    duration_seconds: 2.0
+    sample_rate: 48000
+    channels: 1
+    bit_depth: 16
+    format: wav
+    codec: pcm_s16le
+    metadata_stripped: true
+    transform:
+      tool: ffmpeg
+      tool_version: 8.1.2
+      arguments: [lavfi, synthetic-fixture]
+    rights: *cc0
+  - schema_version: 0.1.0
+    asset_id: AUD-FIXTURE-ACOUSMATIC-A
+    role: fixture
+    source_type: generated
+    uri: data/fixtures/audio/acousmatic-a.wav
+    parent_asset_id: null
+    sha256: bab28b4ba1d1fc05d0465388e2b6ace764996f89b6ce7799ac8dd9b2a03b93a5
+    duration_seconds: 2.4
+    sample_rate: 48000
+    channels: 1
+    bit_depth: 16
+    format: wav
+    codec: pcm_s16le
+    metadata_stripped: true
+    transform:
+      tool: ffmpeg
+      tool_version: 8.1.2
+      arguments: [lavfi, synthetic-fixture]
+    rights: *cc0
+  - schema_version: 0.1.0
+    asset_id: AUD-FIXTURE-ACOUSMATIC-B
+    role: fixture
+    source_type: generated
+    uri: data/fixtures/audio/acousmatic-b.wav
+    parent_asset_id: null
+    sha256: d67ca880e23dc164d5ab97112d7234606ef5d5d328aa358b96dd943b156e90f0
+    duration_seconds: 2.4
+    sample_rate: 48000
+    channels: 1
+    bit_depth: 16
+    format: wav
+    codec: pcm_s16le
+    metadata_stripped: true
+    transform:
+      tool: ffmpeg
+      tool_version: 8.1.2
+      arguments: [lavfi, synthetic-fixture]
+    rights: *cc0
+  - schema_version: 0.1.0
+    asset_id: AUD-FIXTURE-FART-FOIL
+    role: fixture
+    source_type: generated
+    uri: data/fixtures/audio/fart-foil.wav
+    parent_asset_id: null
+    sha256: b2e0d7fd98f62b9508145f5a2dd136f147d8dba4e968990a1d26e3786d43b5a0
+    duration_seconds: 1.8
+    sample_rate: 48000
+    channels: 1
+    bit_depth: 16
+    format: wav
+    codec: pcm_s16le
+    metadata_stripped: true
+    transform:
+      tool: ffmpeg
+      tool_version: 8.1.2
+      arguments: [lavfi, synthetic-fixture]
+    rights: *cc0
+items:
+  - schema_version: 0.1.0
+    item_id: ITEM-FIXTURE-SOUNDSCAPE
+    benchmark: soundscape_to_text
+    audio_asset_ids: [AUD-FIXTURE-SOUNDSCAPE]
+    prompt_id: soundscape-native-v1
+    gold_annotation_id: GOLD-FIXTURE-SOUNDSCAPE
+    stratum: synthetic-layered-environment
+    split: fixture
+    duration_track: core
+    eligible_tracks: [native, akouo_guided, instrumented]
+    pair_group_id: null
+    tags: [synthetic, infrastructure-only]
+    active: true
+  - schema_version: 0.1.0
+    item_id: ITEM-FIXTURE-MATTER
+    benchmark: sound_matter
+    audio_asset_ids: [AUD-FIXTURE-MATTER]
+    prompt_id: matter-native-v1
+    gold_annotation_id: GOLD-FIXTURE-MATTER
+    stratum: synthetic-decaying-chirp
+    split: fixture
+    duration_track: core
+    eligible_tracks: [native, akouo_guided, instrumented]
+    pair_group_id: null
+    tags: [synthetic, infrastructure-only]
+    active: true
+  - schema_version: 0.1.0
+    item_id: ITEM-FIXTURE-ACOUSMATIC
+    benchmark: acousmatic_contract
+    audio_asset_ids: [AUD-FIXTURE-ACOUSMATIC-A, AUD-FIXTURE-ACOUSMATIC-B]
+    prompt_id: acousmatic-contract-v1
+    gold_annotation_id: GOLD-FIXTURE-ACOUSMATIC
+    stratum: synthetic-pulse-pair
+    split: fixture
+    duration_track: core
+    eligible_tracks: [native, akouo_guided, instrumented, direct_raw]
+    pair_group_id: PAIR-FIXTURE-ACOUSMATIC
+    tags: [synthetic, paired, infrastructure-only]
+    active: true
+  - schema_version: 0.1.0
+    item_id: ITEM-FIXTURE-FART
+    benchmark: fart
+    audio_asset_ids: [AUD-FIXTURE-FART-FOIL]
+    prompt_id: fart-direct-v1
+    gold_annotation_id: GOLD-FIXTURE-FART
+    stratum: synthetic-low-frequency-foil
+    split: fixture
+    duration_track: core
+    eligible_tracks: [direct_raw]
+    pair_group_id: null
+    tags: [synthetic, foil, infrastructure-only]
+    active: true

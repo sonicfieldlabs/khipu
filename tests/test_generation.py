@@ -1,0 +1,173 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from khipu import generation, listening
+from khipu.server import create_app
+
+pytestmark = pytest.mark.usefixtures("station_transport_store")
+
+
+def test_generation_private_fixed_routes_and_origin(monkeypatch):
+    assert TestClient(create_app()).get("/api/owner/generation/library").status_code == 404
+    calls = []
+
+    def send(origin, path, **kwargs):
+        calls.append((path, kwargs))
+        if path == "/workspace/capabilities":
+            return {
+                "generators": [
+                    {
+                        "id": "sm-sfx",
+                        "provider": "stable_audio_mlx",
+                        "model": "sm-sfx",
+                        "available": True,
+                    }
+                ]
+            }
+        return {"status": "ready"}
+
+    monkeypatch.setattr(generation, "owner_request", send)
+    c = TestClient(create_app(owner_urls={"germ": "http://127.0.0.1:5192"}))
+    assert c.post("/api/owner/generation/models/load", json={"model": "sm-sfx"}).status_code == 200
+    assert calls[-1][0] == "/models/load"
+    assert (
+        c.post(
+            "/api/owner/generation/render",
+            json={},
+            headers={"Origin": "https://foreign.test"},
+        ).status_code
+        == 403
+    )
+    assert c.post("/api/owner/generation/models/arbitrary", json={}).status_code == 404
+    assert (
+        c.post("/api/owner/generation/models/load", json={"model": "../../evil"}).status_code == 400
+    )
+
+
+def test_audio_range_and_upstream_escape(monkeypatch, tmp_path):
+    root = tmp_path / "audio"
+    root.mkdir()
+    path = root / "test.wav"
+    path.write_bytes(b"RIFF" + b"0" * 100)
+    monkeypatch.setenv("GERM_OUTPUT_DIR", str(root))
+    monkeypatch.setattr(generation, "owner_request", lambda *args, **kw: {"path": str(path)})
+    c = TestClient(create_app(owner_urls={"germ": "http://127.0.0.1:5192"}))
+    assert (
+        c.post("/api/owner/playback-session", headers={"origin": "http://testserver"}).status_code
+        == 200
+    )
+    result = c.get("/api/owner/generation/audio/" + "a" * 64, headers={"Range": "bytes=0-3"})
+    assert result.status_code == 206
+    assert result.content == b"RIFF"
+    outside = tmp_path / "outside.wav"
+    outside.write_bytes(b"secret")
+    monkeypatch.setattr(generation, "owner_request", lambda *args, **kw: {"path": str(outside)})
+    assert c.get("/api/owner/generation/audio/" + "a" * 64).status_code == 404
+
+
+@pytest.mark.parametrize("kind", ["library", "simulated"])
+def test_library_listening_resolves_sound_then_requests_retained_window(monkeypatch, kind):
+    calls = []
+
+    def send(origin, path, **kw):
+        import json
+
+        body = json.loads(kw["data"]) if kw.get("data") else None
+        calls.append((path, body))
+        if path.endswith("/resolve"):
+            return {
+                "path": "/allowed/sound.wav",
+                "sound_id": "sound_parent",
+                "receipt": {"simulated": {"source_type": "designed"}},
+            }
+        if path == "/listening/options":
+            return {
+                "route_presets": [{"id": "basic", "enabled_by_default": True, "moss_passes": []}],
+                "controls": {"modes": []},
+            }
+        return {"status": "listened"}
+
+    monkeypatch.setattr(listening, "owner_request", send)
+    c = TestClient(
+        create_app(
+            owner_urls={
+                "germ": "http://127.0.0.1:5192",
+                "oida": "http://127.0.0.1:5191",
+            }
+        )
+    )
+    result = c.post(
+        "/api/owner/listening/run",
+        json={
+            "kind": kind,
+            "ref": "a" * 64,
+            "label": "Sound",
+            "start_seconds": 2.0,
+        },
+    )
+    assert result.status_code == 200, result.text
+    path, body = calls[-1]
+    assert path == "/gateway/listen-window"
+    assert body["path"] == "/allowed/sound.wav"
+    assert body["start_seconds"] == 2.0 and body["seconds"] == 10.0
+    assert body["retain_library_audio"] is True
+    assert body["library_parent_sound_id"] == "sound_parent"
+    assert body["source_type"] == "file"
+    resolve_path = (
+        ("/workspace/simulated/sources/" if kind == "simulated" else "/library/audio/")
+        + "a" * 64
+        + "/resolve"
+    )
+    assert any(path == resolve_path for path, _ in calls)
+    if kind == "simulated":
+        assert result.json()["designed_source"]["simulated"]["source_type"] == "designed"
+
+
+def test_job_status_survives_gateway_restart_via_germ_receipt(monkeypatch):
+    from fastapi import HTTPException
+
+    def send(origin, path, **kwargs):
+        if not path.endswith("/receipt"):
+            raise HTTPException(404, "job not found")
+        return {
+            "job_id": "old-job",
+            "status": "done",
+            "metrics": {"execution_state": "settled"},
+        }
+
+    monkeypatch.setattr(generation, "owner_request", send)
+    c = TestClient(create_app(owner_urls={"germ": "http://127.0.0.1:5192"}))
+    value = c.get("/api/owner/generation/jobs/old-job").json()
+    assert value["status"] == "done"
+    assert value["metrics"]["receipt_ready"] is True
+
+
+def test_research_origin_artifact_and_hash_boundary(monkeypatch, tmp_path):
+    import hashlib
+
+    identifier = "a" * 32
+    root = tmp_path / "output"
+    folder = root / "metadata/research" / identifier
+    folder.mkdir(parents=True)
+    path = folder / "notes.json"
+    path.write_text('{"notes":[]}')
+    monkeypatch.setenv("GERMINATOR_OUTPUT_DIR", str(root))
+    monkeypatch.delenv("GERM_OUTPUT_DIR", raising=False)
+    location = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    monkeypatch.setattr(generation, "owner_request", lambda *a, **kw: location)
+    c = TestClient(create_app(owner_urls={"germ": "http://127.0.0.1:5192"}))
+    base = f"/api/owner/generation/research/jobs/{identifier}/artifacts/"
+    assert (
+        c.post(
+            "/api/owner/generation/research/run",
+            json={},
+            headers={"Origin": "https://foreign.test"},
+        ).status_code
+        == 403
+    )
+    assert c.get(base + "notes.json").json() == {"notes": []}
+    assert c.get(base + "manifest.json").status_code == 404
+    path.write_text("changed")
+    assert c.get(base + "notes.json").status_code == 409
+    location["path"] = str(tmp_path / "outside.json")
+    assert c.get(base + "notes.json").status_code == 404

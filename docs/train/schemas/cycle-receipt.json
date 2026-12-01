@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-cycle-receipt:v1",
+  "$defs": {
+    "Measurement": {
+      "additionalProperties": false,
+      "properties": {
+        "renderer": {
+          "const": "train-pcm16-onepole-am/v1",
+          "title": "Renderer",
+          "type": "string"
+        },
+        "frames": {
+          "minimum": 1,
+          "title": "Frames",
+          "type": "integer"
+        },
+        "rate": {
+          "maximum": 96000,
+          "minimum": 8000,
+          "title": "Rate",
+          "type": "integer"
+        },
+        "channels": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Channels",
+          "type": "integer"
+        },
+        "rms_delta": {
+          "minimum": 0,
+          "title": "Rms Delta",
+          "type": "number"
+        },
+        "audio_origin": {
+          "const": "procedural",
+          "title": "Audio Origin",
+          "type": "string"
+        },
+        "human_listened": {
+          "const": false,
+          "title": "Human Listened",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "renderer",
+        "frames",
+        "rate",
+        "channels",
+        "rms_delta",
+        "audio_origin",
+        "human_listened"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-cycle-receipt/v1"
+    },
+    "kind": {
+      "const": "cycle-receipt"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "recipe_id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Recipe Id",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "completed",
+            "not_executed",
+            "cancelled",
+            "unknown",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "physical_model_calls": {
+          "minimum": 0,
+          "title": "Physical Model Calls",
+          "type": "integer"
+        },
+        "elapsed_seconds": {
+          "minimum": 0,
+          "title": "Elapsed Seconds",
+          "type": "number"
+        },
+        "written_bytes": {
+          "minimum": 0,
+          "title": "Written Bytes",
+          "type": "integer"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outcome"
+        },
+        "reason": {
+          "maxLength": 500,
+          "title": "Reason",
+          "type": "string"
+        },
+        "measurements": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Measurement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "full_listening_cycle_complete": {
+          "title": "Full Listening Cycle Complete",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipe_id",
+        "source",
+        "state",
+        "physical_model_calls",
+        "elapsed_seconds",
+        "written_bytes",
+        "reason",
+        "measurements",
+        "full_listening_cycle_complete"
+      ],
+      "title": "ReceiptRecord",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

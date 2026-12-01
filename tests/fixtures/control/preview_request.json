@@ -1,0 +1,18 @@
+{
+  "source": {
+    "kind": "radio",
+    "ref": "stream-fip",
+    "label": "FIP Radio",
+    "route_preset": "basic",
+    "start_seconds": 0.0,
+    "seconds": 15.0
+  },
+  "retention_mode": "temp_buffer",
+  "buffer_ttl_seconds": 60.0,
+  "reasoning": true,
+  "provider_id": "local_structured",
+  "reasoning_context": "memory",
+  "generation": "listening",
+  "generation_model": "sm-sfx",
+  "initiator_class": "operator_manual"
+}

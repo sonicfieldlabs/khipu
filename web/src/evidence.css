@@ -1,0 +1,113 @@
+/* The views layer (DESIGN.md §11, U8). */
+@layer views {
+  .evidence-lenses {
+    border: 1px solid var(--line);
+    padding: 1.2rem;
+    margin: 1rem 0;
+    min-width: 0;
+  }
+  .evidence-lenses button,
+  .evidence-lenses select {
+    margin: 0.3rem;
+    max-width: 100%;
+  }
+  .evidence-lenses select {
+    width: min(34rem, 90%);
+  }
+  .evidence-lenses pre {
+    max-height: 24rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .evidence-lenses figure {
+    margin: 1rem 0;
+  }
+  .evidence-lenses svg,
+  .evidence-lenses canvas,
+  .evidence-lenses img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+  .evidence-lenses svg {
+    color: var(--muted);
+    fill: currentColor;
+    font-size: 12px;
+  }
+  .evidence-unknown {
+    fill: var(--well);
+  }
+  .evidence-gridline {
+    stroke: var(--line);
+    opacity: 0.28;
+  }
+  .evidence-support {
+    stroke: var(--owner-listening);
+    stroke-width: 3;
+  }
+  .evidence-point {
+    fill: var(--owner-listening);
+  }
+  .evidence-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .evidence-chips span {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.2rem 0.55rem;
+  }
+  .evidence-lenses small {
+    overflow-wrap: anywhere;
+    display: block;
+  }
+  .evidence-views {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+  }
+  .evidence-views article {
+    border-top: 1px solid var(--line);
+    padding: 0.8rem 0;
+    min-width: 0;
+  }
+  .evidence-lenses table {
+    width: 100%;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+  }
+  .evidence-lenses th,
+  .evidence-lenses td {
+    text-align: left;
+    padding: 0.4rem;
+  }
+  .evidence-lenses a {
+    display: block;
+  }
+  .evidence-priority-badge {
+    margin: 0.4rem 0;
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--soft);
+    border-radius: 999px;
+    font: 600 var(--text-micro) / 1.3 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .canonical-array-card {
+    margin: 0.5rem 0;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .canonical-array-line {
+    font-size: var(--text-row);
+    margin-top: 0.25rem;
+  }
+  .canonical-array-detail {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "contract": "khipu/eval-resource-provenance/v1",
+  "auditumswe_revision": "0148d4ae80feae4d27def37132961edc315ea8fb",
+  "auditumswe_license": "historical/LICENSE",
+  "akouo_revision": "e242541b4bebb03cc1ce00dd845a19ce4e94b2c4",
+  "akouo_license": "LICENSE.akouo.txt",
+  "adapted_guidance_sources": [
+    {
+      "path": "skills/ecological-posthuman-listening/SKILL.md",
+      "sha256": "f462b194eea5db9c2e7a49486ffbfae622de9af4c1a87c7780e49a0347a4b7d6"
+    },
+    {
+      "path": "skills/material-event-listening/SKILL.md",
+      "sha256": "5494b574db3a779b9206cf0e544398e93d57bc6794bf7923653063d8ee63aba7"
+    },
+    {
+      "path": "skills/acoulogical-object-listening/SKILL.md",
+      "sha256": "48b32c02a12fffd28696f92eae897647d6615c52d1b3c8888713e5360f94401f"
+    }
+  ],
+  "changes": [
+    "Historical schema, audio, YAML and annotation bytes copied unchanged.",
+    "Historical suite JSON is a convenience conversion of the retained YAML.",
+    "New recipe v1 adopts Phase 0 prompts and freezes reduced prompt-only guidance adapted from AKOUO; this is not execution of the upstream skill.",
+    "Instrumented two-pass protocol and PCM measurement recipe are new Khipu contracts.",
+    "New six-clip corpus is integer-generated CC0 infrastructure data; acousmatic roles are simulated slots, not validated sources."
+  ]
+}

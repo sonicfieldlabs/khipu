@@ -1,0 +1,119 @@
+{
+  "contract": "khipu/eval-corpus/v1",
+  "id": "khipu-conformance",
+  "version": "1.0.0",
+  "recipe_version": "1.0.0",
+  "scientific": false,
+  "items": [
+    {
+      "id": "item-1",
+      "exercise": "soundscape_to_text",
+      "split": "conformance",
+      "asset_ids": [
+        "clip-1-1"
+      ],
+      "reference_id": "ref-1",
+      "evidence_class": "fixture"
+    },
+    {
+      "id": "item-2",
+      "exercise": "sound_matter",
+      "split": "conformance",
+      "asset_ids": [
+        "clip-2-1"
+      ],
+      "reference_id": "ref-2",
+      "evidence_class": "fixture"
+    },
+    {
+      "id": "item-3",
+      "exercise": "acousmatic_contract",
+      "split": "conformance",
+      "asset_ids": [
+        "clip-3-1",
+        "clip-3-2",
+        "clip-3-3"
+      ],
+      "reference_id": "ref-3",
+      "evidence_class": "fixture"
+    },
+    {
+      "id": "item-4",
+      "exercise": "fart",
+      "split": "conformance",
+      "asset_ids": [
+        "clip-4-1"
+      ],
+      "reference_id": "ref-4",
+      "evidence_class": "fixture"
+    }
+  ],
+  "assets": [
+    {
+      "id": "clip-1-1",
+      "path": "audio/clip-1-1.wav",
+      "sha256": "e602151e2307f9e532dc212263230a90ae3bdf37a75e8ba624d5e1170b40bdaf",
+      "duration_seconds": 22,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 71
+    },
+    {
+      "id": "clip-2-1",
+      "path": "audio/clip-2-1.wav",
+      "sha256": "5bfdde96d69f16d7775fffe11fc1cae5d323e67f8ce30f48dbaebda938f8f1f8",
+      "duration_seconds": 3,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 94
+    },
+    {
+      "id": "clip-3-1",
+      "path": "audio/clip-3-1.wav",
+      "sha256": "13404826b6803b2e5cdbdd1ed7615987b1257e30384e0878e3623fe14539e5b2",
+      "duration_seconds": 3,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 117
+    },
+    {
+      "id": "clip-3-2",
+      "path": "audio/clip-3-2.wav",
+      "sha256": "82d3dbc3608998a0e61563f8ff5aa3f65850729af8d667f32223f51b6de04e74",
+      "duration_seconds": 3,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 134
+    },
+    {
+      "id": "clip-3-3",
+      "path": "audio/clip-3-3.wav",
+      "sha256": "bc65d954d96bed8650e637a9e48eaf5a0d48ebf17de335381375b940af6c81dd",
+      "duration_seconds": 3,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 151
+    },
+    {
+      "id": "clip-4-1",
+      "path": "audio/clip-4-1.wav",
+      "sha256": "a315709ee4fb7223ff91f6d9cfa6ec32cc39e94443828962a2b9f2e8e10c81ec",
+      "duration_seconds": 3,
+      "sample_rate": 16000,
+      "channels": 1,
+      "license": "CC0-1.0",
+      "generator": "integer-pulse-v1",
+      "period_samples": 140
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/telar/fine-tuned-reasoner-provenance.schema.json",
+  "title": "Fine-tuned reasoner provenance (design only)",
+  "type": "object",
+  "description": "T6 design (2026-09-20): the provenance metadata a future audio-grounded fine-tuned reasoner must carry when it is trained and evaluated. No such model exists; training is a separate later deliverable requiring a curated, consent-scoped dataset. Fields are additive metadata on reasoning and routing records once the model exists.",
+  "properties": {
+    "contract": {
+      "const": "telar/fine-tune-provenance/v1"
+    },
+    "domain": {
+      "type": "string",
+      "description": "The task domain the fine-tune addresses (e.g. audio-grounded listening relations)."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+      "description": "The tuned artifact version; distinct from any upstream base model version."
+    },
+    "base_model": {
+      "type": "string",
+      "description": "The base checkpoint the fine-tune started from, with its own revision."
+    },
+    "training_data_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Hash of the consented, attributed training-data manifest (record IDs, consent refs, exclusion list). The manifest itself stays in private storage."
+    },
+    "evaluation_identity": {
+      "type": "object",
+      "description": "Which held-out evaluation qualifies the artifact for this machine's use.",
+      "properties": {
+        "heldout_manifest_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "rubric_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "qualification_record": {
+          "type": "string",
+          "description": "Pointer to the retained evaluation report (record or receipt id), never a score restated here."
+        }
+      },
+      "required": ["heldout_manifest_sha256", "qualification_record"],
+      "additionalProperties": false
+    },
+    "notes": { "type": "string" }
+  },
+  "required": ["contract", "domain", "version", "base_model", "training_data_manifest_sha256", "evaluation_identity"],
+  "additionalProperties": false
+}

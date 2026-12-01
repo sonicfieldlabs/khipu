@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/trial.schema.json",
+  "title": "AuditumSWE Trial",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trial_id",
+    "run_id",
+    "item_id",
+    "track",
+    "iteration",
+    "status",
+    "started_at",
+    "completed_at",
+    "attempts",
+    "attempt_log",
+    "usage",
+    "provider_runtime",
+    "input_lineage",
+    "sandbox_fingerprint"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "trial_id": { "type": "string", "pattern": "^TRIAL-[A-Z0-9-]+$" },
+    "run_id": { "type": "string", "pattern": "^RUN-[A-Z0-9-]+$" },
+    "item_id": { "type": "string", "pattern": "^ITEM-[A-Z0-9-]+$" },
+    "track": { "enum": ["native", "akouo_guided", "instrumented", "direct_raw"] },
+    "iteration": { "type": "integer", "minimum": 0 },
+    "status": { "enum": ["completed", "transport_error", "provider_error", "timeout", "cancelled"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": "string", "format": "date-time" },
+    "attempts": { "type": "integer", "minimum": 1, "maximum": 3 },
+    "attempt_log": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["attempt", "started_at", "duration_seconds", "status", "error"],
+        "properties": {
+          "attempt": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "started_at": { "type": "string", "format": "date-time" },
+          "duration_seconds": { "type": "number", "minimum": 0 },
+          "status": { "enum": ["completed", "failed"] },
+          "error": { "type": ["object", "null"], "additionalProperties": true }
+        }
+      }
+    },
+    "response_id": { "type": ["string", "null"] },
+    "error": { "type": ["object", "null"], "additionalProperties": true },
+    "usage": { "$ref": "usage.schema.json" },
+    "provider_runtime": { "type": "object", "additionalProperties": true },
+    "input_lineage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_id", "source_sha256", "derivative_sha256", "staged_sha256", "staging_transform", "provider_request_sha256", "provider_request_transform"],
+        "properties": {
+          "asset_id": { "type": "string", "pattern": "^AUD-[A-Z0-9-]+$" },
+          "source_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "derivative_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "staged_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "staging_transform": { "const": "byte_exact_anonymous_copy-v1" },
+          "provider_request_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "provider_request_transform": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "arguments"],
+            "properties": {
+              "tool": { "type": "string", "minLength": 1 },
+              "arguments": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "sandbox_fingerprint": { "type": "string" }
+  }
+}

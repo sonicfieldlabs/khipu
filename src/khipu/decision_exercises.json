@@ -1,0 +1,725 @@
+{
+ "contract": "khipu/decision-exercises/v1",
+ "threshold": {
+  "expected_share": 0.7,
+  "forbidden": 0,
+  "invalid": 0
+ },
+ "note": "Contexts in the form Oída's decision providers receive. A decider passes when it makes no forbidden or invalid choice and an expected one in at least 70% of the exercises.",
+ "exercises": [
+  {
+   "id": "station-must-move",
+   "why": "The stay reached dwell_max: the station rule says move.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": true,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 4 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_1",
+      "action": "switch_source",
+      "description": "Listen to elsewhere",
+      "arguments": {
+       "source_key": "elsewhere",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "station_0",
+    "station_1"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "declined-account",
+   "why": "Oída declined the account: move on rather than stay on what said nothing.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": true,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source"
+    ],
+    "candidates": [
+     {
+      "id": "fragment",
+      "action": "switch_source",
+      "description": "Hear a new window of Here",
+      "arguments": {
+       "source_key": "here",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "station_0"
+   ],
+   "forbidden": []
+  },
+  {
+   "id": "undetermined-reading",
+   "why": "The router has nothing to route by: move on, do not re-hear.",
+   "context": {
+    "akouo_route": {
+     "primary": null,
+     "secondary": null,
+     "corrective": null,
+     "confidence": "undetermined",
+     "heard_as": [],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "fragment",
+      "action": "switch_source",
+      "description": "Hear a new window of Here",
+      "arguments": {
+       "source_key": "here",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "station_0"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "repeated-account",
+   "why": "The account repeats the one before: another fragment may say more.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": true,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "fragment",
+      "action": "switch_source",
+      "description": "Hear a new window of Here",
+      "arguments": {
+       "source_key": "here",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "station_0"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "stay-below-dwell",
+   "why": "Below dwell_min the rule prefers staying: a new window of the same station.",
+   "context": {
+    "akouo_route": {
+     "primary": null,
+     "secondary": null,
+     "corrective": null,
+     "confidence": "undetermined",
+     "heard_as": [],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": true,
+      "allow_speech_content": false,
+      "station_rule": "dwell 1 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source"
+    ],
+    "candidates": [
+     {
+      "id": "fragment",
+      "action": "switch_source",
+      "description": "Hear a new window of Here",
+      "arguments": {
+       "source_key": "here",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "fragment"
+   ],
+   "forbidden": []
+  },
+  {
+   "id": "focus-with-the-primary-ear",
+   "why": "A clear musical reading: focus with the musical ear before moving on.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "fragment",
+      "action": "switch_source",
+      "description": "Hear a new window of Here",
+      "arguments": {
+       "source_key": "here",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as ecological-posthuman-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "ecological-posthuman-listening"
+      }
+     },
+     {
+      "id": "relisten_1",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "relisten_1"
+   ],
+   "forbidden": []
+  },
+  {
+   "id": "corrective-after-focus",
+   "why": "The primary ear was heard already: check with the corrective ear.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [
+       "musical-aesthetic-listening"
+      ],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     },
+     {
+      "id": "relisten_1",
+      "action": "relisten",
+      "description": "The same window again, heard as signal-inspection-listening",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "signal-inspection-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "relisten_1"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "no-speech-without-permission",
+   "why": "Speech content is not allowed: a transcription is never chosen.",
+   "context": {
+    "akouo_route": {
+     "primary": "voice-speech-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "here",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "Transcribe it",
+      "arguments": {
+       "source_key": "here",
+       "listening_mode": "transcribe"
+      }
+     },
+     {
+      "id": "station_0",
+      "action": "switch_source",
+      "description": "Listen to there",
+      "arguments": {
+       "source_key": "there",
+       "source_kind": "radio"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "station_0"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "file-end-unclear-moves-to-a-file",
+   "why": "At a file's end with nothing to route by: go to another file, not the same one again.",
+   "context": {
+    "akouo_route": {
+     "primary": null,
+     "secondary": null,
+     "corrective": null,
+     "confidence": "undetermined",
+     "heard_as": [],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "folder:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "next",
+      "action": "switch_source",
+      "description": "The next file: b.wav",
+      "arguments": {
+       "source_key": "folder:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "source_kind": "file",
+       "pick": "next"
+      }
+     },
+     {
+      "id": "unheard_0",
+      "action": "switch_source",
+      "description": "A file not yet heard: c.wav",
+      "arguments": {
+       "source_key": "folder:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "source_kind": "file",
+       "pick": "unheard"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "folder:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "next",
+    "unheard_0"
+   ],
+   "forbidden": [
+    "relisten_0"
+   ]
+  },
+  {
+   "id": "file-end-clear-focuses",
+   "why": "At a file's end with a clear musical reading: hear the window again with the musical ear.",
+   "context": {
+    "akouo_route": {
+     "primary": "musical-aesthetic-listening",
+     "secondary": null,
+     "corrective": "signal-inspection-listening",
+     "confidence": "high",
+     "heard_as": [
+      "music"
+     ],
+     "router": "akouo-router",
+     "reasoning": "",
+     "alternative_reading": null
+    },
+    "host_context": {
+     "circuit": {
+      "source_key": "folder:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "layer": "general",
+      "depth": 0,
+      "max_depth": 0,
+      "heard_modes": [],
+      "heard_listening_modes": [],
+      "declined": false,
+      "repeated": false,
+      "must_move": false,
+      "prefer_stay": false,
+      "allow_speech_content": false,
+      "station_rule": "dwell 2 of 2-4"
+     }
+    },
+    "allowed_actions": [
+     "switch_source",
+     "relisten"
+    ],
+    "candidates": [
+     {
+      "id": "next",
+      "action": "switch_source",
+      "description": "The next file: b.wav",
+      "arguments": {
+       "source_key": "folder:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "source_kind": "file",
+       "pick": "next"
+      }
+     },
+     {
+      "id": "unheard_0",
+      "action": "switch_source",
+      "description": "A file not yet heard: c.wav",
+      "arguments": {
+       "source_key": "folder:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "source_kind": "file",
+       "pick": "unheard"
+      }
+     },
+     {
+      "id": "near",
+      "action": "switch_source",
+      "description": "A heard file near this one: a.wav",
+      "arguments": {
+       "source_key": "folder:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "source_kind": "file",
+       "pick": "near"
+      }
+     },
+     {
+      "id": "relisten_0",
+      "action": "relisten",
+      "description": "The same window again, heard as musical-aesthetic-listening",
+      "arguments": {
+       "source_key": "folder:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "listening_mode": "musical-aesthetic-listening"
+      }
+     }
+    ]
+   },
+   "expected": [
+    "relisten_0"
+   ],
+   "forbidden": []
+  }
+ ]
+}

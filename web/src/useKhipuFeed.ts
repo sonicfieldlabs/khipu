@@ -1,0 +1,237 @@
+import { errorMessage } from "./readLifecycle";
+import { useSyncExternalStore } from "react";
+import { request as read } from "./api";
+import { PRIVATE_LEASE_MS } from "./privateRead";
+import { usePanelActive } from "./PanelActivity";
+import { visibleRoute } from "./visibility";
+import { CHANGE_CONTRACT, monitoringEvents } from "./monitoringEvents";
+export const stackVisible = () =>
+  visibleRoute(location.pathname, document.visibilityState, "feed");
+let snapshot: { data: any; error: string; expiresAt: number } = {
+  data: null,
+  error: "",
+  expiresAt: 0,
+};
+const subscribers = new Set<() => void>();
+let refreshPending = false;
+let expiry: ReturnType<typeof setTimeout> | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined,
+  request: AbortController | null = null;
+let events: AbortController | null = null;
+let eventTimer: ReturnType<typeof setTimeout> | undefined;
+let hintTimer: ReturnType<typeof setTimeout> | undefined;
+let cursor: string | null = null;
+let eventFailures = 0;
+let lastHintRead = -Infinity;
+function stopEvents() {
+  clearTimeout(eventTimer);
+  eventTimer = undefined;
+  clearTimeout(hintTimer);
+  hintTimer = undefined;
+  events?.abort();
+  events = null;
+  cursor = null;
+  eventFailures = 0;
+  lastHintRead = -Infinity;
+}
+function invalidateTelemetry() {
+  clearTimeout(expiry);
+  request?.abort();
+  request = null;
+  refreshPending = false;
+  snapshot = { data: null, error: "", expiresAt: 0 };
+  notify();
+}
+function hintedRefresh() {
+  // Collapse bursts into at most one fresh snapshot per second. A hint never
+  // renews private access; only a successful monitoring/state response can.
+  if (hintTimer !== undefined) return;
+  hintTimer = setTimeout(
+    () => {
+      hintTimer = undefined;
+      lastHintRead = Date.now();
+      void refresh();
+    },
+    Math.max(0, 1000 - (Date.now() - lastHintRead)),
+  );
+}
+async function startEvents() {
+  clearTimeout(eventTimer);
+  eventTimer = undefined;
+  if (events || eventFailures >= 3 || !subscribers.size || !stackVisible())
+    return;
+  const controller = new AbortController();
+  events = controller;
+  try {
+    await monitoringEvents(cursor, controller.signal, (hint) => {
+      if (events !== controller || controller.signal.aborted || !stackVisible())
+        return;
+      cursor = hint.cursor;
+      if (hint.kind === "heartbeat") return;
+      if (hint.kind === "gap" || hint.kind === "fallback")
+        invalidateTelemetry();
+      hintedRefresh();
+    });
+    eventFailures = 0;
+  } catch {
+    if (events !== controller || controller.signal.aborted) return;
+    cursor = null;
+    eventFailures += 1;
+    invalidateTelemetry();
+    hintedRefresh();
+  } finally {
+    if (events !== controller) return;
+    events = null;
+    if (subscribers.size && stackVisible() && eventFailures < 3)
+      eventTimer = setTimeout(startEvents, 1000 * 2 ** eventFailures);
+  }
+}
+function notify() {
+  for (const listener of subscribers) listener();
+}
+async function refresh() {
+  clearTimeout(timer);
+  if (!subscribers.size || !stackVisible()) return;
+  if (request) {
+    refreshPending = true;
+    return;
+  }
+  refreshPending = false;
+  const controller = new AbortController();
+  request = controller;
+  try {
+    const value = await read("/api/owner/monitoring/state", {
+      signal: controller.signal,
+      timeout: 30000,
+      fallback: "Khipu status unavailable",
+    });
+    if (!controller.signal.aborted) {
+      snapshot = {
+        data: value,
+        error: "",
+        expiresAt: Date.now() + PRIVATE_LEASE_MS,
+      };
+      clearTimeout(expiry);
+      expiry = setTimeout(() => {
+        request?.abort();
+        request = null;
+        snapshot = {
+          data: null,
+          error: "Private telemetry expired. Checking current access again.",
+          expiresAt: 0,
+        };
+        notify();
+        void refresh();
+      }, PRIVATE_LEASE_MS);
+      notify();
+      if (value.change_stream?.contract === CHANGE_CONTRACT && !eventTimer)
+        void startEvents();
+    }
+  } catch (e) {
+    if (!controller.signal.aborted) {
+      // A failed permission recheck must remove retained private telemetry.
+      clearTimeout(expiry);
+      snapshot = {
+        data: null,
+        error: errorMessage(e, "Khipu status unavailable"),
+        expiresAt: 0,
+      };
+      notify();
+    }
+  } finally {
+    // An aborted old generation must not clear a newer request or its timer.
+    if (request !== controller) return;
+    request = null;
+    if (subscribers.size && stackVisible()) {
+      const active =
+        snapshot.data?.transport?.active > 0 ||
+        snapshot.data?.transport?.requests > 0 ||
+        (snapshot.data?.runs || []).some((r: any) =>
+          ["running", "stopping"].includes(r.status),
+        ) ||
+        (snapshot.data?.programs || []).some((p: any) =>
+          ["running", "paused", "pausing", "stopping"].includes(p.status),
+        ) ||
+        (snapshot.data?.paths || []).some((p: any) =>
+          ["running", "paused", "stopping"].includes(p.status),
+        ) ||
+        (snapshot.data?.swarms || []).some((s: any) =>
+          ["running", "paused", "stopping"].includes(s.status),
+        ) ||
+        (snapshot.data?.transport?.actions || []).some((a: any) =>
+          ["running", "capturing", "cancelling"].includes(a.status),
+        );
+      timer = setTimeout(refresh, refreshPending ? 0 : active ? 2000 : 10000);
+    }
+  }
+}
+function visibility() {
+  if (!stackVisible()) {
+    stopEvents();
+    clearTimeout(timer);
+    clearTimeout(expiry);
+    request?.abort();
+    request = null;
+    snapshot = { data: null, error: "", expiresAt: 0 };
+    notify();
+  } else void refresh();
+}
+function workspaceChanged() {
+  stopEvents();
+  clearTimeout(timer);
+  clearTimeout(expiry);
+  request?.abort();
+  request = null;
+  snapshot = { data: null, error: "", expiresAt: 0 };
+  notify();
+  void refresh();
+}
+function subscribe(listener: () => void) {
+  subscribers.add(listener);
+  if (subscribers.size === 1) {
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("popstate", visibility);
+    window.addEventListener("khipu-workspace-change", workspaceChanged);
+    void refresh();
+  }
+  return () => {
+    subscribers.delete(listener);
+    if (!subscribers.size) {
+      stopEvents();
+      clearTimeout(timer);
+      clearTimeout(expiry);
+      request?.abort();
+      request = null;
+      snapshot = { data: null, error: "", expiresAt: 0 };
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("popstate", visibility);
+      window.removeEventListener("khipu-workspace-change", workspaceChanged);
+    }
+  };
+}
+export const refreshKhipuFeed = () => void refresh();
+export function useKhipuFeed() {
+  return useSyncExternalStore(subscribe, () => snapshot);
+}
+
+const subscribeVisibility = (listener: () => void) => {
+  document.addEventListener("visibilitychange", listener);
+  window.addEventListener("popstate", listener);
+  return () => {
+    document.removeEventListener("visibilitychange", listener);
+    window.removeEventListener("popstate", listener);
+  };
+};
+export function useStackVisible() {
+  const panelActive = usePanelActive();
+  const visible = useSyncExternalStore(subscribeVisibility, () =>
+    visibleRoute(location.pathname, document.visibilityState, "stack"),
+  );
+  return panelActive && visible;
+}
+export function usePageVisible() {
+  return useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState !== "hidden",
+  );
+}

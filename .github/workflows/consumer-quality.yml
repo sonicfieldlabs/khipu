@@ -1,0 +1,167 @@
+# Private validation is local-first; hosted runs require an explicit dispatch.
+name: Isolated consumer quality
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact 40-character candidate SHA to qualify
+        type: string
+        required: true
+      confirm_native:
+        description: Run the complete macOS consumer qualification; prefer the same gate locally
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: khipu-consumer-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  consumer:
+    if: inputs.confirm_native == true
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+      UV_PYTHON_DOWNLOADS: never
+      UV_NO_CONFIG: 1
+      HF_HUB_OFFLINE: 1
+      OIDA_ALLOW_HF_HUB: 0
+      OIDA_MOSS_PREWARM: 0
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the deliberately selected candidate before installing tools
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          test "${#EXPECTED_SHA}" -eq 40
+          test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Install checksummed maintained Python and require the native sandbox
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          test -x /usr/bin/sandbox-exec
+          runtime="$RUNNER_TEMP/khipu-python"
+          mkdir -p "$runtime"
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 120 \
+            'https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.12.16%2B20261026-aarch64-apple-darwin-install_only_stripped.tar.gz' \
+            --output "$runtime/runtime.tar.gz"
+          printf '%s  %s\n' '353d5f1b4fd2715e7053f12f068435d5bbad16b91e057006b5d01e0925709a7e' "$runtime/runtime.tar.gz" | shasum -a 256 --check
+          tar -xzf "$runtime/runtime.tar.gz" -C "$runtime"
+          interpreter="$runtime/python/bin/python3.12"
+          test "$("$interpreter" -c 'import platform; print(platform.python_version())')" = '3.12.16'
+          test -r /etc/ssl/cert.pem
+          {
+            echo "KHIPU_PYTHON=$interpreter"
+            echo "UV_PYTHON=$interpreter"
+            echo 'SSL_CERT_FILE=/etc/ssl/cert.pem'
+          } >> "$GITHUB_ENV"
+          echo "$runtime/python/bin" >> "$GITHUB_PATH"
+      - name: Verify the exact source and absence of production authority
+        id: source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "${CLOUDFLARE_API_TOKEN:-}${SUPABASE_ACCESS_TOKEN:-}${GEMINI_API_KEY:-}${OPENAI_API_KEY:-}${HF_TOKEN:-}"
+          "$KHIPU_PYTHON" scripts/check_private_source.py
+          "$KHIPU_PYTHON" scripts/check_khipu_naming.py
+      - name: Require FFprobe for bounded synthetic folder fixtures
+        run: |
+          command -v ffprobe >/dev/null || brew install ffmpeg
+          ffprobe -version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.12.1'
+      - name: Use the explicitly selected registry package manager
+        run: npm install --global npm@11.19.1 --ignore-scripts --no-audit --no-fund
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.13.7'
+      - name: Run the existing authoritative fixture-only consumer and packaging gate
+        id: quality
+        run: '"$KHIPU_PYTHON" scripts/check_candidate.py --out "$RUNNER_TEMP/khipu-phase2-quality"'
+      - name: Verify that canonical tracked source remains unchanged
+        id: unchanged
+        run: git diff --exit-code
+      - name: Write only bounded qualification metadata
+        if: always()
+        env:
+          SOURCE_OUTCOME: ${{ steps.source.outcome }}
+          QUALITY_OUTCOME: ${{ steps.quality.outcome }}
+          UNCHANGED_OUTCOME: ${{ steps.unchanged.outcome }}
+        run: |
+          "$KHIPU_PYTHON" - <<'PY'
+          import hashlib, json, os, platform, re, subprocess, sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          data={'source':os.environ['GITHUB_SHA'],'workflow_source':os.environ['GITHUB_SHA'],
+            'run':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],
+            'checks':{k:os.environ[k] for k in ['SOURCE_OUTCOME','QUALITY_OUTCOME','UNCHANGED_OUTCOME']},
+            'production_credentials':False,'operator_data':False,'model_inference':False,'published':False,
+            'scope':'Existing isolated candidate gate, exact local wheel cohort, full frontend/backend suites, synthetic replay, package bytes and source guards. Temporary fixture Git only. No real models, owner stores, service activation, deployment or publication.'}
+          data['runner_prerequisites']={'platform':platform.system(),'architecture':platform.machine(),'python':platform.python_version(),'interpreter_sha256':hashlib.sha256(Path(sys.executable).resolve().read_bytes()).hexdigest(),'ffprobe_version':subprocess.check_output(['ffprobe','-version'],text=True).splitlines()[0],'sandbox_exec_available':Path('/usr/bin/sandbox-exec').is_file()}
+          failures=[]
+          for log in sorted(root.glob('khipu-phase2-quality-failed*/logs/*.log')):
+            raw=log.read_bytes()
+            text=raw.decode(errors='replace')
+            locations=[]
+            for line in text.splitlines():
+              line=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', line)
+              typed=re.match(r'^([A-Za-z0-9_./-]+)\((\d+),(\d+)\): error (TS\d+):',line)
+              formatting=re.match(r'^\[warn\] ([A-Za-z0-9_./-]+\.(?:tsx?|jsx?|css|json|md))$',line)
+              if typed:
+                locations.append({'path':typed[1],'line':int(typed[2]),'column':int(typed[3]),'code':typed[4]})
+              elif formatting:
+                locations.append({'path':formatting[1],'code':'prettier-format'})
+            failures.append({'gate_log':log.name,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest(),'diagnostic_locations':locations})
+          data['failure_log_metadata']=failures
+          junit=[]
+          for report in sorted(root.glob('khipu-phase2-quality-failed*/backend-tests.xml')):
+            raw=report.read_bytes()
+            entry={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest(),'failed_tests':[]}
+            try:
+              tree=ET.fromstring(raw)
+              entry['counts']=[{k:int(suite.get(k,'0')) for k in ['tests','failures','errors','skipped']} for suite in tree.iter('testsuite')]
+              for case in tree.iter('testcase'):
+                errors=[item for item in case if item.tag in ['failure','error']]
+                if not errors:
+                  continue
+                name=case.get('name','').split('[',1)[0]
+                classname=case.get('classname','')
+                assert re.fullmatch(r'[A-Za-z0-9_.-]*',name+classname)
+                locations=sorted({match.group(0) for item in errors for match in re.finditer(r'(?:tests|scripts|src)/[A-Za-z0-9_./-]+\.py:\d+(?::\d+)?',item.text or '')})
+                types=sorted({item.get('type','').split(':',1)[0] for item in errors})
+                entry['failed_tests'].append({'classname':classname,'name':name,'error_types':types,'locations':locations})
+            except ET.ParseError:
+              entry['parse_result']='incomplete XML; no raw content retained'
+            junit.append(entry)
+          data['backend_junit_metadata']=junit
+          quality=root/'khipu-phase2-quality/quality.json'
+          if quality.is_file():
+            q=json.loads(quality.read_text())
+            assert q['operator_head']==data['source'] and not q['operator_dirty']
+            assert not q['isolation']['external_credentials_inherited']
+            assert all(g['exit_code']==0 for g in q['gates'].values())
+            data.update(candidate_sha256=q['candidate_sha256'],fixture_commit=q['fixture_commit'],
+              quality_receipt_sha256=hashlib.sha256(quality.read_bytes()).hexdigest(),
+              gates=q['gates'],source_file_count=len(q['files']),isolation=q['isolation'])
+          (root/'khipu-phase2-receipt.json').write_text(json.dumps(data,indent=2)+'\n')
+          PY
+      - name: Retain metadata only; no archive payload, fixture stores or credentials
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: khipu-phase2-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/khipu-phase2-receipt.json
+          if-no-files-found: error
+          retention-days: 3

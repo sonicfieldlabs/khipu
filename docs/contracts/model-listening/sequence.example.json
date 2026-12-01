@@ -1,0 +1,55 @@
+{
+  "contract": "centaur/listening-sequence/v1",
+  "excerpt": {
+    "source_ref": "fixture",
+    "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "start_sample": 0,
+    "end_sample": 960000,
+    "sample_rate": 16000
+  },
+  "steps": [
+    {
+      "id": "pass-0",
+      "audio_model": {
+        "provider_id": "google",
+        "model_id": "fixture-model",
+        "deployment_id": "fixture"
+      },
+      "route": "basic",
+      "modality": "field"
+    },
+    {
+      "id": "pass-1",
+      "audio_model": {
+        "provider_id": "google",
+        "model_id": "fixture-model",
+        "deployment_id": "fixture"
+      },
+      "route": "basic",
+      "modality": "field"
+    },
+    {
+      "id": "pass-2",
+      "audio_model": {
+        "provider_id": "google",
+        "model_id": "fixture-model",
+        "deployment_id": "fixture"
+      },
+      "route": "basic",
+      "modality": "field"
+    },
+    {
+      "id": "pass-3",
+      "audio_model": {
+        "provider_id": "google",
+        "model_id": "fixture-model",
+        "deployment_id": "fixture"
+      },
+      "route": "basic",
+      "modality": "field"
+    }
+  ],
+  "max_calls": 8,
+  "max_cost_usd": 5.0
+}

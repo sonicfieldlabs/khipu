@@ -1,0 +1,28 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-tie/v1",
+  "kind": "tie",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "sources": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "recipe_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "output_sha256": null,
+    "origin": "unknown",
+    "support": "undetermined",
+    "label_status": "unreviewed",
+    "measured_rms_delta": null,
+    "supersedes": null
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "060ee72f36a497f988e8a6587eae21519a26d7f33b4cceeec22931664e307adc"
+}

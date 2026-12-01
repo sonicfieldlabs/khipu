@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/claim-taxonomy.schema.json",
+  "title": "AuditumSWE AKOÚŌ Claim Taxonomy",
+  "description": "Separates heard, measured, inferred, interpreted, speculative, and undetermined claims without changing their evidential status.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["heard", "measured", "inferred", "interpreted", "speculative", "undetermined"],
+  "properties": {
+    "heard": { "$ref": "#/$defs/claim_list" },
+    "measured": { "$ref": "#/$defs/claim_list" },
+    "inferred": { "$ref": "#/$defs/claim_list" },
+    "interpreted": { "$ref": "#/$defs/claim_list" },
+    "speculative": { "$ref": "#/$defs/claim_list" },
+    "undetermined": { "$ref": "#/$defs/claim_list" }
+  },
+  "$defs": {
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "confidence", "basis"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1 },
+        "confidence": { "enum": ["high", "medium", "low", "undetermined"] },
+        "basis": { "type": "string", "minLength": 1 },
+        "gold_unit_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "claim_list": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/claim" },
+      "default": []
+    }
+  }
+}

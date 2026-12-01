@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-cycle-attempt:v1",
+  "$defs": {},
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-cycle-attempt/v1"
+    },
+    "kind": {
+      "const": "cycle-attempt"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "description": "One explicit start of a frozen recipe; its terminal state is the receipt that names it.",
+      "properties": {
+        "recipe_id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Recipe Id",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "logical_id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Logical Id",
+          "type": "string"
+        },
+        "instance": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Instance",
+          "type": "string"
+        },
+        "deadline_at": {
+          "title": "Deadline At",
+          "type": "string"
+        },
+        "seconds": {
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "retry_of": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry Of"
+        }
+      },
+      "required": [
+        "recipe_id",
+        "source",
+        "logical_id",
+        "instance",
+        "deadline_at",
+        "seconds"
+      ],
+      "title": "CycleAttempt",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

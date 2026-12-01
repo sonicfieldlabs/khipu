@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/run.schema.json",
+  "title": "AuditumSWE Run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "suite_id",
+    "suite_version",
+    "score_version",
+    "track",
+    "model_config_id",
+    "provider_config_id",
+    "prompt_hash",
+    "schema_hash",
+    "started_at",
+    "status",
+    "item_count",
+    "trial_count",
+    "iteration_policy",
+    "environment",
+    "artifact_checksums"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "run_id": { "type": "string", "pattern": "^RUN-[A-Z0-9-]+$" },
+    "suite_id": { "type": "string" },
+    "suite_version": { "type": "string" },
+    "score_version": { "type": "string" },
+    "track": { "enum": ["native", "akouo_guided", "instrumented", "direct_raw"] },
+    "model_config_id": { "type": "string" },
+    "provider_config_id": { "type": "string" },
+    "prompt_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "schema_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": ["string", "null"], "format": "date-time" },
+    "status": { "enum": ["planned", "running", "completed", "cancelled", "failed"] },
+    "item_count": { "type": "integer", "minimum": 0 },
+    "trial_count": { "type": "integer", "minimum": 0 },
+    "iteration_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_iterations",
+        "additional_iterations",
+        "selected_item_ids",
+        "selection_hash"
+      ],
+      "properties": {
+        "canonical_iterations": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "additional_iterations": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "selected_item_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^ITEM-[A-Z0-9-]+$" }
+        },
+        "selection_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "split",
+        "benchmarks",
+        "item_ids",
+        "strata",
+        "limit",
+        "selected_item_ids",
+        "selection_hash"
+      ],
+      "properties": {
+        "split": { "type": ["string", "null"] },
+        "benchmarks": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "item_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "strata": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "limit": { "type": ["integer", "null"], "minimum": 1 },
+        "selected_item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^ITEM-[A-Z0-9-]+$" }
+        },
+        "selection_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "environment": { "type": "object", "additionalProperties": true },
+    "artifact_checksums": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}

@@ -1,0 +1,483 @@
+{
+  "record": {
+    "contract": "oida/research-record/v1",
+    "record_id": "akm_fixture",
+    "record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "initial_account": {
+      "reference": "akm_fixture",
+      "title": "Synthetic low hum and click",
+      "summary": "INITIAL_CANARY: A sustained low hum and an irregular click.",
+      "acoustic_access": "retained account only; no new audio pass",
+      "claims": [
+        {
+          "category": "undetermined",
+          "statement": "A sustained low hum."
+        },
+        {
+          "category": "undetermined",
+          "statement": "An irregular click."
+        }
+      ]
+    },
+    "sessions": [
+      {
+        "id": "conv_fixture",
+        "title": "Synthetic low hum and click",
+        "turn_count": 1,
+        "updated_at": "2026-10-20T21:00:00Z"
+      }
+    ],
+    "has_more": false,
+    "coverage": "Synthetic newest permitted conversation",
+    "jobs": []
+  },
+  "session": {
+    "contract": "oida/research-session/v1",
+    "id": "conv_fixture",
+    "record_id": "akm_fixture",
+    "initial_account": {
+      "reference": "akm_fixture",
+      "title": "Synthetic low hum and click",
+      "summary": "INITIAL_CANARY: A sustained low hum and an irregular click.",
+      "acoustic_access": "retained account only; no new audio pass",
+      "claims": [
+        {
+          "category": "undetermined",
+          "statement": "A sustained low hum."
+        },
+        {
+          "category": "undetermined",
+          "statement": "An irregular click."
+        }
+      ]
+    },
+    "initial_record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "current_record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "anchor_state": "matched",
+    "turns": [
+      {
+        "id": "turn_fixture",
+        "created_at": "2026-10-20T21:00:00Z",
+        "question": "How does selected context frame this retained account?",
+        "answer": "A sustained low hum. The click may be interpreted as a marker.",
+        "answer_blocks": [
+          {
+            "kind": "answer",
+            "text": "A sustained low hum.",
+            "evidence_refs": []
+          },
+          {
+            "kind": "interpretation",
+            "text": "The click may be interpreted as a marker.",
+            "evidence_refs": [
+              "context:sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24",
+              "context:lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b"
+            ]
+          }
+        ],
+        "uncertainties": [
+          "UNRESOLVED_CANARY: The sound source and cultural meaning remain undetermined."
+        ],
+        "hypotheses": [],
+        "reasoner": {
+          "provider_id": "fixture",
+          "model_id": "synthetic",
+          "locality": "local"
+        },
+        "research": {
+          "record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "sources": [
+            {
+              "kind": "sonicfield",
+              "title": "Oída Ch’ixi — fixture",
+              "text": "A synthetic concept connects listening accounts without establishing the source of a sound.",
+              "reference": "sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24",
+              "research_reference": {
+                "contract": "oida/research-reference/v1",
+                "reference_ref": "sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24",
+                "role": "context",
+                "origin": "public_discovery",
+                "record": {
+                  "identity": {
+                    "family": "lexicon",
+                    "id": "fixture-listening",
+                    "slug": "fixture-listening",
+                    "resourceType": "lexicon_entry"
+                  },
+                  "title": "Oída Ch’ixi — fixture",
+                  "canonicalUrl": "https://sonicfield.org/wiki/fixture-listening",
+                  "canonicalEvidence": "source_contract",
+                  "sourceUrl": "https://example.org/reference",
+                  "sourceName": null,
+                  "upstreamCanonicalUrl": null,
+                  "creators": ["Fixture creator"],
+                  "publishedAt": null,
+                  "modifiedAt": null,
+                  "year": "2026",
+                  "tags": [],
+                  "requestedLocale": "en",
+                  "contentLanguage": null,
+                  "languageStatus": "unknown",
+                  "content": {
+                    "level": "excerpt",
+                    "kind": "definition",
+                    "format": "text",
+                    "text": "A synthetic concept connects listening accounts without establishing the source of a sound.",
+                    "sourceField": "fixture",
+                    "truncated": false,
+                    "availableCharacters": 91,
+                    "trust": "untrusted_source_text"
+                  },
+                  "rights": {
+                    "status": "unknown",
+                    "evidenceUrl": null
+                  },
+                  "evidenceConfidence": null,
+                  "event": null,
+                  "retrieval": {
+                    "url": "https://sonicfield.org/api/mobile/v1/lexicon/fixture-listening",
+                    "retrievedAt": "2026-10-21T00:00:00Z",
+                    "validatedAt": "2026-10-21T00:00:00Z",
+                    "status": 200,
+                    "conditional": false,
+                    "etag": "W/\"fixture-v1\"",
+                    "cacheControl": "public, max-age=60",
+                    "contentLanguage": "en",
+                    "schemaVersion": "2026-08-29"
+                  },
+                  "provenanceRetrieval": null,
+                  "warnings": ["content_language_not_declared_by_api"]
+                },
+                "ancestry": {
+                  "status": "unknown",
+                  "derived_from": [],
+                  "source_group": null,
+                  "review": "unreviewed"
+                },
+                "excerpt_sha256": "25c1aa49db42830df797e263300ca369f75b8725c48c27940448773b0b1cd314",
+                "snapshot_sha256": "1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24"
+              }
+            },
+            {
+              "kind": "local_passage",
+              "reference": "lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b",
+              "local_reference": {
+                "contract": "oida/local-passage/v1",
+                "reference_ref": "lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b",
+                "role": "context",
+                "origin": "selected_local_passage",
+                "passage": {
+                  "passage_id": "fixture-passage",
+                  "corpus": "sonicbrain",
+                  "work_ref": "work:fixture",
+                  "title": "Synthetic situated listening passage",
+                  "creators": ["Fixture author"],
+                  "year": "2026",
+                  "language": "es",
+                  "edition": "Authored fixture only, not a wiki book",
+                  "locator": {
+                    "format": "PDF-derived text",
+                    "first_line": 2,
+                    "last_line": 2,
+                    "physical_sheet": 50,
+                    "printed_page": 54,
+                    "marker": null,
+                    "section": null,
+                    "document": null,
+                    "member": null,
+                    "segments": null,
+                    "printed_page_hints": null,
+                    "mapping_basis": "Synthetic mapping, no visual original certification"
+                  },
+                  "source_sha256": "9683a84ae38ed88868cf2d9f9c33ad65db22ec67a1058922118a8f77a08af0b7",
+                  "source_bytes": 76,
+                  "start_byte": 7,
+                  "end_byte": 69,
+                  "excerpt_sha256": "cb80bf31c691d50ebb88417d95d38489a5f3d77fc258481ce6d23950ad931331",
+                  "extraction_limit": "Synthetic local text. No theory, cultural authority or live material grant is qualified.",
+                  "ancestry": {
+                    "status": "primary",
+                    "source_group": "work:fixture",
+                    "derived_from": [],
+                    "review": "owner_declared"
+                  },
+                  "terms_ref": "fixture:local",
+                  "editorial_paraphrase": "EDITORIAL_CANARY: Differences remain attributable.",
+                  "editorial_language": "en"
+                },
+                "selection": {
+                  "passage_id": "fixture-passage",
+                  "expected_source_sha256": "9683a84ae38ed88868cf2d9f9c33ad65db22ec67a1058922118a8f77a08af0b7",
+                  "expected_excerpt_sha256": "cb80bf31c691d50ebb88417d95d38489a5f3d77fc258481ce6d23950ad931331",
+                  "terms_revision": "terms_fixture",
+                  "allow_external": false
+                },
+                "excerpt": "PRIVATE_PASSAGE_CANARY: Escuchar diferencias, sin fundirlas.\r\n",
+                "snapshot_sha256": "8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b"
+              }
+            }
+          ],
+          "comparison": {
+            "contract": "oida/research-comparison/v1",
+            "prior_account": {
+              "kind": "initial_account",
+              "reference": "akm_fixture",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "conversation_id": null
+            },
+            "subject_ref": "akm_fixture",
+            "source_relation": "same_retained_account",
+            "acoustic_access": "retained account only; no new audio pass",
+            "purpose": "display comparison; prior turn text is not model input",
+            "claim_limit": "Differences do not establish improvement, independence or causal influence"
+          },
+          "exposure": {
+            "contract": "oida/research-context/v1",
+            "subject_ref": "akm_fixture",
+            "context_basis": "informed_context",
+            "reference_refs": [
+              "sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24"
+            ],
+            "prepared_reference_refs": [
+              "sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24"
+            ],
+            "withheld_reference_refs": [],
+            "delivery_basis": "prepared evidence, not proof of causal influence",
+            "action_authority": "observe_only",
+            "claim_limit": "context is not acoustic evidence or independent confirmation"
+          },
+          "local_exposure": {
+            "contract": "oida/local-context/v1",
+            "subject_ref": "akm_fixture",
+            "context_basis": "informed_context",
+            "reference_refs": [
+              "lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b"
+            ],
+            "prepared_reference_refs": [
+              "lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b"
+            ],
+            "withheld_reference_refs": [],
+            "delivery_basis": "prepared evidence, not proof of causal influence",
+            "action_authority": "observe_only"
+          },
+          "retrieval_notes": []
+        },
+        "turn_sha256": "86dcc132f55890ed3f8274eae76253c6aececef92a46864bf75a0ffbe42b0eb5"
+      }
+    ]
+  },
+  "publicResult": {
+    "contract": "oida/sonicfield-result/v1",
+    "outcome": "retrieved",
+    "references": [
+      {
+        "contract": "oida/research-reference/v1",
+        "reference_ref": "sfref:1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24",
+        "role": "context",
+        "origin": "public_discovery",
+        "record": {
+          "identity": {
+            "family": "lexicon",
+            "id": "fixture-listening",
+            "slug": "fixture-listening",
+            "resourceType": "lexicon_entry"
+          },
+          "title": "Oída Ch’ixi — fixture",
+          "canonicalUrl": "https://sonicfield.org/wiki/fixture-listening",
+          "canonicalEvidence": "source_contract",
+          "sourceUrl": "https://example.org/reference",
+          "sourceName": null,
+          "upstreamCanonicalUrl": null,
+          "creators": ["Fixture creator"],
+          "publishedAt": null,
+          "modifiedAt": null,
+          "year": "2026",
+          "tags": [],
+          "requestedLocale": "en",
+          "contentLanguage": null,
+          "languageStatus": "unknown",
+          "content": {
+            "level": "excerpt",
+            "kind": "definition",
+            "format": "text",
+            "text": "A synthetic concept connects listening accounts without establishing the source of a sound.",
+            "sourceField": "fixture",
+            "truncated": false,
+            "availableCharacters": 91,
+            "trust": "untrusted_source_text"
+          },
+          "rights": {
+            "status": "unknown",
+            "evidenceUrl": null
+          },
+          "evidenceConfidence": null,
+          "event": null,
+          "retrieval": {
+            "url": "https://sonicfield.org/api/mobile/v1/lexicon/fixture-listening",
+            "retrievedAt": "2026-10-21T00:00:00Z",
+            "validatedAt": "2026-10-21T00:00:00Z",
+            "status": 200,
+            "conditional": false,
+            "etag": "W/\"fixture-v1\"",
+            "cacheControl": "public, max-age=60",
+            "contentLanguage": "en",
+            "schemaVersion": "2026-08-29"
+          },
+          "provenanceRetrieval": null,
+          "warnings": ["content_language_not_declared_by_api"]
+        },
+        "ancestry": {
+          "status": "unknown",
+          "derived_from": [],
+          "source_group": null,
+          "review": "unreviewed"
+        },
+        "excerpt_sha256": "25c1aa49db42830df797e263300ca369f75b8725c48c27940448773b0b1cd314",
+        "snapshot_sha256": "1e02255d819c76cce66ec3e553a7297943ebb1b2ce78e08ddc0751d446067f24"
+      }
+    ],
+    "discovery": {
+      "ok": true,
+      "data": {
+        "partial": false,
+        "hasMore": false,
+        "nextCursor": null,
+        "coverage": [
+          {
+            "family": "lexicon",
+            "returned": 1,
+            "scope": "synthetic"
+          }
+        ]
+      },
+      "error": null
+    }
+  },
+  "localReference": {
+    "contract": "oida/local-passage/v1",
+    "reference_ref": "lpref:8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b",
+    "role": "context",
+    "origin": "selected_local_passage",
+    "passage": {
+      "passage_id": "fixture-passage",
+      "corpus": "sonicbrain",
+      "work_ref": "work:fixture",
+      "title": "Synthetic situated listening passage",
+      "creators": ["Fixture author"],
+      "year": "2026",
+      "language": "es",
+      "edition": "Authored fixture only, not a wiki book",
+      "locator": {
+        "format": "PDF-derived text",
+        "first_line": 2,
+        "last_line": 2,
+        "physical_sheet": 50,
+        "printed_page": 54,
+        "marker": null,
+        "section": null,
+        "document": null,
+        "member": null,
+        "segments": null,
+        "printed_page_hints": null,
+        "mapping_basis": "Synthetic mapping, no visual original certification"
+      },
+      "source_sha256": "9683a84ae38ed88868cf2d9f9c33ad65db22ec67a1058922118a8f77a08af0b7",
+      "source_bytes": 76,
+      "start_byte": 7,
+      "end_byte": 69,
+      "excerpt_sha256": "cb80bf31c691d50ebb88417d95d38489a5f3d77fc258481ce6d23950ad931331",
+      "extraction_limit": "Synthetic local text. No theory, cultural authority or live material grant is qualified.",
+      "ancestry": {
+        "status": "primary",
+        "source_group": "work:fixture",
+        "derived_from": [],
+        "review": "owner_declared"
+      },
+      "terms_ref": "fixture:local",
+      "editorial_paraphrase": "EDITORIAL_CANARY: Differences remain attributable.",
+      "editorial_language": "en"
+    },
+    "selection": {
+      "passage_id": "fixture-passage",
+      "expected_source_sha256": "9683a84ae38ed88868cf2d9f9c33ad65db22ec67a1058922118a8f77a08af0b7",
+      "expected_excerpt_sha256": "cb80bf31c691d50ebb88417d95d38489a5f3d77fc258481ce6d23950ad931331",
+      "terms_revision": "terms_fixture",
+      "allow_external": false
+    },
+    "excerpt": "PRIVATE_PASSAGE_CANARY: Escuchar diferencias, sin fundirlas.\r\n",
+    "snapshot_sha256": "8de7ff9824d184b72826426ab3fdfe53b44a679c1c7148b64db369c70d7ab70b"
+  },
+  "catalog": {
+    "passages": [
+      {
+        "passage": {
+          "passage_id": "fixture-passage",
+          "corpus": "sonicbrain",
+          "work_ref": "work:fixture",
+          "title": "Synthetic situated listening passage",
+          "creators": ["Fixture author"],
+          "year": "2026",
+          "language": "es",
+          "edition": "Authored fixture only, not a wiki book",
+          "locator": {
+            "format": "PDF-derived text",
+            "first_line": 2,
+            "last_line": 2,
+            "physical_sheet": 50,
+            "printed_page": 54,
+            "marker": null,
+            "section": null,
+            "document": null,
+            "member": null,
+            "segments": null,
+            "printed_page_hints": null,
+            "mapping_basis": "Synthetic mapping, no visual original certification"
+          },
+          "source_sha256": "9683a84ae38ed88868cf2d9f9c33ad65db22ec67a1058922118a8f77a08af0b7",
+          "source_bytes": 76,
+          "start_byte": 7,
+          "end_byte": 69,
+          "excerpt_sha256": "cb80bf31c691d50ebb88417d95d38489a5f3d77fc258481ce6d23950ad931331",
+          "extraction_limit": "Synthetic local text. No theory, cultural authority or live material grant is qualified.",
+          "ancestry": {
+            "status": "primary",
+            "source_group": "work:fixture",
+            "derived_from": [],
+            "review": "owner_declared"
+          },
+          "terms_ref": "fixture:local",
+          "editorial_paraphrase": "EDITORIAL_CANARY: Differences remain attributable.",
+          "editorial_language": "en"
+        },
+        "terms_revision": "terms_fixture"
+      }
+    ]
+  },
+  "relations": {
+    "contract": "akousmata/listening-relations/v1",
+    "nodes": [
+      {
+        "id": "listening:fixture",
+        "status": "retained"
+      }
+    ],
+    "edges": [
+      {
+        "kind": "declared_influence",
+        "source": "record:prior",
+        "target": "listening:fixture",
+        "basis": "Declared fixture relationship; no causal proof"
+      }
+    ],
+    "issues": ["Trace evidence remains unresolved in this fixture."],
+    "next_cursor": null
+  },
+  "runtime": {
+    "dashboard": true,
+    "owner_controls": true,
+    "intake": false,
+    "ingress": "loopback",
+    "workspace": null,
+    "workspace_mode": "legacy"
+  }
+}

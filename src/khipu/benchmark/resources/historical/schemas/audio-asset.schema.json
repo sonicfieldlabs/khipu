@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/audio-asset.schema.json",
+  "title": "AuditumSWE Audio Asset",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "role",
+    "source_type",
+    "sha256",
+    "duration_seconds",
+    "sample_rate",
+    "channels",
+    "format",
+    "rights"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "asset_id": { "type": "string", "pattern": "^AUD-[A-Z0-9-]+$" },
+    "role": { "enum": ["archive_master", "blind_rendition", "fixture"] },
+    "source_type": {
+      "enum": ["recorded", "designed", "generated", "imported", "unknown"]
+    },
+    "uri": { "type": ["string", "null"] },
+    "parent_asset_id": { "type": ["string", "null"] },
+    "source_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "duration_seconds": { "type": "number", "minimum": 0 },
+    "sample_rate": { "type": "integer", "minimum": 1 },
+    "channels": { "type": "integer", "minimum": 1 },
+    "bit_depth": { "type": ["integer", "null"], "minimum": 1 },
+    "format": { "type": "string", "minLength": 1 },
+    "codec": { "type": ["string", "null"] },
+    "metadata_stripped": { "type": "boolean", "default": false },
+    "transform": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "type": "string" },
+        "tool_version": { "type": "string" },
+        "arguments": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "rights": { "$ref": "#/$defs/rights" },
+    "features": { "type": "object", "additionalProperties": true }
+  },
+  "$defs": {
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consent_status", "license", "redistribution"],
+      "properties": {
+        "creator": { "type": ["string", "null"] },
+        "consent_status": {
+          "enum": ["owned", "licensed", "public_domain", "restricted", "unknown", "not_applicable"]
+        },
+        "license": { "type": "string", "minLength": 1 },
+        "redistribution": { "enum": ["public", "sealed", "restricted", "prohibited"] },
+        "use_constraints": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

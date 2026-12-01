@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-agent-config:v1",
+  "$defs": {},
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-agent-config/v1"
+    },
+    "kind": {
+      "const": "agent-config"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "hmm-0",
+            "local_structured",
+            "moss-instruct",
+            "moss-thinking"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "local_structured",
+            "local_ecology",
+            "moss"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model_revision": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Model Revision",
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "enum": [
+              "read",
+              "measure",
+              "propose"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Tools",
+          "type": "array"
+        },
+        "decoding": {
+          "enum": [
+            "deterministic",
+            "owner_configured"
+          ],
+          "title": "Decoding",
+          "type": "string"
+        },
+        "qualification": {
+          "default": "unqualified",
+          "enum": [
+            "deterministic_reference",
+            "unqualified"
+          ],
+          "title": "Qualification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "provider",
+        "model_revision",
+        "prompt",
+        "tools",
+        "decoding"
+      ],
+      "title": "AgentConfig",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

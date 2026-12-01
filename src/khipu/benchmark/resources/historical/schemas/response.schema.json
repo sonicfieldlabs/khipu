@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/response.schema.json",
+  "title": "AuditumSWE Sealed Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "response_id", "trial_id", "sealed_at", "text", "sha256", "parse_status"],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "response_id": { "type": "string", "pattern": "^RESP-[A-Z0-9-]+$" },
+    "trial_id": { "type": "string", "pattern": "^TRIAL-[A-Z0-9-]+$" },
+    "sealed_at": { "type": "string", "format": "date-time" },
+    "text": { "type": "string" },
+    "structured": { "type": ["object", "null"], "additionalProperties": true },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "parse_status": { "enum": ["not_requested", "valid", "invalid"] },
+    "finish_reason": { "type": ["string", "null"] },
+    "provider_response_id": { "type": ["string", "null"] }
+  }
+}
+

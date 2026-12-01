@@ -1,0 +1,121 @@
+{
+  "contract": "centaur/history-query/v1",
+  "note": "Extracted from operational_evidence_v28/swarm_execution.json. Counts are derived from these runs, never stated separately.",
+  "swarm": {
+    "id": "swarm-p6-live",
+    "name": "Listening Swarm",
+    "created_at": "2026-09-10T15:25:53.287977+00:00",
+    "status": "complete"
+  },
+  "agents": [
+    {
+      "id": "swarm-p6-live-1",
+      "relation_count": 0,
+      "stopping_reason": "No new evidenced relation within the configured patience",
+      "operations_used": 3,
+      "max_operations": 12
+    },
+    {
+      "id": "swarm-p6-live-2",
+      "relation_count": 0,
+      "stopping_reason": "No new evidenced relation within the configured patience",
+      "operations_used": 4,
+      "max_operations": 12
+    },
+    {
+      "id": "swarm-p6-live-3",
+      "relation_count": 0,
+      "stopping_reason": "No new evidenced relation within the configured patience",
+      "operations_used": 5,
+      "max_operations": 12
+    }
+  ],
+  "runs": [
+    {
+      "id": "chain-swarm-p6-live-1-0-0",
+      "created_at": "2026-09-10T15:25:53.389960+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YSSXENSVEEFGCXD6QYPEA",
+        "analysis_receipt": {
+          "reused": false,
+          "producer_run_id": "chain-swarm-p6-live-1-0-0",
+          "independent_corroboration": false
+        }
+      }
+    },
+    {
+      "id": "chain-swarm-p6-live-1-0-1",
+      "created_at": "2026-09-10T15:25:55.095799+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YSZ8T6KRWJQAZTFF68SSK",
+        "analysis_receipt": {
+          "reused": false,
+          "producer_run_id": "chain-swarm-p6-live-1-0-1",
+          "independent_corroboration": false
+        }
+      }
+    },
+    {
+      "id": "chain-swarm-p6-live-2-0-0",
+      "created_at": "2026-09-10T15:25:53.488867+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YSSXENSVEEFGCXD6QYPEA",
+        "analysis_receipt": {
+          "reused": true,
+          "producer_run_id": "chain-swarm-p6-live-1-0-0",
+          "independent_corroboration": false
+        }
+      }
+    },
+    {
+      "id": "chain-swarm-p6-live-2-0-1",
+      "created_at": "2026-09-10T15:25:57.292516+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YSSXENSVEEFGCXD6QYPEA",
+        "analysis_receipt": {
+          "reused": true,
+          "producer_run_id": "chain-swarm-p6-live-1-0-0",
+          "independent_corroboration": false
+        }
+      }
+    },
+    {
+      "id": "chain-swarm-p6-live-3-0-0",
+      "created_at": "2026-09-10T15:25:53.582514+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YSSXENSVEEFGCXD6QYPEA",
+        "analysis_receipt": {
+          "reused": true,
+          "producer_run_id": "chain-swarm-p6-live-1-0-0",
+          "independent_corroboration": false
+        }
+      }
+    },
+    {
+      "id": "chain-swarm-p6-live-3-0-1",
+      "created_at": "2026-09-10T15:25:56.159795+00:00",
+      "status": "complete",
+      "results": {
+        "record_id": "akm_01M25YT24PSCNG99Z85VDA7FX5",
+        "analysis_receipt": {
+          "reused": false,
+          "producer_run_id": "chain-swarm-p6-live-3-0-1",
+          "independent_corroboration": false
+        },
+        "sounds": [
+          {
+            "sound_id": "sound_text-to-audio_Compose_a_sound_combining_these_listening_descriptions_Music-like__9aea41bd",
+            "provider": "synthesis",
+            "model": "physical-string",
+            "duration": 2.0
+          }
+        ]
+      }
+    }
+  ]
+}

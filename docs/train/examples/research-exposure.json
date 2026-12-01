@@ -1,0 +1,28 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-research-exposure/v1",
+  "kind": "research-exposure",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "references": [
+      {
+        "kind": "sonicfield",
+        "reference": "sfref:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "title": "Canonical fixture reference",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "use": "consultation",
+    "training_permission": "not_granted"
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "f87087a8c4aaab3fd9012f826fdcc7deb87d11d2ac32ec924c973a3a6fe7287c"
+}

@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/akouo_contract-0.12.1-py3-none-any.whl
+!/akousma-0.10.1-py3-none-any.whl
+!/akousmata-0.9.1-py3-none-any.whl
+!/akouo_contract-0.13.0-py3-none-any.whl
+!/akousma-0.11.0-py3-none-any.whl
+!/akousmata-0.10.0-py3-none-any.whl
+!/package-payloads.json
+!/akouo_contract-0.13.1-py3-none-any.whl

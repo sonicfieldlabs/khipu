@@ -1,0 +1,1 @@
+Sonic Field Labs dedicates the six integer-pulse-v1 WAV recordings in audio/ to the public domain under CC0 1.0 Universal. These synthetic infrastructure fixtures are not model-performance evidence.

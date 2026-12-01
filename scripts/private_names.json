@@ -1,0 +1,55 @@
+{
+  "contract": "khipu/private-names/v1",
+  "note": "Names Khipu's public tree must not carry, as SHA-256 of lowercase word n-grams. The list itself is kept outside the repository.",
+  "salt": "khipu-private-names-v1",
+  "names": [
+    {
+      "words": 1,
+      "sha256": "00250424918ff07ba4ff87851edfeacc520cec1379a8de7eaf6db14ad31aad5a"
+    },
+    {
+      "words": 1,
+      "sha256": "22460213add3e775bf5751b745c1c1b8f8b85a158cd31e134e9721877f7a7f63"
+    },
+    {
+      "words": 1,
+      "sha256": "58e622252ccfb8733ca37d6b46f5009aa74ab4a2f41a1b4d0af83cd5c1a9abd1"
+    },
+    {
+      "words": 1,
+      "sha256": "7ad8a8f24af42222490fe1f5490755c1007e2b3a431f9a5364c1f97c5ff0db68"
+    },
+    {
+      "words": 1,
+      "sha256": "d6d18ee0d5a04abc1bcf5be24d8544ee361bdf3b7eb507c6190ce01d893d00b5"
+    },
+    {
+      "words": 1,
+      "sha256": "ddc3550f5c74144989f0e74236693ce4f36941f5058afaba1547b6aaffd6b097"
+    },
+    {
+      "words": 1,
+      "sha256": "f550e32b28f4ddb50fad6e0e5f3221ac156ff98d9855bf0c2ff50cbe48f22a68"
+    },
+    {
+      "words": 2,
+      "sha256": "c15409c102ce98965aefeb86a6b34c3f25c2d5cc5b691e678b36d7b3a96556cb"
+    },
+    {
+      "words": 2,
+      "sha256": "d12acca336a48f7edc1d9485532472ca61dd425ae69b43fda2e99254b71cb214"
+    },
+    {
+      "words": 3,
+      "sha256": "439e3a75c5c005bee8a71b454550ef2efc4345ca8f74ed22e4c99bb6fd810729"
+    },
+    {
+      "words": 3,
+      "sha256": "5ec9c47a8683fd01a2a525bb36aa29b8810a3e92e0a69c185e1d32ec444182bc"
+    },
+    {
+      "words": 3,
+      "sha256": "b8cb1fc09b66ac33d4e0fb195344d3a3fa8290aa0a919fc47ca40d8437f15f2c"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-source/v1",
+  "kind": "source",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "family": "fixture-family",
+    "receipt_sha256": null,
+    "parents": [],
+    "split": "development",
+    "explore_allowed": false,
+    "copy_allowed": false,
+    "rights_basis": "Canonical generated software fixture only",
+    "expires_at": null,
+    "restricted": false,
+    "origin": "unknown",
+    "audio_path": null,
+    "audio_sha256": null
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "f1e603e67e21a2c1ee017c96029e378aaecd954ddd6b5f473aabb5e2ad374cb9"
+}

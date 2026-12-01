@@ -1,0 +1,24 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-cycle-attempt/v1",
+  "kind": "cycle-attempt",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "recipe_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "logical_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "instance": "fixture",
+    "deadline_at": "2026-10-21T00:02:00+00:00",
+    "seconds": 120,
+    "retry_of": null
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "e0c9f96c28dc90d5a607b1c3357e56bb7ce6676062acd630c62ef336e96497ac"
+}

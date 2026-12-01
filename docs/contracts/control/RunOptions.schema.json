@@ -1,0 +1,1249 @@
+{
+  "$defs": {
+    "Aperture": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_profile": {
+          "const": "pyramid-v1",
+          "default": "pyramid-v1",
+          "title": "Analysis Profile",
+          "type": "string"
+        },
+        "bands_hz": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "maxItems": 16,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bands Hz"
+        },
+        "contract": {
+          "const": "listeningstack/aperture-request/v1",
+          "default": "listeningstack/aperture-request/v1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "centaur",
+            "human_reference",
+            "beyond"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "retention": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Retention"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "views": {
+          "items": {
+            "enum": [
+              "complex_stft",
+              "nsgt",
+              "scattering"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Views",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "Aperture",
+      "type": "object"
+    },
+    "AudioModel": {
+      "additionalProperties": false,
+      "properties": {
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Deployment Id",
+          "type": "string"
+        },
+        "model_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "provider_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Provider Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_id",
+        "model_id",
+        "deployment_id"
+      ],
+      "title": "AudioModel",
+      "type": "object"
+    },
+    "DecisionLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "deadline_seconds": {
+          "default": 120,
+          "maximum": 900,
+          "minimum": 5,
+          "title": "Deadline Seconds",
+          "type": "integer"
+        },
+        "max_branches": {
+          "default": 5,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Branches",
+          "type": "integer"
+        },
+        "max_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Cost Usd"
+        },
+        "max_generations": {
+          "default": 3,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Generations",
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "default": 1024,
+          "maximum": 8192,
+          "minimum": 64,
+          "title": "Max Output Tokens",
+          "type": "integer"
+        },
+        "max_relistens": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Max Relistens",
+          "type": "integer"
+        },
+        "max_steps": {
+          "default": 12,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        }
+      },
+      "title": "DecisionLimits",
+      "type": "object"
+    },
+    "DecisionSettings": {
+      "additionalProperties": false,
+      "description": "Versioned settings for the bounded decision-routing stage (plan \u00a76.1).\n\nDefined in T1 so saved run options can already carry it additively; the\ndecision service that consumes it is built in T3/T4. ``enabled`` defaults\nto false: a legacy disabled reasoning configuration must never enable\nautonomous routing, and nothing here flips a stored setting on by itself.",
+      "properties": {
+        "allow_external_text": {
+          "default": false,
+          "title": "Allow External Text",
+          "type": "boolean"
+        },
+        "allowed_actions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Allowed Actions",
+          "type": "array"
+        },
+        "contract": {
+          "const": "telar/decision-routing/settings/v1",
+          "default": "telar/decision-routing/settings/v1",
+          "title": "Contract",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "fallback": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "provider"
+          ],
+          "title": "Fallback",
+          "type": "string"
+        },
+        "fallback_model_id": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Model Id"
+        },
+        "fallback_provider_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Provider Id"
+        },
+        "limits": {
+          "$ref": "#/$defs/DecisionLimits"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Id"
+        },
+        "provider_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider Id"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision"
+        }
+      },
+      "title": "DecisionSettings",
+      "type": "object"
+    },
+    "DeclaredLineage": {
+      "additionalProperties": false,
+      "description": "What the caller states this listening descends from (finding P1-02).\n\nBounded deliberately: a lineage claim is evidential, and an unbounded list of\nparents asserted by a caller is not better evidence than none.",
+      "properties": {
+        "operation": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operation"
+        },
+        "parent_akousma_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Parent Akousma Ids",
+          "type": "array"
+        },
+        "relations": {
+          "items": {
+            "$ref": "#/$defs/DeclaredRelation"
+          },
+          "maxItems": 16,
+          "title": "Relations",
+          "type": "array"
+        }
+      },
+      "title": "DeclaredLineage",
+      "type": "object"
+    },
+    "DeclaredRelation": {
+      "additionalProperties": false,
+      "description": "One typed kinship, in the akousma schema's own vocabulary.",
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "target_akousma_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Target Akousma Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "variant_of",
+            "response_to",
+            "same_source_as",
+            "recurrence_of",
+            "series_with",
+            "compares_with",
+            "replaces",
+            "other"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target_akousma_id"
+      ],
+      "title": "DeclaredRelation",
+      "type": "object"
+    },
+    "FolderSweep": {
+      "additionalProperties": false,
+      "properties": {
+        "membership": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10000,
+          "minItems": 1,
+          "title": "Membership",
+          "type": "array"
+        },
+        "mode": {
+          "default": "next_file",
+          "enum": [
+            "next_file",
+            "random_file",
+            "random_window"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "seed": {
+          "default": 0,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "membership"
+      ],
+      "title": "FolderSweep",
+      "type": "object"
+    },
+    "Retention": {
+      "additionalProperties": false,
+      "properties": {
+        "derivatives_permitted": {
+          "title": "Derivatives Permitted",
+          "type": "boolean"
+        },
+        "expires_at": {
+          "exclusiveMinimum": 0,
+          "title": "Expires At",
+          "type": "number"
+        },
+        "permission_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Permission Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "derivatives_permitted",
+        "expires_at",
+        "permission_ref"
+      ],
+      "title": "Retention",
+      "type": "object"
+    },
+    "ScoreRef": {
+      "additionalProperties": false,
+      "description": "The score that set a circuit (a LISTENING.md compiled by `circuit_score`), by its digests.",
+      "properties": {
+        "orientation_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Orientation Sha256",
+          "type": "string"
+        },
+        "policy_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Policy Sha256",
+          "type": "string"
+        },
+        "purpose": {
+          "default": "local",
+          "enum": [
+            "local",
+            "publication"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "score_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Score Sha256",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "score_sha256",
+        "orientation_sha256",
+        "policy_sha256"
+      ],
+      "title": "ScoreRef",
+      "type": "object"
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_external_audio": {
+          "default": false,
+          "title": "Allow External Audio",
+          "type": "boolean"
+        },
+        "aperture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Aperture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "audio_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "buffer_ttl_seconds": {
+          "anyOf": [
+            {
+              "maximum": 86400.0,
+              "minimum": 1.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buffer Ttl Seconds"
+        },
+        "context_refs": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 7,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Refs"
+        },
+        "declared_lineage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeclaredLineage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "expected_source_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Source Sha256"
+        },
+        "explicit_passes": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "transcribe",
+                  "events",
+                  "caption",
+                  "speech",
+                  "music"
+                ],
+                "type": "string"
+              },
+              "maxItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explicit Passes"
+        },
+        "focus_question": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Focus Question"
+        },
+        "folder_sweep": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderSweep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "radio",
+            "microphone",
+            "cosmic",
+            "library",
+            "simulated"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "listening_mode": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Listening Mode"
+        },
+        "live_end_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 86400000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Live End Seconds"
+        },
+        "max_new_tokens": {
+          "anyOf": [
+            {
+              "maximum": 4096,
+              "minimum": 16,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max New Tokens"
+        },
+        "mode": {
+          "default": "live",
+          "enum": [
+            "live",
+            "fixture"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Id"
+        },
+        "ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        },
+        "retain_library_audio": {
+          "default": true,
+          "title": "Retain Library Audio",
+          "type": "boolean"
+        },
+        "retention_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "preserve",
+                "temp_buffer",
+                "do_not_preserve"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retention Mode"
+        },
+        "route_preset": {
+          "default": "basic",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Route Preset",
+          "type": "string"
+        },
+        "seconds": {
+          "default": 10.0,
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "specialist_deployments": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxProperties": 4,
+          "title": "Specialist Deployments",
+          "type": "object"
+        },
+        "specialist_tasks": {
+          "items": {
+            "enum": [
+              "tag_events",
+              "track_beats",
+              "transcribe",
+              "speech_quality"
+            ],
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Specialist Tasks",
+          "type": "array"
+        },
+        "speech_alignment": {
+          "default": false,
+          "title": "Speech Alignment",
+          "type": "boolean"
+        },
+        "speech_language": {
+          "anyOf": [
+            {
+              "enum": [
+                "English",
+                "Spanish",
+                "Portuguese"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speech Language"
+        },
+        "speech_vad": {
+          "default": true,
+          "title": "Speech Vad",
+          "type": "boolean"
+        },
+        "start_seconds": {
+          "default": 0.0,
+          "maximum": 86400,
+          "minimum": 0,
+          "title": "Start Seconds",
+          "type": "number"
+        },
+        "thinking_budget": {
+          "anyOf": [
+            {
+              "maximum": 4096,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thinking Budget"
+        },
+        "window_bounds": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Bounds"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "ref"
+      ],
+      "title": "Selection",
+      "type": "object"
+    },
+    "StationRules": {
+      "additionalProperties": false,
+      "description": "Bounds on a loop over live stations; recorded with every move they shaped.",
+      "properties": {
+        "allow_speech_content": {
+          "default": false,
+          "title": "Allow Speech Content",
+          "type": "boolean"
+        },
+        "cooldown": {
+          "default": 6,
+          "maximum": 64,
+          "minimum": 0,
+          "title": "Cooldown",
+          "type": "integer"
+        },
+        "dwell_max": {
+          "default": 4,
+          "maximum": 24,
+          "minimum": 1,
+          "title": "Dwell Max",
+          "type": "integer"
+        },
+        "dwell_min": {
+          "default": 2,
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Dwell Min",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "pattern": "^/[a-z][a-z-]{0,30}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "max_depth": {
+          "default": 2,
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Max Depth",
+          "type": "integer"
+        },
+        "max_failures": {
+          "default": 3,
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Max Failures",
+          "type": "integer"
+        },
+        "pattern": {
+          "default": "least_recent",
+          "enum": [
+            "least_recent",
+            "round_robin",
+            "novelty",
+            "daylight"
+          ],
+          "title": "Pattern",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "session_hours": {
+          "default": 0,
+          "maximum": 72,
+          "minimum": 0,
+          "title": "Session Hours",
+          "type": "number"
+        },
+        "session_windows": {
+          "default": 0,
+          "maximum": 5000,
+          "minimum": 0,
+          "title": "Session Windows",
+          "type": "integer"
+        },
+        "sounding": {
+          "default": true,
+          "title": "Sounding",
+          "type": "boolean"
+        },
+        "stations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Stations",
+          "type": "array"
+        }
+      },
+      "title": "StationRules",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "acoustic_retrieval": {
+      "default": "off",
+      "enum": [
+        "off",
+        "related",
+        "contrast"
+      ],
+      "title": "Acoustic Retrieval",
+      "type": "string"
+    },
+    "allow_external_audio": {
+      "default": false,
+      "title": "Allow External Audio",
+      "type": "boolean"
+    },
+    "aperture": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Aperture"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "attention": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Attention"
+    },
+    "buffer_ttl_seconds": {
+      "anyOf": [
+        {
+          "maximum": 86400.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Buffer Ttl Seconds"
+    },
+    "circuit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StationRules"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionSettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "direction": {
+      "default": "",
+      "maxLength": 10000,
+      "title": "Direction",
+      "type": "string"
+    },
+    "duration": {
+      "default": 10,
+      "maximum": 380,
+      "minimum": 0.1,
+      "title": "Duration",
+      "type": "number"
+    },
+    "generation": {
+      "default": "off",
+      "enum": [
+        "off",
+        "prompt",
+        "listening",
+        "memory",
+        "audio"
+      ],
+      "title": "Generation",
+      "type": "string"
+    },
+    "generation_audio_keys": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Generation Audio Keys",
+      "type": "array"
+    },
+    "generation_edit": {
+      "default": "variation",
+      "enum": [
+        "variation",
+        "inpaint",
+        "continue"
+      ],
+      "title": "Generation Edit",
+      "type": "string"
+    },
+    "generation_guidance": {
+      "default": 1,
+      "maximum": 25,
+      "minimum": 0,
+      "title": "Generation Guidance",
+      "type": "number"
+    },
+    "generation_model": {
+      "default": "sm-sfx",
+      "enum": [
+        "sm-sfx",
+        "sm-music",
+        "medium",
+        "synth-additive",
+        "synth-string",
+        "synth-chirp",
+        "synth-band-noise",
+        "synth-fm",
+        "synth-pulse",
+        "ace-turbo"
+      ],
+      "title": "Generation Model",
+      "type": "string"
+    },
+    "generation_music": {
+      "additionalProperties": true,
+      "title": "Generation Music",
+      "type": "object"
+    },
+    "generation_negative": {
+      "default": "",
+      "maxLength": 10000,
+      "title": "Generation Negative",
+      "type": "string"
+    },
+    "generation_profiles": {
+      "additionalProperties": true,
+      "title": "Generation Profiles",
+      "type": "object"
+    },
+    "generation_ranges": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "maxItems": 8,
+      "title": "Generation Ranges",
+      "type": "array"
+    },
+    "generation_seed": {
+      "default": -1,
+      "maximum": 4294967294,
+      "minimum": -1,
+      "title": "Generation Seed",
+      "type": "integer"
+    },
+    "generation_steps": {
+      "default": 8,
+      "maximum": 250,
+      "minimum": 1,
+      "title": "Generation Steps",
+      "type": "integer"
+    },
+    "generation_synthesis": {
+      "additionalProperties": true,
+      "title": "Generation Synthesis",
+      "type": "object"
+    },
+    "initiator_class": {
+      "default": "operator_manual",
+      "enum": [
+        "operator_manual",
+        "deterministic_policy",
+        "model_proposed_admitted",
+        "schedule_program_dispatch"
+      ],
+      "title": "Initiator Class",
+      "type": "string"
+    },
+    "memory": {
+      "default": "record_audio",
+      "enum": [
+        "record_audio",
+        "record"
+      ],
+      "title": "Memory",
+      "type": "string"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "mutation": {
+      "default": 0.45,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Mutation",
+      "type": "number"
+    },
+    "provider_id": {
+      "default": "local_structured",
+      "maxLength": 100,
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "question": {
+      "default": "Explain this listening, distinguish observations from interpretation, and suggest a useful next direction.",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "reasoning": {
+      "default": false,
+      "title": "Reasoning",
+      "type": "boolean"
+    },
+    "reasoning_context": {
+      "default": "memory",
+      "enum": [
+        "record",
+        "memory",
+        "web",
+        "memory_web"
+      ],
+      "title": "Reasoning Context",
+      "type": "string"
+    },
+    "reasoning_sound": {
+      "default": true,
+      "title": "Reasoning Sound",
+      "type": "boolean"
+    },
+    "retention_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "preserve",
+            "temp_buffer",
+            "do_not_preserve"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retention Mode"
+    },
+    "review_generation": {
+      "default": false,
+      "title": "Review Generation",
+      "type": "boolean"
+    },
+    "share_analysis": {
+      "default": false,
+      "title": "Share Analysis",
+      "type": "boolean"
+    },
+    "source": {
+      "$ref": "#/$defs/Selection"
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "title": "RunOptions",
+  "type": "object"
+}

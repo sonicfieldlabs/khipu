@@ -1,0 +1,45 @@
+{
+  "contract": "telar/role-selections/v1",
+  "listening": {
+    "role": "listening",
+    "deployment": {
+      "provider_id": "oida_moss",
+      "model_id": "OpenMOSS-Team/MOSS-Audio-4B-Instruct",
+      "deployment_id": "audio-064365413ede3092471ca974"
+    },
+    "provider_id": null,
+    "model_id": null,
+    "enabled": true
+  },
+  "reasoning": {
+    "role": "reasoning",
+    "deployment": null,
+    "provider_id": "google",
+    "model_id": "gemini-3.8-flash",
+    "enabled": true
+  },
+  "sounding": {
+    "role": "sounding",
+    "deployment": {
+      "provider_id": "stable_audio_mlx",
+      "model_id": "sm-sfx",
+      "deployment_id": "sm-sfx"
+    },
+    "provider_id": null,
+    "model_id": null,
+    "enabled": true
+  },
+  "decision": {
+    "role": "decision",
+    "deployment": null,
+    "provider_id": "rules",
+    "model_id": null,
+    "enabled": true
+  },
+  "specialists": [
+    {
+      "task": "tag_events",
+      "deployment": null
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/benchmark-item.schema.json",
+  "title": "AuditumSWE Benchmark Item",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "item_id",
+    "benchmark",
+    "audio_asset_ids",
+    "prompt_id",
+    "gold_annotation_id",
+    "stratum",
+    "split",
+    "duration_track"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "item_id": { "type": "string", "pattern": "^ITEM-[A-Z0-9-]+$" },
+    "benchmark": {
+      "enum": ["soundscape_to_text", "sound_matter", "acousmatic_contract", "fart"]
+    },
+    "audio_asset_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^AUD-[A-Z0-9-]+$" }
+    },
+    "prompt_id": { "type": "string", "minLength": 1 },
+    "track_prompt_ids": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "native": { "type": "string", "minLength": 1 },
+        "akouo_guided": { "type": "string", "minLength": 1 },
+        "instrumented": { "type": "string", "minLength": 1 },
+        "direct_raw": { "type": "string", "minLength": 1 }
+      }
+    },
+    "gold_annotation_id": { "type": "string", "pattern": "^GOLD-[A-Z0-9-]+$" },
+    "stratum": { "type": "string", "minLength": 1 },
+    "split": { "enum": ["open_dev", "public_test", "sealed_test", "fixture", "retired"] },
+    "duration_track": { "enum": ["core", "long_form", "high_fidelity"] },
+    "eligible_tracks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["native", "akouo_guided", "instrumented", "direct_raw"] }
+    },
+    "pair_group_id": { "type": ["string", "null"] },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "active": { "type": "boolean", "default": true }
+  }
+}

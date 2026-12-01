@@ -1,0 +1,5350 @@
+{
+ "contract": "khipu/sources/v3",
+ "sources": [
+  {
+   "id": "locustream_1010",
+   "name": "acra — wave farm",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Acra, New York",
+    "country": "USA",
+    "region": "North America",
+    "lat": 42.3191,
+    "lng": -74.0766
+   },
+   "time_zone": "America/New_York",
+   "url": "https://locus.creacast.com:9443/acra_wave_farm.mp3",
+   "url_basis": "Locustream's published stream, qualified by RTL on 28 October 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026 (the policy page loads them by script; first read by the loom on 28 October): listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-10-28T04:35:21.426372+00:00",
+    "encounter": "rtl_d8a19b7fe0ee443fb6ea114a195d9803"
+   },
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-13T11:40:39+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -38.5301,
+     "median": -35.4053,
+     "p90": -32.2805
+    },
+    "onsets_per_s": {
+     "p10": 8.94,
+     "median": 9.1,
+     "p90": 9.26
+    },
+    "centroid_hz": {
+     "p10": 1461.6503,
+     "median": 1721.0415,
+     "p90": 1980.4328
+    },
+    "flatness": {
+     "p10": 0.0382,
+     "median": 0.0475,
+     "p90": 0.0569
+    },
+    "band_spread": {
+     "p10": 0.527,
+     "median": 0.5723,
+     "p90": 0.6175
+    },
+    "change": {
+     "p10": 0.0351,
+     "median": 0.0351,
+     "p90": 0.0351
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2588",
+   "name": "amsterdam — hydrophile 1",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "lia mazzari",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Amsterdam",
+    "country": "Netherlands",
+    "region": "Europe",
+    "lat": 52.3676,
+    "lng": 4.90414
+   },
+   "time_zone": "Europe/Amsterdam",
+   "url": "https://locus.creacast.com:9443/amsterdam_hydrophile_1.mp3",
+   "url_basis": "Locustream's published stream, qualified by RTL on 28 October 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; lia mazzari",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026 (the policy page loads them by script; first read by the loom on 28 October): listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "wave": 1,
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-10-28T04:35:21.426372+00:00",
+    "encounter": "rtl_ef362ad30e46484a8dbc19b97a8a3914"
+   },
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-13T11:40:39+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -31.3656,
+     "median": -30.9539,
+     "p90": -30.5423
+    },
+    "onsets_per_s": {
+     "p10": 9.43,
+     "median": 9.55,
+     "p90": 9.67
+    },
+    "centroid_hz": {
+     "p10": 289.0646,
+     "median": 290.6696,
+     "p90": 292.2746
+    },
+    "flatness": {
+     "p10": 0.0069,
+     "median": 0.0075,
+     "p90": 0.0081
+    },
+    "band_spread": {
+     "p10": 0.3798,
+     "median": 0.3843,
+     "p90": 0.3888
+    },
+    "change": {
+     "p10": 0.0142,
+     "median": 0.0142,
+     "p90": 0.0142
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, steady"
+   }
+  },
+  {
+   "id": "locustream_1693",
+   "name": "brno — luzanky",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "radio aporee",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Brno",
+    "country": "Czechia",
+    "region": "Europe",
+    "lat": 49.205,
+    "lng": 16.6102
+   },
+   "time_zone": "Europe/Prague",
+   "url": "https://locus.creacast.com:9443/brno_luzanky.mp3",
+   "url_basis": "Locustream's published stream, qualified by RTL on 28 October 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; radio aporee",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026 (the policy page loads them by script; first read by the loom on 28 October): listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-10-28T04:35:21.426372+00:00",
+    "encounter": "rtl_11dea245e03e41de8081d7a61bd4f722"
+   },
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-13T11:40:39+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -29.8603,
+     "median": -26.7115,
+     "p90": -23.5626
+    },
+    "onsets_per_s": {
+     "p10": 4.66,
+     "median": 5.3,
+     "p90": 5.94
+    },
+    "centroid_hz": {
+     "p10": 638.231,
+     "median": 789.6293,
+     "p90": 941.0275
+    },
+    "flatness": {
+     "p10": 0.0247,
+     "median": 0.0281,
+     "p90": 0.0315
+    },
+    "band_spread": {
+     "p10": 0.3414,
+     "median": 0.3546,
+     "p90": 0.3678
+    },
+    "change": {
+     "p10": 0.1057,
+     "median": 0.1057,
+     "p90": 0.1057
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, dark, tonal or structured, changing"
+   }
+  },
+  {
+   "id": "locustream_1695",
+   "name": "chania — stream",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Maria Papadomanolaki",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Chania, Crete",
+    "country": "Greece",
+    "region": "Europe",
+    "lat": 35.5305,
+    "lng": 24.0568
+   },
+   "time_zone": "Europe/Athens",
+   "url": "https://locus.creacast.com:9443/chania_stream.mp3",
+   "url_basis": "Locustream's published stream, qualified by RTL on 28 October 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Maria Papadomanolaki",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026 (the policy page loads them by script; first read by the loom on 28 October): listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "wave": 1,
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-10-28T04:35:21.426372+00:00",
+    "encounter": "rtl_104ef8b9c5094a1c9a8f2f2a59f99e59"
+   },
+   "profile": {
+    "measured_from": "2026-11-13T11:39:43+00:00",
+    "measured_to": "2026-11-13T11:40:44+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -48.9481,
+     "median": -47.9144,
+     "p90": -46.8807
+    },
+    "onsets_per_s": {
+     "p10": 9.5,
+     "median": 9.5,
+     "p90": 9.5
+    },
+    "centroid_hz": {
+     "p10": 1131.8707,
+     "median": 1231.1877,
+     "p90": 1330.5048
+    },
+    "flatness": {
+     "p10": 0.086,
+     "median": 0.0944,
+     "p90": 0.1027
+    },
+    "band_spread": {
+     "p10": 0.2865,
+     "median": 0.3032,
+     "p90": 0.32
+    },
+    "change": {
+     "p10": 0.0321,
+     "median": 0.0321,
+     "p90": 0.0321
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_274",
+   "name": "jasper ridge — birdcast",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Trevor Hebert",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Jasper Ridge, California",
+    "country": "USA",
+    "region": "North America",
+    "lat": 37.4036,
+    "lng": -122.238
+   },
+   "time_zone": "America/Los_Angeles",
+   "url": "https://locus.creacast.com:9443/jasper_ridge_birdcast.mp3",
+   "url_basis": "Locustream's published stream, qualified by RTL on 28 October 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Trevor Hebert",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026 (the policy page loads them by script; first read by the loom on 28 October): listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "wave": 1,
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-10-28T04:35:21.426372+00:00",
+    "encounter": "rtl_b550fab369084d3cac888a64f9a699a7"
+   },
+   "profile": {
+    "measured_from": "2026-11-13T11:39:51+00:00",
+    "measured_to": "2026-11-13T11:40:51+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -60.0222,
+     "median": -59.9675,
+     "p90": -59.9128
+    },
+    "onsets_per_s": {
+     "p10": 8.58,
+     "median": 8.9,
+     "p90": 9.22
+    },
+    "centroid_hz": {
+     "p10": 4792.1104,
+     "median": 4809.8009,
+     "p90": 4827.4915
+    },
+    "flatness": {
+     "p10": 0.2213,
+     "median": 0.2224,
+     "p90": 0.2234
+    },
+    "band_spread": {
+     "p10": 0.7137,
+     "median": 0.7167,
+     "p90": 0.7197
+    },
+    "change": {
+     "p10": 0.0554,
+     "median": 0.0554,
+     "p90": 0.0554
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2592",
+   "name": "amsterdam — hydrophile 5",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "lia mazzari",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "amsterdam",
+    "country": "netherlands",
+    "region": "Europe",
+    "lat": 52.3477,
+    "lng": 4.91272
+   },
+   "time_zone": "Europe/Amsterdam",
+   "url": "https://locus.creacast.com:9443/amsterdam_hydrophile_5.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; lia mazzari",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-13T11:40:39+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -29.5051,
+     "median": -22.2293,
+     "p90": -14.9536
+    },
+    "onsets_per_s": {
+     "p10": 2.83,
+     "median": 4.15,
+     "p90": 5.47
+    },
+    "centroid_hz": {
+     "p10": 1553.991,
+     "median": 1638.1134,
+     "p90": 1722.2359
+    },
+    "flatness": {
+     "p10": 0.0129,
+     "median": 0.0135,
+     "p90": 0.0141
+    },
+    "band_spread": {
+     "p10": 0.2821,
+     "median": 0.4803,
+     "p90": 0.6786
+    },
+    "change": {
+     "p10": 0.1193,
+     "median": 0.1193,
+     "p90": 0.1193
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, mid-bright, tonal or structured, changing"
+   }
+  },
+  {
+   "id": "locustream_2835",
+   "name": "bern — holli der hof",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Rudolf Steiner",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "bern",
+    "country": "Schweiz",
+    "region": "Asia",
+    "lat": 46.9471,
+    "lng": 7.41607
+   },
+   "time_zone": "Europe/Zurich",
+   "url": "https://locus.creacast.com:9443/bern_holli_der_hof.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Rudolf Steiner",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-14T11:20:00+00:00",
+    "windows": 69,
+    "failed": 3,
+    "rms_dbfs": {
+     "p10": -40.8435,
+     "median": -40.3901,
+     "p90": -38.7133
+    },
+    "onsets_per_s": {
+     "p10": 8.3857,
+     "median": 9.1147,
+     "p90": 9.7157
+    },
+    "centroid_hz": {
+     "p10": 6464.8629,
+     "median": 6701.947,
+     "p90": 6772.3222
+    },
+    "flatness": {
+     "p10": 0.0451,
+     "median": 0.0466,
+     "p90": 0.047
+    },
+    "band_spread": {
+     "p10": 0.5958,
+     "median": 0.6324,
+     "p90": 0.6752
+    },
+    "change": {
+     "p10": 0.0118,
+     "median": 0.0314,
+     "p90": 0.0846
+    },
+    "day_night": -0.06,
+    "silent_share": 0.0,
+    "character": "busy, bright, tonal or structured, slowly changing"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:42:36.306360+00:00",
+    "encounter": "rtl_7f34be3829114540aa7935c0efaf630f"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_3057",
+   "name": "bristol — lightship",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Lia",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "bristol",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.4466,
+    "lng": -2.59502
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/bristol_lightship.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Lia",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:39+00:00",
+    "measured_to": "2026-11-13T11:40:39+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -46.0137,
+     "median": -45.4455,
+     "p90": -44.8773
+    },
+    "onsets_per_s": {
+     "p10": 4.84,
+     "median": 6.6,
+     "p90": 8.36
+    },
+    "centroid_hz": {
+     "p10": 3098.6303,
+     "median": 3240.6931,
+     "p90": 3382.756
+    },
+    "flatness": {
+     "p10": 0.1437,
+     "median": 0.152,
+     "p90": 0.1603
+    },
+    "band_spread": {
+     "p10": 0.2409,
+     "median": 0.4072,
+     "p90": 0.5735
+    },
+    "change": {
+     "p10": 0.025,
+     "median": 0.025,
+     "p90": 0.025
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_563",
+   "name": "bruxelles — rue de la poudrière",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "stefan piat",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "bruxelles",
+    "country": "Belgium",
+    "region": "Europe",
+    "lat": 50.8484,
+    "lng": 4.33874
+   },
+   "time_zone": "Europe/Brussels",
+   "url": "https://locus.creacast.com:9443/bruxelles_rue_de_la_poudriere.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; stefan piat",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:42+00:00",
+    "measured_to": "2026-11-13T11:40:41+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -70.5641,
+     "median": -70.3866,
+     "p90": -70.2091
+    },
+    "onsets_per_s": {
+     "p10": 8.93,
+     "median": 9.05,
+     "p90": 9.17
+    },
+    "centroid_hz": {
+     "p10": 3267.2134,
+     "median": 3295.2525,
+     "p90": 3323.2915
+    },
+    "flatness": {
+     "p10": 0.2482,
+     "median": 0.2498,
+     "p90": 0.2513
+    },
+    "band_spread": {
+     "p10": 0.7163,
+     "median": 0.7307,
+     "p90": 0.745
+    },
+    "change": {
+     "p10": 0.0154,
+     "median": 0.0154,
+     "p90": 0.0154
+    },
+    "day_night": null,
+    "silent_share": 1.0,
+    "character": "mostly silent, busy, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_1421",
+   "name": "deland — ssac",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Stetson Acoustic Ecology Lab",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "deland",
+    "country": "United States",
+    "region": "North America",
+    "lat": 29.0003,
+    "lng": -81.3553
+   },
+   "time_zone": "America/New_York",
+   "url": "https://locus.creacast.com:9443/deland_ssac.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Stetson Acoustic Ecology Lab",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:44+00:00",
+    "measured_to": "2026-11-13T11:40:44+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -35.0628,
+     "median": -33.8919,
+     "p90": -32.7211
+    },
+    "onsets_per_s": {
+     "p10": 9.32,
+     "median": 9.4,
+     "p90": 9.48
+    },
+    "centroid_hz": {
+     "p10": 1344.2443,
+     "median": 1432.4849,
+     "p90": 1520.7254
+    },
+    "flatness": {
+     "p10": 0.0489,
+     "median": 0.0534,
+     "p90": 0.058
+    },
+    "band_spread": {
+     "p10": 0.4162,
+     "median": 0.418,
+     "p90": 0.4197
+    },
+    "change": {
+     "p10": 0.0214,
+     "median": 0.0214,
+     "p90": 0.0214
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2799",
+   "name": "east sussex sound society — 018",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "East Sussex Sound Society",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.0975,
+    "lng": 0.0939355
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/east_sussex_sound_society_018.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:44+00:00",
+    "measured_to": "2026-11-13T11:40:44+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -36.1813,
+     "median": -36.0802,
+     "p90": -35.9791
+    },
+    "onsets_per_s": {
+     "p10": 8.36,
+     "median": 8.6,
+     "p90": 8.84
+    },
+    "centroid_hz": {
+     "p10": 1444.5696,
+     "median": 1735.0211,
+     "p90": 2025.4725
+    },
+    "flatness": {
+     "p10": 0.0631,
+     "median": 0.0637,
+     "p90": 0.0643
+    },
+    "band_spread": {
+     "p10": 0.2248,
+     "median": 0.267,
+     "p90": 0.3091
+    },
+    "change": {
+     "p10": 0.0239,
+     "median": 0.0239,
+     "p90": 0.0239
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2645",
+   "name": "falmouth — woodlane campus",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "bram",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Falmouth",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 50.1495,
+    "lng": -5.07018
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/falmouth_woodlane_campus.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; bram",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:46+00:00",
+    "measured_to": "2026-11-13T11:40:46+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -41.257,
+     "median": -40.1054,
+     "p90": -38.9537
+    },
+    "onsets_per_s": {
+     "p10": 7.5,
+     "median": 7.9,
+     "p90": 8.3
+    },
+    "centroid_hz": {
+     "p10": 1159.9336,
+     "median": 1211.4132,
+     "p90": 1262.8928
+    },
+    "flatness": {
+     "p10": 0.0325,
+     "median": 0.0325,
+     "p90": 0.0326
+    },
+    "band_spread": {
+     "p10": 0.2099,
+     "median": 0.2162,
+     "p90": 0.2225
+    },
+    "change": {
+     "p10": 0.0313,
+     "median": 0.0313,
+     "p90": 0.0313
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2609",
+   "name": "flucc — wien",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "flucc",
+    "country": "Austria",
+    "region": "Europe",
+    "lat": 48.2177,
+    "lng": 16.3933
+   },
+   "time_zone": "Europe/Vienna",
+   "url": "https://locus.creacast.com:9443/flucc_wien.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:47+00:00",
+    "measured_to": "2026-11-14T11:20:07+00:00",
+    "windows": 65,
+    "failed": 7,
+    "rms_dbfs": {
+     "p10": -29.8055,
+     "median": -23.2331,
+     "p90": -12.966
+    },
+    "onsets_per_s": {
+     "p10": 6.14,
+     "median": 8.3,
+     "p90": 9.3
+    },
+    "centroid_hz": {
+     "p10": 452.4203,
+     "median": 1096.024,
+     "p90": 1259.9573
+    },
+    "flatness": {
+     "p10": 0.0072,
+     "median": 0.015,
+     "p90": 0.0192
+    },
+    "band_spread": {
+     "p10": 0.3921,
+     "median": 0.5842,
+     "p90": 0.7203
+    },
+    "change": {
+     "p10": 0.0141,
+     "median": 0.0371,
+     "p90": 0.0895
+    },
+    "day_night": -10.95,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing, quieter by day (-11 dB)"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:41:17.859723+00:00",
+    "encounter": "rtl_e22a700361ca4ca7b028431cbb2ccdb9"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_3067",
+   "name": "gair wood — 001",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "gair_wood",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 53.872,
+    "lng": -1.57809
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/gair_wood_001.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:48+00:00",
+    "measured_to": "2026-11-13T11:40:48+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -26.7627,
+     "median": -24.6143,
+     "p90": -22.4658
+    },
+    "onsets_per_s": {
+     "p10": 5.64,
+     "median": 7.4,
+     "p90": 9.16
+    },
+    "centroid_hz": {
+     "p10": 688.9329,
+     "median": 695.0518,
+     "p90": 701.1708
+    },
+    "flatness": {
+     "p10": 0.0257,
+     "median": 0.026,
+     "p90": 0.0264
+    },
+    "band_spread": {
+     "p10": 0.0722,
+     "median": 0.0951,
+     "p90": 0.1179
+    },
+    "change": {
+     "p10": 0.0562,
+     "median": 0.0562,
+     "p90": 0.0562
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_196",
+   "name": "greensboro — north carolina",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Dustin Perdue",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "greensboro",
+    "country": "United States",
+    "region": "North America",
+    "lat": 35.9983,
+    "lng": -79.9358
+   },
+   "time_zone": "America/New_York",
+   "url": "http://stream.borris.me:8888/outside",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "unknown",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Dustin Perdue",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:48+00:00",
+    "measured_to": "2026-11-13T11:40:48+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -37.4413,
+     "median": -37.0463,
+     "p90": -36.6513
+    },
+    "onsets_per_s": {
+     "p10": 8.68,
+     "median": 9.0,
+     "p90": 9.32
+    },
+    "centroid_hz": {
+     "p10": 3384.1965,
+     "median": 3495.5039,
+     "p90": 3606.8113
+    },
+    "flatness": {
+     "p10": 0.1158,
+     "median": 0.119,
+     "p90": 0.1221
+    },
+    "band_spread": {
+     "p10": 0.3902,
+     "median": 0.4159,
+     "p90": 0.4416
+    },
+    "change": {
+     "p10": 0.0286,
+     "median": 0.0286,
+     "p90": 0.0286
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_820",
+   "name": "jeju — georo",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "culture_space_yang",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Jeju",
+    "country": "South Korea",
+    "region": "Asia",
+    "lat": 33.5093,
+    "lng": 126.562
+   },
+   "time_zone": "Asia/Seoul",
+   "url": "https://locus.creacast.com:9443/jeju_georo.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; culture_space_yang",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:51+00:00",
+    "measured_to": "2026-11-13T11:40:51+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -40.7688,
+     "median": -38.8053,
+     "p90": -36.8418
+    },
+    "onsets_per_s": {
+     "p10": 7.23,
+     "median": 7.75,
+     "p90": 8.27
+    },
+    "centroid_hz": {
+     "p10": 3688.1687,
+     "median": 3994.6683,
+     "p90": 4301.1678
+    },
+    "flatness": {
+     "p10": 0.2751,
+     "median": 0.3117,
+     "p90": 0.3483
+    },
+    "band_spread": {
+     "p10": 0.3929,
+     "median": 0.4169,
+     "p90": 0.4409
+    },
+    "change": {
+     "p10": 0.0433,
+     "median": 0.0433,
+     "p90": 0.0433
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, noise-like, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_814",
+   "name": "knepp — air",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "soundcamp",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "knepp",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 50.9704,
+    "lng": -0.383938
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/knepp_air.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; soundcamp",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:51+00:00",
+    "measured_to": "2026-11-13T11:40:52+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -41.323,
+     "median": -41.0603,
+     "p90": -40.7975
+    },
+    "onsets_per_s": {
+     "p10": 7.94,
+     "median": 8.5,
+     "p90": 9.06
+    },
+    "centroid_hz": {
+     "p10": 818.8985,
+     "median": 905.4689,
+     "p90": 992.0393
+    },
+    "flatness": {
+     "p10": 0.0469,
+     "median": 0.0479,
+     "p90": 0.0489
+    },
+    "band_spread": {
+     "p10": 0.2862,
+     "median": 0.3527,
+     "p90": 0.4192
+    },
+    "change": {
+     "p10": 0.0233,
+     "median": 0.0233,
+     "p90": 0.0233
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_1489",
+   "name": "knepp — water",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "knepp",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 50.9704,
+    "lng": -0.383991
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/knepp_water.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:55+00:00",
+    "measured_to": "2026-11-13T11:40:55+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -48.0901,
+     "median": -47.9808,
+     "p90": -47.8715
+    },
+    "onsets_per_s": {
+     "p10": 8.63,
+     "median": 8.75,
+     "p90": 8.87
+    },
+    "centroid_hz": {
+     "p10": 5446.3348,
+     "median": 5512.0195,
+     "p90": 5577.7043
+    },
+    "flatness": {
+     "p10": 0.2532,
+     "median": 0.2565,
+     "p90": 0.2597
+    },
+    "band_spread": {
+     "p10": 0.3085,
+     "median": 0.3118,
+     "p90": 0.3152
+    },
+    "change": {
+     "p10": 0.0081,
+     "median": 0.0081,
+     "p90": 0.0081
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_3118",
+   "name": "kozmice — kozmic",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Michal Kindernay",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Kozmice",
+    "country": "Czechia",
+    "region": "Europe",
+    "lat": 49.9055,
+    "lng": 18.1306
+   },
+   "time_zone": "Europe/Prague",
+   "url": "https://locus.creacast.com:9443/kozmic.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Michal Kindernay",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:56+00:00",
+    "measured_to": "2026-11-13T11:40:56+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -27.408,
+     "median": -22.5066,
+     "p90": -17.6052
+    },
+    "onsets_per_s": {
+     "p10": 5.05,
+     "median": 6.45,
+     "p90": 7.85
+    },
+    "centroid_hz": {
+     "p10": 3250.1364,
+     "median": 3471.7449,
+     "p90": 3693.3535
+    },
+    "flatness": {
+     "p10": 0.0742,
+     "median": 0.084,
+     "p90": 0.0939
+    },
+    "band_spread": {
+     "p10": 0.0772,
+     "median": 0.0862,
+     "p90": 0.0952
+    },
+    "change": {
+     "p10": 0.0399,
+     "median": 0.0399,
+     "p90": 0.0399
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2691",
+   "name": "krakow — nowy prokocim",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Kazimierz Parzych",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Krakow",
+    "country": "Poland",
+    "region": "Europe",
+    "lat": 50.0159,
+    "lng": 20.0103
+   },
+   "time_zone": "Europe/Warsaw",
+   "url": "http://kazpar.pl:8888/outside_krakow",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "unknown",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Kazimierz Parzych",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:57+00:00",
+    "measured_to": "2026-11-14T11:20:18+00:00",
+    "windows": 69,
+    "failed": 3,
+    "rms_dbfs": {
+     "p10": -27.6982,
+     "median": -23.4858,
+     "p90": -18.4685
+    },
+    "onsets_per_s": {
+     "p10": 4.0,
+     "median": 6.3,
+     "p90": 7.9
+    },
+    "centroid_hz": {
+     "p10": 1682.4219,
+     "median": 2227.5272,
+     "p90": 3331.8759
+    },
+    "flatness": {
+     "p10": 0.0453,
+     "median": 0.0643,
+     "p90": 0.1094
+    },
+    "band_spread": {
+     "p10": 0.5759,
+     "median": 0.6732,
+     "p90": 0.7509
+    },
+    "change": {
+     "p10": 0.0206,
+     "median": 0.0536,
+     "p90": 0.1021
+    },
+    "day_night": 3.53,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:41:02.237673+00:00",
+    "encounter": "rtl_480ae7b96fa846038f73609766470cb9"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_824",
+   "name": "kyoto — cyberforesthydro",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "CyberForest",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Kyoto",
+    "country": "Japan",
+    "region": "Asia",
+    "lat": 35.3086,
+    "lng": 135.716
+   },
+   "time_zone": "Asia/Tokyo",
+   "url": "https://locus.creacast.com:9443/kyoto_cyberforesthydro.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; CyberForest",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:58+00:00",
+    "measured_to": "2026-11-13T11:40:59+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -54.6978,
+     "median": -53.9094,
+     "p90": -53.121
+    },
+    "onsets_per_s": {
+     "p10": 9.43,
+     "median": 9.55,
+     "p90": 9.67
+    },
+    "centroid_hz": {
+     "p10": 6502.9105,
+     "median": 6535.935,
+     "p90": 6568.9594
+    },
+    "flatness": {
+     "p10": 0.1718,
+     "median": 0.1737,
+     "p90": 0.1755
+    },
+    "band_spread": {
+     "p10": 0.8124,
+     "median": 0.8132,
+     "p90": 0.8139
+    },
+    "change": {
+     "p10": 0.0157,
+     "median": 0.0157,
+     "p90": 0.0157
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_2192",
+   "name": "lancaster — ck-flor",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "ck",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "lancaster",
+    "country": "United States",
+    "region": "North America",
+    "lat": 40.0379,
+    "lng": -76.3055
+   },
+   "time_zone": "America/New_York",
+   "url": "https://locus.creacast.com:9443/lancaster_ck-flor.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; ck",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:39:59+00:00",
+    "measured_to": "2026-11-13T11:40:59+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -33.007,
+     "median": -33.0043,
+     "p90": -33.0016
+    },
+    "onsets_per_s": {
+     "p10": 6.93,
+     "median": 8.25,
+     "p90": 9.57
+    },
+    "centroid_hz": {
+     "p10": 2176.7368,
+     "median": 2186.0546,
+     "p90": 2195.3725
+    },
+    "flatness": {
+     "p10": 0.075,
+     "median": 0.0759,
+     "p90": 0.0769
+    },
+    "band_spread": {
+     "p10": 0.4117,
+     "median": 0.4127,
+     "p90": 0.4137
+    },
+    "change": {
+     "p10": 0.0211,
+     "median": 0.0211,
+     "p90": 0.0211
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_95",
+   "name": "london — camberwell",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "self noise",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "london",
+    "country": "uk",
+    "region": "Europe",
+    "lat": 51.4642,
+    "lng": -0.0983271
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/london_camberwell.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; self noise",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:00+00:00",
+    "measured_to": "2026-11-13T11:41:01+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -36.6245,
+     "median": -35.7924,
+     "p90": -34.9602
+    },
+    "onsets_per_s": {
+     "p10": 7.3115,
+     "median": 7.3115,
+     "p90": 7.3115
+    },
+    "centroid_hz": {
+     "p10": 658.991,
+     "median": 717.2189,
+     "p90": 775.4469
+    },
+    "flatness": {
+     "p10": 0.0213,
+     "median": 0.0279,
+     "p90": 0.0345
+    },
+    "band_spread": {
+     "p10": 0.5828,
+     "median": 0.5843,
+     "p90": 0.5859
+    },
+    "change": {
+     "p10": 0.0407,
+     "median": 0.0407,
+     "p90": 0.0407
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2966",
+   "name": "london — greenwich peninsula",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Ian Thompson",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "London",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.4958,
+    "lng": 0.0160199
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/london_greenwich_peninsula.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Ian Thompson",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:02+00:00",
+    "measured_to": "2026-11-13T11:41:02+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -27.8235,
+     "median": -25.6094,
+     "p90": -23.3954
+    },
+    "onsets_per_s": {
+     "p10": 6.62,
+     "median": 7.1,
+     "p90": 7.58
+    },
+    "centroid_hz": {
+     "p10": 1279.9139,
+     "median": 1472.8751,
+     "p90": 1665.8364
+    },
+    "flatness": {
+     "p10": 0.0337,
+     "median": 0.0425,
+     "p90": 0.0513
+    },
+    "band_spread": {
+     "p10": 0.5144,
+     "median": 0.5599,
+     "p90": 0.6055
+    },
+    "change": {
+     "p10": 0.0407,
+     "median": 0.0407,
+     "p90": 0.0407
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_372",
+   "name": "london — kilburn, london, united kingdom",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Andre Louis",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "London",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.5074,
+    "lng": -0.127758
+   },
+   "time_zone": "Europe/London",
+   "url": "http://2.onj.me/outside",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "unknown",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Andre Louis",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:03+00:00",
+    "measured_to": "2026-11-13T11:41:03+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -48.4341,
+     "median": -42.4627,
+     "p90": -36.4913
+    },
+    "onsets_per_s": {
+     "p10": 7.31,
+     "median": 7.35,
+     "p90": 7.39
+    },
+    "centroid_hz": {
+     "p10": 1778.358,
+     "median": 2084.5437,
+     "p90": 2390.7294
+    },
+    "flatness": {
+     "p10": 0.102,
+     "median": 0.1313,
+     "p90": 0.1606
+    },
+    "band_spread": {
+     "p10": 0.4889,
+     "median": 0.5553,
+     "p90": 0.6217
+    },
+    "change": {
+     "p10": 0.0811,
+     "median": 0.0811,
+     "p90": 0.0811
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, changing"
+   }
+  },
+  {
+   "id": "locustream_922",
+   "name": "london — stave hill",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "soundcamp",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "london",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.5021,
+    "lng": -0.0402755
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/london_stave_hill.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; soundcamp",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:04+00:00",
+    "measured_to": "2026-11-13T11:41:03+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -33.9118,
+     "median": -30.7366,
+     "p90": -27.5614
+    },
+    "onsets_per_s": {
+     "p10": 7.47,
+     "median": 7.75,
+     "p90": 8.03
+    },
+    "centroid_hz": {
+     "p10": 486.4637,
+     "median": 539.1897,
+     "p90": 591.9158
+    },
+    "flatness": {
+     "p10": 0.011,
+     "median": 0.0165,
+     "p90": 0.022
+    },
+    "band_spread": {
+     "p10": 0.4676,
+     "median": 0.4748,
+     "p90": 0.482
+    },
+    "change": {
+     "p10": 0.0492,
+     "median": 0.0492,
+     "p90": 0.0492
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_1085",
+   "name": "marseille — frioul",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "locus_Sonus",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Marseille",
+    "country": "France",
+    "region": "Europe",
+    "lat": 43.2645,
+    "lng": 5.29004
+   },
+   "time_zone": "Europe/Paris",
+   "url": "https://locus.creacast.com:9443/marseille_frioul.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; locus_Sonus",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:07+00:00",
+    "measured_to": "2026-11-14T11:20:29+00:00",
+    "windows": 66,
+    "failed": 6,
+    "rms_dbfs": {
+     "p10": -54.9732,
+     "median": -54.747,
+     "p90": -54.2361
+    },
+    "onsets_per_s": {
+     "p10": 8.0,
+     "median": 8.6,
+     "p90": 9.2
+    },
+    "centroid_hz": {
+     "p10": 5610.727,
+     "median": 5657.2188,
+     "p90": 5713.6082
+    },
+    "flatness": {
+     "p10": 0.1673,
+     "median": 0.1688,
+     "p90": 0.1698
+    },
+    "band_spread": {
+     "p10": 0.8092,
+     "median": 0.8642,
+     "p90": 0.8888
+    },
+    "change": {
+     "p10": 0.0068,
+     "median": 0.031,
+     "p90": 0.074
+    },
+    "day_night": -0.03,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:42:51.926531+00:00",
+    "encounter": "rtl_81b779cdcee64dba9c87c2e780136602"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_2956",
+   "name": "mobile — augmented ecospheres",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Patrick",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "mobile",
+    "country": "Switzerland",
+    "region": "Europe",
+    "lat": 47.3422,
+    "lng": 7.90838
+   },
+   "time_zone": "Europe/Zurich",
+   "url": "https://locus.creacast.com:9443/mobile_augmented_ecospheres.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Patrick",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:07+00:00",
+    "measured_to": "2026-11-13T11:41:08+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -46.1836,
+     "median": -45.0734,
+     "p90": -43.9631
+    },
+    "onsets_per_s": {
+     "p10": 7.9952,
+     "median": 8.3168,
+     "p90": 8.6384
+    },
+    "centroid_hz": {
+     "p10": 3162.4588,
+     "median": 3518.1596,
+     "p90": 3873.8605
+    },
+    "flatness": {
+     "p10": 0.2109,
+     "median": 0.2341,
+     "p90": 0.2572
+    },
+    "band_spread": {
+     "p10": 0.2558,
+     "median": 0.2982,
+     "p90": 0.3405
+    },
+    "change": {
+     "p10": 0.0169,
+     "median": 0.0169,
+     "p90": 0.0169
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_294",
+   "name": "nagano — otanomo",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Shinsyu University Institute of Nature Education",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "nagano",
+    "country": "Japan",
+    "region": "Asia",
+    "lat": 36.7102,
+    "lng": 138.495
+   },
+   "time_zone": "Asia/Tokyo",
+   "url": "http://mp3s.nc.u-tokyo.ac.jp/OTANOMO_CyberForest.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Shinsyu University Institute of Nature Education",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:09+00:00",
+    "measured_to": "2026-11-13T11:41:09+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -60.7712,
+     "median": -60.5535,
+     "p90": -60.3358
+    },
+    "onsets_per_s": {
+     "p10": 8.4,
+     "median": 8.8,
+     "p90": 9.2
+    },
+    "centroid_hz": {
+     "p10": 6752.5984,
+     "median": 6794.7221,
+     "p90": 6836.8458
+    },
+    "flatness": {
+     "p10": 0.2308,
+     "median": 0.2319,
+     "p90": 0.233
+    },
+    "band_spread": {
+     "p10": 0.9856,
+     "median": 0.9862,
+     "p90": 0.9869
+    },
+    "change": {
+     "p10": 0.0077,
+     "median": 0.0077,
+     "p90": 0.0077
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_3049",
+   "name": "ortler — end der welt ferner",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "lia",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "ortler",
+    "country": "Italy",
+    "region": "Europe",
+    "lat": 46.5144,
+    "lng": 10.5617
+   },
+   "time_zone": "Europe/Rome",
+   "url": "https://locus.creacast.com:9443/ortler_end_der_welt_ferner.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; lia",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:11+00:00",
+    "measured_to": "2026-11-14T11:20:33+00:00",
+    "windows": 68,
+    "failed": 4,
+    "rms_dbfs": {
+     "p10": -22.1115,
+     "median": -8.2794,
+     "p90": -4.4891
+    },
+    "onsets_per_s": {
+     "p10": 7.14,
+     "median": 8.85,
+     "p90": 10.73
+    },
+    "centroid_hz": {
+     "p10": 122.0859,
+     "median": 168.0731,
+     "p90": 480.3
+    },
+    "flatness": {
+     "p10": 0.0024,
+     "median": 0.0037,
+     "p90": 0.0152
+    },
+    "band_spread": {
+     "p10": 0.0249,
+     "median": 0.0401,
+     "p90": 0.0834
+    },
+    "change": {
+     "p10": 0.0056,
+     "median": 0.0176,
+     "p90": 0.0586
+    },
+    "day_night": -7.22,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, steady, quieter by day (-7 dB)"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:42:04.838481+00:00",
+    "encounter": "rtl_cd6355c3b1fe4d8c90b7facfaf9774fd"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_296",
+   "name": "otsuchi — otohama",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "otsuchi",
+    "country": "Japan",
+    "region": "Asia",
+    "lat": 39.3514,
+    "lng": 141.935
+   },
+   "time_zone": "Asia/Tokyo",
+   "url": "http://mp3s.nc.u-tokyo.ac.jp/OTSUCHI_CyberForest.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:11+00:00",
+    "measured_to": "2026-11-14T11:20:33+00:00",
+    "windows": 69,
+    "failed": 3,
+    "rms_dbfs": {
+     "p10": -58.948,
+     "median": -54.4479,
+     "p90": -47.9493
+    },
+    "onsets_per_s": {
+     "p10": 3.96,
+     "median": 9.2,
+     "p90": 10.0
+    },
+    "centroid_hz": {
+     "p10": 3579.031,
+     "median": 4502.5823,
+     "p90": 5371.5414
+    },
+    "flatness": {
+     "p10": 0.1627,
+     "median": 0.2103,
+     "p90": 0.2461
+    },
+    "band_spread": {
+     "p10": 0.3802,
+     "median": 0.5609,
+     "p90": 0.6588
+    },
+    "change": {
+     "p10": 0.0115,
+     "median": 0.0405,
+     "p90": 0.1406
+    },
+    "day_night": 6.29,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing, louder by day (+6 dB)"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:43:07.567988+00:00",
+    "encounter": "rtl_edf6b7958bb14e30aded4ce7ba5f3be2"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_2882",
+   "name": "peterborough — new hampshire",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Dave Seidel",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "PETERBOROUGH",
+    "country": "United States",
+    "region": "North America",
+    "lat": 42.9314,
+    "lng": -71.9231
+   },
+   "time_zone": "America/New_York",
+   "url": "https://birdradio.ddns.net/birdradio",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "unknown",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Dave Seidel",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:14+00:00",
+    "measured_to": "2026-11-14T11:20:36+00:00",
+    "windows": 69,
+    "failed": 3,
+    "rms_dbfs": {
+     "p10": -52.6355,
+     "median": -45.2549,
+     "p90": -37.3299
+    },
+    "onsets_per_s": {
+     "p10": 4.5626,
+     "median": 9.1146,
+     "p90": 9.8058
+    },
+    "centroid_hz": {
+     "p10": 2690.6623,
+     "median": 3620.559,
+     "p90": 5608.8293
+    },
+    "flatness": {
+     "p10": 0.1456,
+     "median": 0.258,
+     "p90": 0.3841
+    },
+    "band_spread": {
+     "p10": 0.2218,
+     "median": 0.3494,
+     "p90": 0.7412
+    },
+    "change": {
+     "p10": 0.0134,
+     "median": 0.0404,
+     "p90": 0.0802
+    },
+    "day_night": 8.2,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing, louder by day (+8 dB)"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:41:33.481707+00:00",
+    "encounter": "rtl_dbb2d2ba17da4e71ae388f8478125119"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_2652",
+   "name": "r-urban — poplar",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "r-urban",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 51.5174,
+    "lng": -0.00999913
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/r-urban_poplar.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:14+00:00",
+    "measured_to": "2026-11-14T11:20:36+00:00",
+    "windows": 67,
+    "failed": 5,
+    "rms_dbfs": {
+     "p10": -25.0839,
+     "median": -19.4833,
+     "p90": -13.8223
+    },
+    "onsets_per_s": {
+     "p10": 8.06,
+     "median": 8.9,
+     "p90": 9.6
+    },
+    "centroid_hz": {
+     "p10": 447.7458,
+     "median": 564.3162,
+     "p90": 715.9277
+    },
+    "flatness": {
+     "p10": 0.0094,
+     "median": 0.0132,
+     "p90": 0.0202
+    },
+    "band_spread": {
+     "p10": 0.3714,
+     "median": 0.4766,
+     "p90": 0.562
+    },
+    "change": {
+     "p10": 0.015,
+     "median": 0.0352,
+     "p90": 0.0669
+    },
+    "day_night": 5.82,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:41:49.119097+00:00",
+    "encounter": "rtl_7113194767ae44dca1ff704cbec5a55e"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_1220",
+   "name": "rainforest — a sucessful failure",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Labo_Rainforest",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Rainforest",
+    "country": "France",
+    "region": "Europe",
+    "lat": 45.7682,
+    "lng": 3.08782
+   },
+   "time_zone": "Europe/Paris",
+   "url": "http://radio.aporee.org:8000/datscha",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "unknown",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Labo_Rainforest",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:15+00:00",
+    "measured_to": "2026-11-13T11:41:15+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -34.478,
+     "median": -34.478,
+     "p90": -34.478
+    },
+    "onsets_per_s": {
+     "p10": 3.5,
+     "median": 3.5,
+     "p90": 3.5
+    },
+    "centroid_hz": {
+     "p10": 1924.4651,
+     "median": 1924.4651,
+     "p90": 1924.4651
+    },
+    "flatness": {
+     "p10": 0.0505,
+     "median": 0.0505,
+     "p90": 0.0505
+    },
+    "band_spread": {
+     "p10": 0.6596,
+     "median": 0.6596,
+     "p90": 0.6596
+    },
+    "change": {
+     "p10": 0.0,
+     "median": 0.0,
+     "p90": 0.0
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, mid-bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_3060",
+   "name": "santiago — maviuc",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "nuno da luz",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "santiago",
+    "country": "Chile",
+    "region": "South America",
+    "lat": -33.432,
+    "lng": -70.6482
+   },
+   "time_zone": "America/Santiago",
+   "url": "https://locus.creacast.com:9443/santiago_maviuc.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; nuno da luz",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:16+00:00",
+    "measured_to": "2026-11-13T11:41:16+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -38.251,
+     "median": -37.1746,
+     "p90": -36.0983
+    },
+    "onsets_per_s": {
+     "p10": 8.4878,
+     "median": 8.7663,
+     "p90": 9.0448
+    },
+    "centroid_hz": {
+     "p10": 1510.7187,
+     "median": 1533.6182,
+     "p90": 1556.5176
+    },
+    "flatness": {
+     "p10": 0.0595,
+     "median": 0.063,
+     "p90": 0.0664
+    },
+    "band_spread": {
+     "p10": 0.5492,
+     "median": 0.5796,
+     "p90": 0.61
+    },
+    "change": {
+     "p10": 0.0333,
+     "median": 0.0333,
+     "p90": 0.0333
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2804",
+   "name": "sibra — manoir bruit",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Manoir Bruit",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Sibra",
+    "country": "France",
+    "region": "Europe",
+    "lat": 43.0411,
+    "lng": 1.9246
+   },
+   "time_zone": "Europe/Paris",
+   "url": "https://locus.creacast.com:9443/sibra_manoir_bruit.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Manoir Bruit",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:17+00:00",
+    "measured_to": "2026-11-13T11:41:17+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -48.2935,
+     "median": -46.2865,
+     "p90": -44.2795
+    },
+    "onsets_per_s": {
+     "p10": 8.263,
+     "median": 8.864,
+     "p90": 9.4649
+    },
+    "centroid_hz": {
+     "p10": 4541.8866,
+     "median": 4763.6849,
+     "p90": 4985.4832
+    },
+    "flatness": {
+     "p10": 0.2436,
+     "median": 0.2461,
+     "p90": 0.2485
+    },
+    "band_spread": {
+     "p10": 0.4887,
+     "median": 0.5252,
+     "p90": 0.5618
+    },
+    "change": {
+     "p10": 0.0568,
+     "median": 0.0568,
+     "p90": 0.0568
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2924",
+   "name": "singen — stratozero",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Studio McMullen_Winkler",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "singen",
+    "country": "Germany",
+    "region": "Europe",
+    "lat": 47.7594,
+    "lng": 8.88115
+   },
+   "time_zone": "Europe/Berlin",
+   "url": "https://locus.creacast.com:9443/singen_stratozero.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Studio McMullen_Winkler",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:18+00:00",
+    "measured_to": "2026-11-14T11:20:41+00:00",
+    "windows": 66,
+    "failed": 6,
+    "rms_dbfs": {
+     "p10": -46.5663,
+     "median": -41.4844,
+     "p90": -35.8115
+    },
+    "onsets_per_s": {
+     "p10": 8.45,
+     "median": 9.55,
+     "p90": 11.0
+    },
+    "centroid_hz": {
+     "p10": 623.6234,
+     "median": 882.0007,
+     "p90": 1210.6937
+    },
+    "flatness": {
+     "p10": 0.0172,
+     "median": 0.0235,
+     "p90": 0.0353
+    },
+    "band_spread": {
+     "p10": 0.1541,
+     "median": 0.3426,
+     "p90": 0.5351
+    },
+    "change": {
+     "p10": 0.0202,
+     "median": 0.0393,
+     "p90": 0.0888
+    },
+    "day_night": 5.02,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:40:41.003132+00:00",
+    "encounter": "rtl_36d865c7f62b4068822d19abcf1a0703"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_3100",
+   "name": "stream — 083",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "stream",
+    "country": "India",
+    "region": "Asia",
+    "lat": 10.1151,
+    "lng": 76.3852
+   },
+   "time_zone": "Asia/Kolkata",
+   "url": "https://locus.creacast.com:9443/stream_083.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:20+00:00",
+    "measured_to": "2026-11-13T11:41:20+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -28.6376,
+     "median": -25.4856,
+     "p90": -22.3336
+    },
+    "onsets_per_s": {
+     "p10": 8.35,
+     "median": 8.95,
+     "p90": 9.55
+    },
+    "centroid_hz": {
+     "p10": 1167.6484,
+     "median": 1202.1786,
+     "p90": 1236.7087
+    },
+    "flatness": {
+     "p10": 0.0333,
+     "median": 0.0346,
+     "p90": 0.0358
+    },
+    "band_spread": {
+     "p10": 0.3916,
+     "median": 0.4531,
+     "p90": 0.5146
+    },
+    "change": {
+     "p10": 0.0866,
+     "median": 0.0866,
+     "p90": 0.0866
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, changing"
+   }
+  },
+  {
+   "id": "locustream_3163",
+   "name": "stream — 086",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "grant",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "stream",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 54.2906,
+    "lng": -3.01686
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/stream_086.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; grant",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:20+00:00",
+    "measured_to": "2026-11-13T11:41:20+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -41.4149,
+     "median": -40.7782,
+     "p90": -40.1415
+    },
+    "onsets_per_s": {
+     "p10": 9.34,
+     "median": 9.5,
+     "p90": 9.66
+    },
+    "centroid_hz": {
+     "p10": 1442.5549,
+     "median": 1514.863,
+     "p90": 1587.1712
+    },
+    "flatness": {
+     "p10": 0.0746,
+     "median": 0.0801,
+     "p90": 0.0856
+    },
+    "band_spread": {
+     "p10": 0.3122,
+     "median": 0.3335,
+     "p90": 0.3548
+    },
+    "change": {
+     "p10": 0.0418,
+     "median": 0.0418,
+     "p90": 0.0418
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_1838",
+   "name": "usti nad labem — duul",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Jan Krticka",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "usti nad labem",
+    "country": "Czechia",
+    "region": "Europe",
+    "lat": 50.6665,
+    "lng": 14.0131
+   },
+   "time_zone": "Europe/Prague",
+   "url": "https://locus.creacast.com:9443/usti_nad_labem_duul.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Jan Krticka",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:22+00:00",
+    "measured_to": "2026-11-13T11:41:22+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -33.9003,
+     "median": -33.3127,
+     "p90": -32.725
+    },
+    "onsets_per_s": {
+     "p10": 4.89,
+     "median": 6.45,
+     "p90": 8.01
+    },
+    "centroid_hz": {
+     "p10": 2123.6611,
+     "median": 2614.3562,
+     "p90": 3105.0514
+    },
+    "flatness": {
+     "p10": 0.0356,
+     "median": 0.0384,
+     "p90": 0.0412
+    },
+    "band_spread": {
+     "p10": 0.4852,
+     "median": 0.6152,
+     "p90": 0.7452
+    },
+    "change": {
+     "p10": 0.1296,
+     "median": 0.1296,
+     "p90": 0.1296
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, changing"
+   }
+  },
+  {
+   "id": "locustream_252",
+   "name": "wave farm pond station — new york",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Zach Poff",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Wave Farm Pond Station",
+    "country": "United States",
+    "region": "North America",
+    "lat": 42.3188,
+    "lng": -74.0768
+   },
+   "time_zone": "America/New_York",
+   "url": "https://audio.wavefarm.org/pondstation.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Zach Poff",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:23+00:00",
+    "measured_to": "2026-11-13T11:41:23+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -40.2257,
+     "median": -39.158,
+     "p90": -38.0903
+    },
+    "onsets_per_s": {
+     "p10": 4.15,
+     "median": 4.35,
+     "p90": 4.55
+    },
+    "centroid_hz": {
+     "p10": 2422.8356,
+     "median": 2487.9028,
+     "p90": 2552.97
+    },
+    "flatness": {
+     "p10": 0.0719,
+     "median": 0.0737,
+     "p90": 0.0754
+    },
+    "band_spread": {
+     "p10": 0.4142,
+     "median": 0.4743,
+     "p90": 0.5345
+    },
+    "change": {
+     "p10": 0.0552,
+     "median": 0.0552,
+     "p90": 0.0552
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2820",
+   "name": "wicken — wicken fen",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Kathy Hinde",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "wicken",
+    "country": "United Kingdom",
+    "region": "Europe",
+    "lat": 52.3105,
+    "lng": 0.291056
+   },
+   "time_zone": "Europe/London",
+   "url": "https://locus.creacast.com:9443/wicken_wicken_fen.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Kathy Hinde",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:25+00:00",
+    "measured_to": "2026-11-13T11:41:23+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -15.1448,
+     "median": -12.5489,
+     "p90": -9.953
+    },
+    "onsets_per_s": {
+     "p10": 5.62,
+     "median": 6.5,
+     "p90": 7.38
+    },
+    "centroid_hz": {
+     "p10": 2459.5181,
+     "median": 2754.6137,
+     "p90": 3049.7093
+    },
+    "flatness": {
+     "p10": 0.0603,
+     "median": 0.0772,
+     "p90": 0.094
+    },
+    "band_spread": {
+     "p10": 0.611,
+     "median": 0.6187,
+     "p90": 0.6264
+    },
+    "change": {
+     "p10": 0.0361,
+     "median": 0.0361,
+     "p90": 0.0361
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_295",
+   "name": "yamanashi — yamanakako",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "University of Tokyo Forests",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "yamanashi",
+    "country": "Japan",
+    "region": "Asia",
+    "lat": 35.4088,
+    "lng": 138.86
+   },
+   "time_zone": "Asia/Tokyo",
+   "url": "http://mp3s.nc.u-tokyo.ac.jp/Fuji_CyberForest.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; University of Tokyo Forests",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day. Its stream is served by its contributor's own host, not Locus Sonus's.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:25+00:00",
+    "measured_to": "2026-11-13T11:41:25+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -46.9401,
+     "median": -45.8948,
+     "p90": -44.8495
+    },
+    "onsets_per_s": {
+     "p10": 8.31,
+     "median": 8.75,
+     "p90": 9.19
+    },
+    "centroid_hz": {
+     "p10": 3091.397,
+     "median": 3367.6702,
+     "p90": 3643.9434
+    },
+    "flatness": {
+     "p10": 0.1233,
+     "median": 0.1341,
+     "p90": 0.1448
+    },
+    "band_spread": {
+     "p10": 0.633,
+     "median": 0.6491,
+     "p90": 0.6652
+    },
+    "change": {
+     "p10": 0.026,
+     "median": 0.026,
+     "p90": 0.026
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, bright, mixed texture, slowly changing"
+   }
+  },
+  {
+   "id": "locustream_2650",
+   "name": "zalubice nowe — summer house",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Dorota Blaszczak",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "zalubice nowe",
+    "country": "Polska",
+    "region": "Asia",
+    "lat": 52.472,
+    "lng": 21.1595
+   },
+   "time_zone": "Europe/Warsaw",
+   "url": "https://locus.creacast.com:9443/zalubice_nowe_summer_house.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Dorota Blaszczak",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:27+00:00",
+    "measured_to": "2026-11-13T11:41:27+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -34.0907,
+     "median": -33.6257,
+     "p90": -33.1608
+    },
+    "onsets_per_s": {
+     "p10": 8.58,
+     "median": 8.9,
+     "p90": 9.22
+    },
+    "centroid_hz": {
+     "p10": 1852.4486,
+     "median": 1933.1514,
+     "p90": 2013.8543
+    },
+    "flatness": {
+     "p10": 0.0428,
+     "median": 0.046,
+     "p90": 0.0491
+    },
+    "band_spread": {
+     "p10": 0.3757,
+     "median": 0.38,
+     "p90": 0.3843
+    },
+    "change": {
+     "p10": 0.011,
+     "median": 0.011,
+     "p90": 0.011
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, tonal or structured, steady"
+   }
+  },
+  {
+   "id": "locustream_2897",
+   "name": "zurich — community echo",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Community Echo",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "zurich",
+    "country": "Suisse",
+    "region": "Asia",
+    "lat": 47.3818,
+    "lng": 8.53501
+   },
+   "time_zone": "Europe/Zurich",
+   "url": "https://locus.creacast.com:9443/zurich_community_echo.ogg",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "ogg",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Community Echo",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:28+00:00",
+    "measured_to": "2026-11-13T11:41:28+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -36.8238,
+     "median": -36.6759,
+     "p90": -36.528
+    },
+    "onsets_per_s": {
+     "p10": 8.9441,
+     "median": 9.0643,
+     "p90": 9.1845
+    },
+    "centroid_hz": {
+     "p10": 1480.4498,
+     "median": 1484.2537,
+     "p90": 1488.0576
+    },
+    "flatness": {
+     "p10": 0.0532,
+     "median": 0.0536,
+     "p90": 0.054
+    },
+    "band_spread": {
+     "p10": 0.4255,
+     "median": 0.426,
+     "p90": 0.4266
+    },
+    "change": {
+     "p10": 0.0093,
+     "median": 0.0093,
+     "p90": 0.0093
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, mid-bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "locustream_2087",
+   "name": "zwolle — langenholte",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "Wijnand",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Zwolle",
+    "country": "Netherlands",
+    "region": "Europe",
+    "lat": 52.5444,
+    "lng": 6.10977
+   },
+   "time_zone": "Europe/Amsterdam",
+   "url": "https://locus.creacast.com:9443/zwolle_langenholte.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; Wijnand",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "admitted",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:30+00:00",
+    "measured_to": "2026-11-14T11:20:53+00:00",
+    "windows": 68,
+    "failed": 4,
+    "rms_dbfs": {
+     "p10": -38.713,
+     "median": -25.9935,
+     "p90": -20.8785
+    },
+    "onsets_per_s": {
+     "p10": 9.0,
+     "median": 10.0,
+     "p90": 11.33
+    },
+    "centroid_hz": {
+     "p10": 576.4938,
+     "median": 1095.5746,
+     "p90": 2196.0366
+    },
+    "flatness": {
+     "p10": 0.0203,
+     "median": 0.0364,
+     "p90": 0.0872
+    },
+    "band_spread": {
+     "p10": 0.0298,
+     "median": 0.1077,
+     "p90": 0.341
+    },
+    "change": {
+     "p10": 0.0126,
+     "median": 0.0289,
+     "p90": 0.0604
+    },
+    "day_night": 12.73,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing, louder by day (+13 dB)"
+   },
+   "qualification": {
+    "kind": "bounded_live_capture_and_dsp",
+    "at": "2026-11-14T11:42:20.496212+00:00",
+    "encounter": "rtl_fd3400f26efd49219cab39d309ba765c"
+   },
+   "notes": "Admitted by eme on 14 November 2026 from the N4 survey's proposal (chosen to differ in how it sounds); qualified the same day by one bounded live capture heard with DSP alone."
+  },
+  {
+   "id": "locustream_815",
+   "name": "zwolle — nature reserve langenholte",
+   "provider": "Locus Sonus · Locustream",
+   "contributor": "wijnand",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Zwolle",
+    "country": "Netherlands",
+    "region": "Europe",
+    "lat": 52.5537,
+    "lng": 6.10696
+   },
+   "time_zone": "Europe/Amsterdam",
+   "url": "https://locus.creacast.com:9443/zwolle_nature_reserve_langenholte.mp3",
+   "stream": "direct",
+   "url_basis": "Locus Sonus's list of active streams, 13 November 2026",
+   "format": "mp3",
+   "website": "https://locusonus.org/soundmap/",
+   "policy_url": "https://locusonus.org/soundmap/policy/",
+   "attribution": "Locus Sonus Vitae / Locustream; wijnand",
+   "rights": {
+    "tier": "R1",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://locusonus.org/soundmap/policy/"
+    ],
+    "basis": "Locustream's general terms of use, read in full on 13 November 2026: listening through other interfaces is allowed, and any user may record, adapt, distribute and publish the sounds without restriction, at their own risk, citing Locus Sonus Vitae. The microphone is in Locus Sonus's list of active streams of that day.",
+    "conditions": "Cite Locus Sonus Vitae (www.locusonus.org) and the microphone's contributor.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "allowed",
+     "temporary_recording": "allowed",
+     "live_listening": "player",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:31+00:00",
+    "measured_to": "2026-11-13T11:41:31+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -12.905,
+     "median": -11.5351,
+     "p90": -10.1651
+    },
+    "onsets_per_s": {
+     "p10": 5.69,
+     "median": 6.85,
+     "p90": 8.01
+    },
+    "centroid_hz": {
+     "p10": 597.3457,
+     "median": 717.8767,
+     "p90": 838.4077
+    },
+    "flatness": {
+     "p10": 0.0259,
+     "median": 0.0325,
+     "p90": 0.0391
+    },
+    "band_spread": {
+     "p10": 0.0487,
+     "median": 0.0534,
+     "p90": 0.0581
+    },
+    "change": {
+     "p10": 0.0441,
+     "median": 0.0441,
+     "p90": 0.0441
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "busy, dark, tonal or structured, slowly changing"
+   }
+  },
+  {
+   "id": "orcasound_orcasound_lab",
+   "name": "Orcasound · Orcasound Lab, San Juan Island",
+   "provider": "Orcasound",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Orcasound Lab, San Juan Island",
+    "country": "United States",
+    "region": "North America",
+    "lat": 48.5583,
+    "lng": -123.1736
+   },
+   "time_zone": "America/Los_Angeles",
+   "url": "https://s3-us-west-2.amazonaws.com/audio-orcasound-net/rpi_orcasound_lab/",
+   "stream": "orcasound_hls",
+   "url_basis": "Orcasound's live feed list; the current segment is read from latest.txt",
+   "format": "hls",
+   "website": "https://live.orcasound.net/",
+   "policy_url": "https://www.orcasound.net/",
+   "attribution": "Orcasound (orcasound.net)",
+   "rights": {
+    "tier": "R2",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://www.orcasound.net/",
+     "https://registry.opendata.aws/orcasound/"
+    ],
+    "basis": "Orcasound's site says all works associated with its hydrophone network, audio included, are licensed CC BY-NC-SA 4.0; the AWS open-data registry gives the same licence for its live streams. Listening and analysis are allowed; whether accounts published as text are adaptations that must carry the same licence is the operator's question.",
+    "conditions": "CC BY-NC-SA 4.0: credit Orcasound, non-commercial, adaptations under the same licence.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "ask",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:33+00:00",
+    "measured_to": "2026-11-13T11:41:32+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -49.1179,
+     "median": -47.4358,
+     "p90": -45.7537
+    },
+    "onsets_per_s": {
+     "p10": 0.92,
+     "median": 1.0,
+     "p90": 1.08
+    },
+    "centroid_hz": {
+     "p10": 5995.6161,
+     "median": 6017.2667,
+     "p90": 6038.9172
+    },
+    "flatness": {
+     "p10": 0.1852,
+     "median": 0.1873,
+     "p90": 0.1894
+    },
+    "band_spread": {
+     "p10": 0.7737,
+     "median": 0.8111,
+     "p90": 0.8485
+    },
+    "change": {
+     "p10": 0.1045,
+     "median": 0.1045,
+     "p90": 0.1045
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "sparse, bright, mixed texture, changing"
+   }
+  },
+  {
+   "id": "orcasound_port_townsend",
+   "name": "Orcasound · Port Townsend",
+   "provider": "Orcasound",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Port Townsend",
+    "country": "United States",
+    "region": "North America",
+    "lat": 48.1357,
+    "lng": -122.7606
+   },
+   "time_zone": "America/Los_Angeles",
+   "url": "https://s3-us-west-2.amazonaws.com/audio-orcasound-net/rpi_port_townsend/",
+   "stream": "orcasound_hls",
+   "url_basis": "Orcasound's live feed list; the current segment is read from latest.txt",
+   "format": "hls",
+   "website": "https://live.orcasound.net/",
+   "policy_url": "https://www.orcasound.net/",
+   "attribution": "Orcasound (orcasound.net)",
+   "rights": {
+    "tier": "R2",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://www.orcasound.net/",
+     "https://registry.opendata.aws/orcasound/"
+    ],
+    "basis": "Orcasound's site says all works associated with its hydrophone network, audio included, are licensed CC BY-NC-SA 4.0; the AWS open-data registry gives the same licence for its live streams. Listening and analysis are allowed; whether accounts published as text are adaptations that must carry the same licence is the operator's question.",
+    "conditions": "CC BY-NC-SA 4.0: credit Orcasound, non-commercial, adaptations under the same licence.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "ask",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:34+00:00",
+    "measured_to": "2026-11-13T11:41:33+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -19.3794,
+     "median": -18.8964,
+     "p90": -18.4133
+    },
+    "onsets_per_s": {
+     "p10": 2.15,
+     "median": 2.35,
+     "p90": 2.55
+    },
+    "centroid_hz": {
+     "p10": 4814.0662,
+     "median": 4860.9581,
+     "p90": 4907.8501
+    },
+    "flatness": {
+     "p10": 0.1117,
+     "median": 0.1142,
+     "p90": 0.1167
+    },
+    "band_spread": {
+     "p10": 0.4165,
+     "median": 0.4308,
+     "p90": 0.4451
+    },
+    "change": {
+     "p10": 0.0053,
+     "median": 0.0053,
+     "p90": 0.0053
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "orcasound_sunset_bay",
+   "name": "Orcasound · Beach Camp at Sunset Bay",
+   "provider": "Orcasound",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "Beach Camp at Sunset Bay",
+    "country": "United States",
+    "region": "North America",
+    "lat": 47.865,
+    "lng": -122.3339
+   },
+   "time_zone": "America/Los_Angeles",
+   "url": "https://s3-us-west-2.amazonaws.com/audio-orcasound-net/rpi_sunset_bay/",
+   "stream": "orcasound_hls",
+   "url_basis": "Orcasound's live feed list; the current segment is read from latest.txt",
+   "format": "hls",
+   "website": "https://live.orcasound.net/",
+   "policy_url": "https://www.orcasound.net/",
+   "attribution": "Orcasound (orcasound.net)",
+   "rights": {
+    "tier": "R2",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://www.orcasound.net/",
+     "https://registry.opendata.aws/orcasound/"
+    ],
+    "basis": "Orcasound's site says all works associated with its hydrophone network, audio included, are licensed CC BY-NC-SA 4.0; the AWS open-data registry gives the same licence for its live streams. Listening and analysis are allowed; whether accounts published as text are adaptations that must carry the same licence is the operator's question.",
+    "conditions": "CC BY-NC-SA 4.0: credit Orcasound, non-commercial, adaptations under the same licence.",
+    "uses": {
+     "analysis": "allowed",
+     "text_publication": "ask",
+     "temporary_recording": "allowed",
+     "live_listening": "link",
+     "window_replay": "tailnet_only"
+    }
+   },
+   "state": "candidate",
+   "profile": {
+    "measured_from": "2026-11-13T11:40:34+00:00",
+    "measured_to": "2026-11-13T11:41:34+00:00",
+    "windows": 2,
+    "failed": 0,
+    "rms_dbfs": {
+     "p10": -32.775,
+     "median": -31.8405,
+     "p90": -30.9059
+    },
+    "onsets_per_s": {
+     "p10": 3.07,
+     "median": 3.35,
+     "p90": 3.63
+    },
+    "centroid_hz": {
+     "p10": 5089.0198,
+     "median": 5352.6463,
+     "p90": 5616.2728
+    },
+    "flatness": {
+     "p10": 0.1301,
+     "median": 0.1367,
+     "p90": 0.1433
+    },
+    "band_spread": {
+     "p10": 0.7649,
+     "median": 0.7862,
+     "p90": 0.8075
+    },
+    "change": {
+     "p10": 0.0158,
+     "median": 0.0158,
+     "p90": 0.0158
+    },
+    "day_night": null,
+    "silent_share": 0.0,
+    "character": "moderate events, bright, mixed texture, steady"
+   }
+  },
+  {
+   "id": "somafm",
+   "name": "SomaFM · Groove Salad",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/groovesalad-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/groovesalad/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   },
+   "aliases": [
+    "somafm_groove_salad"
+   ]
+  },
+  {
+   "id": "somafm_dronezone",
+   "name": "SomaFM · Drone Zone",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/dronezone-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/dronezone/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_defcon",
+   "name": "SomaFM · DEF CON Radio",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/defcon-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/defcon/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_spacestation",
+   "name": "SomaFM · Space Station Soma",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/spacestation-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/spacestation/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_lush",
+   "name": "SomaFM · Lush",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/lush-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/lush/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_deepspaceone",
+   "name": "SomaFM · Deep Space One",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/deepspaceone-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/deepspaceone/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_suburbsofgoa",
+   "name": "SomaFM · Suburbs of Goa",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/suburbsofgoa-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/suburbsofgoa/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "somafm_secretagent",
+   "name": "SomaFM · Secret Agent",
+   "place": {
+    "city": "San Francisco",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://ice5.somafm.com/secretagent-128-mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://somafm.com/secretagent/",
+   "state": "excluded",
+   "in_khipu": true,
+   "provider": "SomaFM",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "format": "mp3",
+   "policy_url": "https://somafm.com/contact/tos.html",
+   "attribution": "SomaFM, San Francisco",
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-11-13",
+    "read": [
+     "https://somafm.com/contact/tos.html"
+    ],
+    "basis": "SomaFM's terms of service, read on 13 November 2026 (first read by the loom on 28 October): the streams are for individual, personal use; downloading, ripping, recording or otherwise capturing the content for any purpose, re-streaming and derivative works need SomaFM's explicit prior written permission. One set of terms covers every channel.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "kexp",
+   "name": "KEXP 90.3 FM",
+   "place": {
+    "city": "Seattle",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://kexp.streamguys1.com/kexp160.aac",
+   "url_basis": "KEXP's published stream URLs page, read 29 October 2026",
+   "website": "https://www.kexp.org/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "KEXP",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "America/Los_Angeles",
+   "languages": [
+    "en"
+   ],
+   "format": "aac",
+   "policy_url": "https://kexp.org/terms-and-conditions/",
+   "attribution": "KEXP 90.3 FM, Seattle",
+   "wave": 1,
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://kexp.org/streaming-urls",
+     "https://kexp.org/terms-and-conditions/"
+    ],
+    "basis": "KEXP publishes its streams for third-party players. Its terms allow personal, informational, non-commercial use and forbid copying, reproducing, downloading or distributing any portion of a work, and derivative uses; a staff answer calls rebroadcasting a breach. Capture for analysis needs KEXP's permission.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "wnyc",
+   "name": "WNYC 93.9 FM",
+   "place": {
+    "city": "New York",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://fm939.wnyc.org/wnycfm-web.aac",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.wnyc.org/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "radioparadise_main",
+   "name": "Radio Paradise · Main Mix",
+   "place": {
+    "city": "Paradise",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://stream.radioparadise.com/mp3-128",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://radioparadise.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "radioparadise_mellow",
+   "name": "Radio Paradise · Mellow Mix",
+   "place": {
+    "city": "Paradise",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://stream.radioparadise.com/mellow-128",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://radioparadise.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "dublab",
+   "name": "dublab Radio",
+   "place": {
+    "city": "Los Angeles",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "https://dublab.out.airtime.pro/dublab_a",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.dublab.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "wfmu",
+   "name": "WFMU 91.1 FM Freeform",
+   "place": {
+    "city": "Jersey City",
+    "country": "USA",
+    "region": "North America"
+   },
+   "url": "http://stream0.wfmu.org/freeform-128k.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://wfmu.org/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "nts1",
+   "name": "NTS Radio · Channel 1",
+   "place": {
+    "city": "London",
+    "country": "UK",
+    "region": "Europe"
+   },
+   "url": "https://stream-relay-geo.ntslive.net/stream",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.nts.live/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "nts2",
+   "name": "NTS Radio · Channel 2",
+   "place": {
+    "city": "London",
+    "country": "UK",
+    "region": "Europe"
+   },
+   "url": "https://stream-relay-geo.ntslive.net/stream2",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.nts.live/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "bbc_world",
+   "name": "BBC World Service",
+   "place": {
+    "city": "London",
+    "country": "UK",
+    "region": "Europe"
+   },
+   "url": "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.bbc.co.uk/sounds/play/live:bbc_world_service",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "resonancefm",
+   "name": "Resonance 104.4 FM",
+   "place": {
+    "city": "London",
+    "country": "UK",
+    "region": "Europe"
+   },
+   "url": "https://stream.resonance.fm/resonance",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL",
+   "website": "https://www.resonancefm.com/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "London Musicians' Collective",
+   "kind": "art",
+   "source_class": "live_radio_art",
+   "time_zone": "Europe/London",
+   "languages": [
+    "en"
+   ],
+   "format": "mp3",
+   "policy_url": "https://www.resonancefm.com/",
+   "attribution": "Resonance 104.4 FM, London",
+   "wave": 1,
+   "aliases": [
+    "resonance_fm"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.resonancefm.com/"
+    ],
+    "basis": "The site publishes no terms of use, licence or statement about relaying, recording or reuse; contact is contact@resonancefm.com.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "fip",
+   "name": "FIP",
+   "place": {
+    "city": "Paris",
+    "country": "France",
+    "region": "Europe"
+   },
+   "url": "https://icecast.radiofrance.fr/fip-midfi.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.radiofrance.fr/fip",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "francemusique",
+   "name": "France Musique",
+   "place": {
+    "city": "Paris",
+    "country": "France",
+    "region": "Europe"
+   },
+   "url": "https://icecast.radiofrance.fr/francemusique-midfi.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.radiofrance.fr/francemusique",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "swiss_classic",
+   "name": "Radio Swiss Classic",
+   "place": {
+    "city": "Basel",
+    "country": "Switzerland",
+    "region": "Europe"
+   },
+   "url": "https://stream.srg-ssr.ch/m/rsc_de/mp3_128",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.radioswissclassic.ch/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "blu_radio_co",
+   "name": "Blu Radio 89.9 FM",
+   "place": {
+    "city": "Bogotá",
+    "country": "Colombia",
+    "region": "South America"
+   },
+   "url": "http://26583.live.streamtheworld.com/BLURADIO_SC",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.bluradio.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "caracol_radio_co",
+   "name": "Caracol Radio 100.9 FM",
+   "place": {
+    "city": "Bogotá",
+    "country": "Colombia",
+    "region": "South America"
+   },
+   "url": "http://26653.live.streamtheworld.com/CARACOL_RADIOAAC_SC",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://caracol.com.co/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "wradio_colombia",
+   "name": "W Radio 99.9 FM",
+   "place": {
+    "city": "Bogotá",
+    "country": "Colombia",
+    "region": "South America"
+   },
+   "url": "http://27383.live.streamtheworld.com:3690/WRADIO_SC",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.wradio.com.co/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "antena1_brasil",
+   "name": "Antena 1 94.7 FM",
+   "place": {
+    "city": "São Paulo",
+    "country": "Brazil",
+    "region": "South America"
+   },
+   "url": "http://antena1.newradio.it/stream",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.antena1.com.br/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "flashback_brasil",
+   "name": "Rádio Flashback FM",
+   "place": {
+    "city": "Salvador",
+    "country": "Brazil",
+    "region": "South America"
+   },
+   "url": "http://hd.matutos.com.br:8008/;stream.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://matutos.com.br/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "radio_rivadavia_ar",
+   "name": "Radio Rivadavia 630 AM",
+   "place": {
+    "city": "Buenos Aires",
+    "country": "Argentina",
+    "region": "South America"
+   },
+   "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/RIVADAVIA.mp3",
+   "url_basis": "Khipu's catalogue lists a redirect service, which RTL's capture refuses as a playlist; the station's /vivo page was not opened",
+   "website": "https://rivadavia.com.ar/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "Radio Emisora Cultural S.A.",
+   "kind": "speech",
+   "source_class": "live_broadcast_speech",
+   "time_zone": "America/Argentina/Buenos_Aires",
+   "languages": [
+    "es"
+   ],
+   "format": "unknown",
+   "policy_url": "https://www.rivadavia.com.ar/",
+   "attribution": "Radio Rivadavia AM630, Buenos Aires",
+   "wave": 2,
+   "aliases": [
+    "radio_rivadavia"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.rivadavia.com.ar/"
+    ],
+    "basis": "The site states \"Todos los derechos reservados\" and links only contest rules and a privacy policy.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "laretro_chile",
+   "name": "La Retro 80s Chile",
+   "place": {
+    "city": "Santiago",
+    "country": "Chile",
+    "region": "South America"
+   },
+   "url": "https://s2.radio.co:80/s9ecef4f68/listen",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://radio.co/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "delsol_uruguay",
+   "name": "Del Sol 99.5 FM",
+   "place": {
+    "city": "Montevideo",
+    "country": "Uruguay",
+    "region": "South America"
+   },
+   "url": "http://radio.dl.uy:9950/radio",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://delsol.uy/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "fmr",
+   "name": "Fine Music Radio",
+   "place": {
+    "city": "Cape Town",
+    "country": "South Africa",
+    "region": "Africa"
+   },
+   "url": "https://edge.iono.fm/xice/fmr_live_medium.aac",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL; FMR's site links its stream at iono.fm/s/6",
+   "website": "https://www.fmr.co.za/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "Fine Music Radio",
+   "kind": "music",
+   "source_class": "live_broadcast_music",
+   "time_zone": "Africa/Johannesburg",
+   "languages": [
+    "en"
+   ],
+   "format": "aac",
+   "policy_url": "https://www.fmr.co.za/",
+   "attribution": "Fine Music Radio, Cape Town",
+   "wave": 1,
+   "aliases": [
+    "fine_music_radio"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.fmr.co.za/"
+    ],
+    "basis": "The site states \"All Rights Reserved\" and publishes no terms; contact fmr@fmr.co.za.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "jacaranda_sa",
+   "name": "Jacaranda FM 94.2",
+   "place": {
+    "city": "Pretoria",
+    "country": "South Africa",
+    "region": "Africa"
+   },
+   "url": "https://edge.iono.fm/xice/jacarandafm_live_medium.aac",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.jacarandafm.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "bosveld_sa",
+   "name": "Bosveld Stereo 107.5 FM",
+   "place": {
+    "city": "North West",
+    "country": "South Africa",
+    "region": "Africa"
+   },
+   "url": "http://capeant.antfarm.co.za:8000/Bosveld",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.bosveldstereo.co.za/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "kameme_kenya",
+   "name": "Kameme FM 101.1",
+   "place": {
+    "city": "Nairobi",
+    "country": "Kenya",
+    "region": "Africa"
+   },
+   "url": "https://kamemefm-atunwadigital.streamguys1.com/kamemefm",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://mediamaxnetwork.co.ke/kameme-fm/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "kbc_kenya",
+   "name": "KBC English Service",
+   "place": {
+    "city": "Nairobi",
+    "country": "Kenya",
+    "region": "Africa"
+   },
+   "url": "http://stream.zeno.fm/ud2u96xst5quv",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.kbc.co.ke/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "radio_east_ng",
+   "name": "Radio East",
+   "place": {
+    "city": "Enugu / Lagos",
+    "country": "Nigeria",
+    "region": "Africa"
+   },
+   "url": "http://stream.zeno.fm/7f4w4us5wp8uv",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://radioeast.ng/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "rfi_haoussa",
+   "name": "RFI Haoussa",
+   "place": {
+    "city": "Lagos / West Africa",
+    "country": "West Africa",
+    "region": "Africa"
+   },
+   "url": "http://live02.rfi.fr/rfihaoussa-96k.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.rfi.fr/ha/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "rts_senegal",
+   "name": "RTS 92.5 RSI",
+   "place": {
+    "city": "Dakar",
+    "country": "Senegal",
+    "region": "Africa"
+   },
+   "url": "https://10gb1.acangroup.org:8000/rsi",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL",
+   "website": "https://www.rts.sn/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "Radiodiffusion Télévision Sénégalaise",
+   "kind": "mixed",
+   "source_class": "live_broadcast_mixed",
+   "time_zone": "Africa/Dakar",
+   "languages": [
+    "fr",
+    "wo"
+   ],
+   "format": "unknown",
+   "policy_url": "https://www.rts.sn/",
+   "attribution": "RTS, Radio Sénégal Internationale",
+   "wave": 1,
+   "aliases": [
+    "rts_rsi"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.rts.sn/"
+    ],
+    "basis": "The site states only \"Tous droits réservés\" and links no legal notice or terms.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "radio_aswat_ma",
+   "name": "Radio Aswat",
+   "place": {
+    "city": "Casablanca",
+    "country": "Morocco",
+    "region": "Africa"
+   },
+   "url": "http://broadcast.ice.infomaniak.ch/aswat-high.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.aswat.ma/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "cairo_quran_eg",
+   "name": "Radio Cairo Holy Quran",
+   "place": {
+    "city": "Cairo",
+    "country": "Egypt",
+    "region": "Africa"
+   },
+   "url": "http://n12.radiojar.com/8s5u5tpdtwzuv",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.maspero.eg/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "shonan_beach_jp",
+   "name": "Shonan Beach FM 78.9",
+   "place": {
+    "city": "Zushi, Kanagawa",
+    "country": "Japan",
+    "region": "Asia"
+   },
+   "url": "https://shonanbeachfm.out.airtime.pro/shonanbeachfm_b",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL; the station's site points to TuneIn and Simul Radio instead",
+   "website": "https://www.beachfm.co.jp/",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "Shonan BeachFM",
+   "kind": "mixed",
+   "source_class": "live_broadcast_mixed",
+   "time_zone": "Asia/Tokyo",
+   "languages": [
+    "ja"
+   ],
+   "format": "unknown",
+   "policy_url": "https://www.beachfm.co.jp/",
+   "attribution": "Shonan BeachFM 78.9",
+   "wave": 2,
+   "aliases": [
+    "shonan_beach_fm"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.beachfm.co.jp/"
+    ],
+    "basis": "The site states \"All Rights Reserved\", publishes no terms of use, and offers listening through third-party services.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "jazz_sakura_jp",
+   "name": "Jazz Sakura · Asia Dream Radio",
+   "place": {
+    "city": "Tokyo",
+    "country": "Japan",
+    "region": "Asia"
+   },
+   "url": "http://kathy.torontocast.com:3330/stream/1/?esPlayer&cb=82181.mp3",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://asiadreamradio.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "listen_moe_jp",
+   "name": "LISTEN.moe J-Pop",
+   "place": {
+    "city": "Tokyo",
+    "country": "Japan",
+    "region": "Asia"
+   },
+   "url": "https://listen.moe/stream",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://listen.moe/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "bigb_kpop_kr",
+   "name": "Big B Radio · K-Pop",
+   "place": {
+    "city": "Seoul",
+    "country": "South Korea",
+    "region": "Asia"
+   },
+   "url": "https://antares.dribbcast.com/proxy/kpop?mp=/s",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://bigbradio.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "iradio_jakarta",
+   "name": "I-Radio 89.6 FM Jakarta",
+   "place": {
+    "city": "Jakarta",
+    "country": "Indonesia",
+    "region": "Asia"
+   },
+   "url": "http://stream.radiojar.com/4ywdgup3bnzuv",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://iradiofm.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "rdi_jakarta",
+   "name": "RDI 97.1 FM",
+   "place": {
+    "city": "Jakarta",
+    "country": "Indonesia",
+    "region": "Asia"
+   },
+   "url": "http://202.147.199.99:8000/;stream/1",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://rdi971fm.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "bollywood_india",
+   "name": "Bollywood Gaane Purane",
+   "place": {
+    "city": "Mumbai",
+    "country": "India",
+    "region": "Asia"
+   },
+   "url": "https://stream.zeno.fm/6n6ewddtad0uv",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://zeno.fm/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "rrr",
+   "name": "Triple R",
+   "place": {
+    "city": "Melbourne",
+    "country": "Australia",
+    "region": "Oceania"
+   },
+   "url": "https://realtime.rrr.org.au/p1h",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL",
+   "website": "https://www.rrr.org.au/streaming-apps",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "RRR",
+   "kind": "mixed",
+   "source_class": "live_broadcast_mixed",
+   "time_zone": "Australia/Melbourne",
+   "languages": [
+    "en"
+   ],
+   "format": "unknown",
+   "policy_url": "https://www.rrr.org.au/about-us/disclaimer",
+   "attribution": "Triple R 102.7FM, Melbourne",
+   "wave": 1,
+   "aliases": [
+    "triple_r"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.rrr.org.au/about-us/disclaimer",
+     "https://www.rrr.org.au/about-us/codes-of-practice"
+    ],
+    "basis": "The disclaimer and codes of practice say nothing about recording or reusing the broadcast; the disclaimer warns that unauthorised use of the site could lead to prosecution.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "rnz",
+   "name": "RNZ National",
+   "place": {
+    "city": "Wellington",
+    "country": "Aotearoa New Zealand",
+    "region": "Oceania"
+   },
+   "url": "https://stream-ice.radionz.co.nz/national.mp3",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL",
+   "website": "https://www.rnz.co.nz/listen/audiohelp",
+   "state": "candidate",
+   "in_khipu": true,
+   "provider": "Radio New Zealand",
+   "kind": "speech",
+   "source_class": "live_broadcast_speech",
+   "time_zone": "Pacific/Auckland",
+   "languages": [
+    "en",
+    "mi"
+   ],
+   "format": "mp3",
+   "policy_url": "https://www.rnz.co.nz/about/legal",
+   "attribution": "RNZ National, Radio New Zealand",
+   "wave": 1,
+   "aliases": [
+    "rnz_national"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.rnz.co.nz/about/legal"
+    ],
+    "basis": "RNZ's terms require its written permission to record, rebroadcast or reuse audio or text, and say its content may not be crawled, scraped or data mined; AI training also needs permission. Capture for analysis needs RNZ's written permission.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "voice_of_lebanon",
+   "name": "Voice of Lebanon 100.5 FM",
+   "place": {
+    "city": "Beirut",
+    "country": "Lebanon",
+    "region": "Middle East"
+   },
+   "url": "https://l3.itworkscdn.net/itwaudio/9054/stream",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.vdl.com.lb/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "radio_liban_libre",
+   "name": "Radio Liban Libre 102.5 FM",
+   "place": {
+    "city": "Beirut",
+    "country": "Lebanon",
+    "region": "Middle East"
+   },
+   "url": "https://edge.mixlr.com/channel/qtqeb",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://rll.com.lb/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "virgin_radio_tr",
+   "name": "Virgin Radio Türkiye",
+   "place": {
+    "city": "Istanbul",
+    "country": "Turkey",
+    "region": "Middle East"
+   },
+   "url": "http://21633.live.streamtheworld.com:3690/VIRGIN_RADIO_SC",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://karnaval.com/istasyonlar/virginradio",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "powerfm_turkey",
+   "name": "Power FM 100.0",
+   "place": {
+    "city": "Istanbul",
+    "country": "Turkey",
+    "region": "Middle East"
+   },
+   "url": "https://listen.powerapp.com.tr/powerfm/mpeg/icecast.audio",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://www.powerapp.com.tr/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "id": "monte_carlo_doualiya",
+   "name": "Monte Carlo Doualiya (MCD Arabic)",
+   "place": {
+    "city": "Paris and Beirut",
+    "country": "France and Lebanon",
+    "region": "Middle East"
+   },
+   "url": "https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3",
+   "url_basis": "Khipu's packaged radio catalogue (check_status unchecked); not fetched by RTL",
+   "website": "https://www.mc-doualiya.com/",
+   "state": "candidate",
+   "in_khipu": true,
+   "notes": "Do not capture without France Médias Monde's written authorization.",
+   "provider": "France Médias Monde",
+   "kind": "speech",
+   "source_class": "live_broadcast_speech",
+   "time_zone": "Europe/Paris",
+   "languages": [
+    "ar"
+   ],
+   "format": "mp3",
+   "policy_url": "https://www.francemm.com/en/legal-notice",
+   "attribution": "Monte Carlo Doualiya, France Médias Monde",
+   "wave": 1,
+   "aliases": [
+    "mcd_arabic"
+   ],
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.francemm.com/en/legal-notice"
+    ],
+    "basis": "France Médias Monde's legal notice prohibits reproduction and transfer of its content, forbids collection or extraction by automated means without authorization (expressly including AI), and reserves its text-and-data-mining rights in /.well-known/tdmrep.json. Capture needs written authorization.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "id": "sumer_fm_iraq",
+   "name": "Sumer FM 99.9",
+   "place": {
+    "city": "Baghdad",
+    "country": "Iraq",
+    "region": "Middle East"
+   },
+   "url": "https://l3.itworkscdn.net/itwaudio/9012/stream",
+   "url_basis": "Khipu's packaged radio catalogue",
+   "website": "https://sumerfm.com/",
+   "state": "unchecked",
+   "in_khipu": true
+  },
+  {
+   "format": "unknown",
+   "state": "candidate",
+   "id": "cyberforest_utokyo",
+   "name": "Cyberforest — University of Tokyo forests",
+   "provider": "Cyberforest, University of Tokyo",
+   "kind": "environmental",
+   "source_class": "live_environmental_stream",
+   "place": {
+    "city": "University of Tokyo forests",
+    "country": "Japan",
+    "region": "Asia"
+   },
+   "time_zone": "Asia/Tokyo",
+   "url_basis": "not yet found: cyberforest.jp refused the connection on 29 October 2026",
+   "website": "https://www.cyberforest.jp/",
+   "policy_url": "https://global.pioneer/en/strengths/sound/soundlab/collaboration/cyberforest/",
+   "attribution": "Cyberforest, University of Tokyo (cyberforest.jp)",
+   "wave": 2,
+   "rights": {
+    "tier": "R2",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://global.pioneer/en/strengths/sound/soundlab/collaboration/cyberforest/",
+     "https://landscape.nenv.k.u-tokyo.ac.jp/saito/Top_files/smallSizeFront8jmapSOG.pdf"
+    ],
+    "basis": "A Pioneer Sound Lab page credits Cyberforest's recordings under CC BY-SA 4.0 by cyberforest.jp, and a University of Tokyo poster says all Cyberforest data are open to the public. cyberforest.jp itself could not be reached, so the licence of the live streams is not confirmed.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   },
+   "notes": "Four of Cyberforest's live streams are in Locus Sonus's list of active microphones (locustream_294, 295, 296 and 824), heard there under Locustream's terms."
+  },
+  {
+   "languages": [
+    "es"
+   ],
+   "format": "unknown",
+   "state": "candidate",
+   "id": "emisora_cultural_udea",
+   "name": "Emisora Cultural Universidad de Antioquia",
+   "provider": "Universidad de Antioquia",
+   "kind": "mixed",
+   "source_class": "live_broadcast_mixed",
+   "place": {
+    "city": "Medellín",
+    "country": "Colombia",
+    "region": "South America"
+   },
+   "time_zone": "America/Bogota",
+   "url_basis": "not yet found: no official stream located on 29 October 2026",
+   "website": "https://www.udea.edu.co/",
+   "policy_url": "https://www.udea.edu.co/",
+   "attribution": "Emisora Cultural Universidad de Antioquia, Medellín",
+   "wave": 2,
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.calendariodecolombia.com/emisora/emisora-cultural-udea-fm-4443"
+    ],
+    "basis": "No terms or official stream were found; Colombia's oldest university station (1933), near Guarne, to be asked directly.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  },
+  {
+   "languages": [
+    "ar",
+    "en"
+   ],
+   "format": "unknown",
+   "state": "candidate",
+   "id": "radio_alhara",
+   "name": "Radio alHara",
+   "provider": "Radio alHara collective",
+   "kind": "mixed",
+   "source_class": "live_broadcast_mixed",
+   "place": {
+    "city": "Bethlehem and Ramallah",
+    "country": "Palestine",
+    "region": "Middle East"
+   },
+   "time_zone": "Asia/Hebron",
+   "url_basis": "not yet found: the site is drawn by script; press reports point to yamakan.place/palestine",
+   "website": "https://www.radioalhara.net/",
+   "policy_url": "https://www.radioalhara.net/",
+   "attribution": "Radio alHara",
+   "wave": 2,
+   "rights": {
+    "tier": "R3",
+    "checked_at": "2026-10-29",
+    "read": [
+     "https://www.radioalhara.net/"
+    ],
+    "basis": "The site is drawn by script and no terms could be read; a community station to be asked directly.",
+    "uses": {
+     "analysis": "ask",
+     "text_publication": "ask",
+     "temporary_recording": "ask",
+     "live_listening": "link",
+     "window_replay": "none"
+    }
+   }
+  }
+ ]
+}

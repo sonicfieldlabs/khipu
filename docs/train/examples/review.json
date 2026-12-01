@@ -1,0 +1,27 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-review/v1",
+  "kind": "review",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "other_target": null,
+    "target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "dimension": "evidential_grounding",
+    "operation": "insufficient",
+    "rationale": "Canonical synthetic review example; no human calibration",
+    "replacement": null,
+    "reviewer_kind": "human",
+    "outcome_visibility": "unknown_exposure",
+    "prior_outcome_exposure": "unknown",
+    "rubric": "four-dimensions/v1"
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "4945b7b76adb44bbea8fa0fb6bcd530a259e320010bd45874f2ea3c0b8ae66d0"
+}

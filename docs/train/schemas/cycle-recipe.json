@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:khipu:train-cycle-recipe:v1",
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "turns": {
+          "default": 8,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Turns",
+          "type": "integer"
+        },
+        "calls": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 0,
+          "title": "Calls",
+          "type": "integer"
+        },
+        "seconds": {
+          "default": 120,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "bytes": {
+          "default": 1048576,
+          "maximum": 16777216,
+          "minimum": 1024,
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "key_hash",
+    "request_hash",
+    "source_bindings",
+    "contract",
+    "kind",
+    "workspace",
+    "body",
+    "sources",
+    "parents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "key_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "request_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_bindings": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "contract": {
+      "const": "khipu/train-cycle-recipe/v1"
+    },
+    "kind": {
+      "const": "cycle-recipe"
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "properties": {
+        "recipe": {
+          "enum": [
+            "l1",
+            "l2",
+            "l3",
+            "l4",
+            "l5"
+          ],
+          "title": "Recipe",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "effect": {
+          "default": "identity",
+          "enum": [
+            "identity",
+            "lowpass",
+            "amplitude_modulation"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "cutoff_hz": {
+          "default": 1000.0,
+          "maximum": 20000,
+          "minimum": 20,
+          "title": "Cutoff Hz",
+          "type": "number"
+        },
+        "modulation_hz": {
+          "default": 4.0,
+          "maximum": 50,
+          "minimum": 0.1,
+          "title": "Modulation Hz",
+          "type": "number"
+        },
+        "depth": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Depth",
+          "type": "number"
+        },
+        "seconds": {
+          "default": 3.0,
+          "maximum": 10,
+          "minimum": 2,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        }
+      },
+      "required": [
+        "recipe",
+        "source"
+      ],
+      "title": "Recipe",
+      "type": "object"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 16
+    },
+    "parents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

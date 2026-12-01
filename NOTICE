@@ -1,0 +1,30 @@
+Khipu
+Copyright (C) 2026 Sonic Field Labs
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+If you run a modified version of this program to offer a service over a
+network, the AGPL requires you to offer that version's source to its users.
+
+## What is not covered by this licence
+
+- The owner services this application coordinates are separate works under
+  their own terms: Oída (Apache-2.0), AKOÚŌ (MIT), Earworm (MPL-2.0),
+  Akousmata (MIT), GERM (MPL-2.0).
+- Vendored third-party licence texts are collected under `vendor/licenses/`.
+- `web/src/station/` is the Listening Station's portable core, MIT-licensed under its own
+  `LICENSE` (Copyright (c) 2026 eme isaza m, Sonic Field Labs). `ORIGIN.md` there names the
+  commit it came from.
+- The packaged radio catalogue lists publicly broadcast stations. It carries no
+  audio. Each entry retains its own station's terms and rights reference, and
+  those terms, not this licence, govern what may be captured or kept.
+- No listening data ships with this program. Workspaces, records, accounts,
+  generated audio, credentials and network addresses are created locally and
+  stay local.

@@ -1,0 +1,266 @@
+{
+  "contract": "telar/naming-policy/v1",
+  "version": 9,
+  "accepted_at": "2026-10-08",
+  "canonical_product": "Khipu",
+  "whole_system": "Listening Stack",
+  "markers": [
+    {
+      "id": "former_central_product_name",
+      "pattern": "Centaur Listening Central",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "former_station_product_name",
+      "pattern": "Centaur Listening Station",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "conceptual_centaur_listening",
+      "pattern": "(?i)\\bcentaur listening\\b(?! (?:central|station|system)\\b)",
+      "living_category": "conceptual_method"
+    },
+    {
+      "id": "current_system_name",
+      "pattern": "\\bCentaur Listening System\\b",
+      "living_category": "current_product_identity"
+    },
+    {
+      "id": "legacy_python_identity",
+      "pattern": "\\blisteningstackweb\\b(?!/)",
+      "living_category": "current_product_identity",
+      "path_categories": {
+        "src/listeningstackweb/__init__.py": "compatibility_interface",
+        "tests/test_compatibility.py": "compatibility_interface",
+        "docs/architecture-maintenance.md": "compatibility_interface"
+      }
+    },
+    {
+      "id": "legacy_contract_namespace",
+      "pattern": "\\b(?:centaur|listeningstackweb)/[A-Za-z0-9._/-]+",
+      "living_category": "stable_protocol"
+    },
+    {
+      "id": "legacy_environment_variable",
+      "pattern": "\\bLISTENINGSTACK_[A-Z0-9_]+\\b",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "legacy_header",
+      "pattern": "\\bX-Centaur-[A-Za-z-]+\\b",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "legacy_internal_symbol",
+      "pattern": "\\b(?:CentralContext|useCentralFeed)\\b",
+      "living_category": "current_product_identity"
+    },
+    {
+      "id": "legacy_storage_key",
+      "pattern": "\\b(?:listeningstackweb_journal(?:_meta)?|centaur-[a-z0-9-]+)\\b",
+      "living_category": "persistent_storage"
+    },
+    {
+      "id": "former_telar_product_name",
+      "pattern": "(?<!X-)\\bTelar\\b",
+      "living_category": "current_product_identity",
+      "path_categories": {
+        "README.md": "compatibility_interface",
+        "docs/naming.md": "compatibility_interface",
+        "src/telar/__init__.py": "compatibility_interface",
+        "src/khipu/compatibility.py": "compatibility_interface",
+        "scripts/stack.py": "compatibility_interface",
+        "vendor/compatibility.json": "historical_evidence",
+        "web/src/workspaceContext.ts": "persistent_storage",
+        "src/khipu/owner_binding.py": "historical_evidence",
+        "src/khipu/station_projection.py": "stable_protocol",
+        "src/khipu/workspace.py": "compatibility_interface",
+        "docs/contracts/station/fixtures/timeline.run.synthetic.json": "stable_protocol",
+        "docs/contracts/station/fixtures/timeline.swarm.synthetic.json": "stable_protocol"
+      }
+    },
+    {
+      "id": "former_telar_python_identity",
+      "pattern": "\\btelar\\b(?![/:-])",
+      "living_category": "current_product_identity",
+      "path_categories": {
+        "pyproject.toml": "compatibility_interface",
+        "src/telar/__init__.py": "compatibility_interface",
+        "tests/test_compatibility.py": "compatibility_interface",
+        "scripts/stack.py": "compatibility_interface",
+        "tests/test_stack_launcher.py": "compatibility_interface",
+        "README.md": "compatibility_interface",
+        "scripts/export_station_publication.py": "compatibility_interface",
+        "src/khipu/server.py": "compatibility_interface",
+        "tests/test_relocation.py": "compatibility_interface",
+        "src/khipu/station_projection.py": "stable_protocol",
+        "src/khipu/workspace.py": "compatibility_interface",
+        "docs/contracts/station/fixtures/timeline.run.synthetic.json": "stable_protocol",
+        "docs/contracts/station/fixtures/timeline.swarm.synthetic.json": "stable_protocol",
+        "tests/station-circuit.test.ts": "stable_protocol",
+        "tests/station-status.test.ts": "stable_protocol",
+        "docs/architecture-maintenance.md": "compatibility_interface",
+        "tests/test_boundary_refactors.py": "compatibility_interface"
+      }
+    },
+    {
+      "id": "telar_contract_namespace",
+      "pattern": "\\btelar/[a-z0-9-]+(?:/[a-z0-9-]+)*/v\\d+\\b",
+      "living_category": "stable_protocol"
+    },
+    {
+      "id": "telar_environment_variable",
+      "pattern": "\\bTELAR_[A-Z0-9_]+\\b",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "telar_header",
+      "pattern": "\\bX-Telar-[A-Za-z-]+\\b",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "telar_launcher_key",
+      "pattern": "\\btelar_(?:checkout|python)\\b",
+      "living_category": "compatibility_interface"
+    },
+    {
+      "id": "telar_storage_key",
+      "pattern": "\\btelar(?:-[a-z0-9-]+-v\\d+|:legacy-[a-z0-9:-]+|:\\$\\{)",
+      "living_category": "persistent_storage",
+      "path_categories": {}
+    },
+    {
+      "id": "telar_internal_symbol",
+      "pattern": "(?<=[a-z])Telar|\\bTelar(?=[A-Z])|\\btelar(?=[A-Z])",
+      "living_category": "current_product_identity"
+    }
+  ],
+  "policy_paths": [
+    "docs/khipu-naming-policy.json",
+    "scripts/check_khipu_naming.py",
+    "tests/test_khipu_naming.py",
+    "docs/naming.md"
+  ],
+  "historical_path_globs": [
+    "docs/centaur-listening-station-overview-*.md",
+    "tests/fixtures/**",
+    "web/public/demo/**"
+  ],
+  "living_path_globs": [
+    "README.md",
+    "NOTICE",
+    "package.json",
+    "package-lock.json",
+    "pyproject.toml",
+    "uv.lock",
+    "dist/**",
+    "docs/contracts.md",
+    "docs/contracts/**",
+    "docs/demo.md",
+    "docs/design.md",
+    "docs/inventory.json",
+    "docs/naming.md",
+    "docs/owner-integration.md",
+    "docs/owner-health.md",
+    "docs/public-delivery.md",
+    "docs/public-journal.md",
+    "docs/workspaces.md",
+    "scripts/**",
+    "src/**",
+    "tests/**",
+    "vendor/compatibility.json",
+    "web/**",
+    "docs/architecture-maintenance.md",
+    "DESIGN.md",
+    "docs/listening-system.md",
+    "CHANGELOG.md"
+  ],
+  "maximums": {
+    "former_central_product_name": {
+      "compatibility_interface": 4,
+      "historical_evidence": 8,
+      "policy_record": 5
+    },
+    "former_station_product_name": {
+      "compatibility_interface": 8,
+      "historical_evidence": 18,
+      "policy_record": 3
+    },
+    "conceptual_centaur_listening": {
+      "conceptual_method": 3,
+      "policy_record": 3
+    },
+    "legacy_python_identity": {
+      "compatibility_interface": 9,
+      "current_product_identity": 3,
+      "historical_evidence": 34,
+      "policy_record": 4
+    },
+    "legacy_contract_namespace": {
+      "historical_evidence": 51,
+      "policy_record": 5,
+      "stable_protocol": 239
+    },
+    "legacy_environment_variable": {
+      "compatibility_interface": 28,
+      "historical_evidence": 5
+    },
+    "legacy_header": {
+      "compatibility_interface": 29,
+      "historical_evidence": 4
+    },
+    "legacy_internal_symbol": {
+      "policy_record": 2
+    },
+    "legacy_storage_key": {
+      "historical_evidence": 17,
+      "persistent_storage": 40,
+      "policy_record": 2
+    },
+    "former_telar_product_name": {
+      "compatibility_interface": 13,
+      "historical_evidence": 134,
+      "persistent_storage": 1,
+      "policy_record": 28,
+      "stable_protocol": 5
+    },
+    "former_telar_python_identity": {
+      "compatibility_interface": 19,
+      "historical_evidence": 127,
+      "policy_record": 8,
+      "stable_protocol": 148
+    },
+    "telar_contract_namespace": {
+      "historical_evidence": 153,
+      "policy_record": 8,
+      "stable_protocol": 289
+    },
+    "telar_environment_variable": {
+      "compatibility_interface": 24
+    },
+    "telar_header": {
+      "compatibility_interface": 7,
+      "historical_evidence": 2
+    },
+    "telar_launcher_key": {
+      "compatibility_interface": 2,
+      "historical_evidence": 2
+    },
+    "telar_storage_key": {
+      "persistent_storage": 29,
+      "policy_record": 2
+    },
+    "telar_internal_symbol": {
+      "historical_evidence": 5,
+      "policy_record": 2
+    },
+    "current_system_name": {
+      "current_product_identity": 21,
+      "policy_record": 1
+    }
+  },
+  "phase3_note": "One additional reference validates the retained local-packages contract in the cohort checker.",
+  "phase6_note": "Explicit retained-alias documentation and one compatibility import test; current product names and historical IDs remain unchanged.",
+  "listening_system_note": "30 November 2026: the application's full name proposed in DESIGN.md §13 is a current product identity, distinct from the two product names retired in September; the conceptual marker no longer counts it. Its baseline counts its mentions in the designed documents and grows when the name is built. 1 December 2026: built in the wordmark, the document title and About; docs/naming.md names it as the interface title.",
+  "private_names_note": "1 December 2026: the separate replay article is no longer named in this tree; scripts/check_private_source.py fails on its name and on the other private names, known there only by hashes."
+}

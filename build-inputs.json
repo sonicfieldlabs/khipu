@@ -1,0 +1,13 @@
+{
+  "contract": "khipu/build-inputs/v1",
+  "paths": [
+    "web", "src", "scripts", "vendor", "build-inputs.json", ".gitignore",
+    "package.json", "package-lock.json", "pyproject.toml", "uv.lock",
+    "tsconfig.json", "tsconfig.tests.json", "vite.config.ts",
+    "vite.artifact.config.ts", "DESIGN.md", "LICENSE", "NOTICE"
+  ],
+  "exclude_names": ["__pycache__", ".DS_Store", "stack.toml", "dist", "dist-artifact", "node_modules"],
+  "exclude_paths": ["vendor/.gitignore"],
+  "exclude_suffixes": [".pyc", ".private.json", ".receipt.json"],
+  "environment": "VITE_* and dotenv build overrides are refused"
+}

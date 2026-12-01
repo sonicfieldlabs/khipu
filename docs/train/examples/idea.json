@@ -1,0 +1,23 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-idea/v1",
+  "kind": "idea",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "type": "question",
+    "text": "Canonical fixture question",
+    "sources": [],
+    "author": "human",
+    "status": "draft",
+    "supersedes": null
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "f7ed5ec8aebd6403c9b82d0773a503d94384659bd5140df7a0cb1f224af4a178"
+}

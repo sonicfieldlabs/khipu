@@ -1,0 +1,14 @@
+{
+  "contract": "listeningstackweb/cache-manifest/v1",
+  "snapshot": "snapshot.json",
+  "sha256": "dd11d6bd18111a287323e90059161b83402747e04fb59bd047bcea5969281860",
+  "created_at": "2026-09-07T00:08:22.679483+00:00",
+  "expires_at": "2026-10-07T00:08:22.679483+00:00",
+  "policy_revision": "synthetic-selected-metadata/v1",
+  "audio": {
+    "file": "pulse.wav",
+    "sha256": "6f3aab447ae92a88a62a4da23be89a88221469905d201060d767d128b1edccd1",
+    "permission": "synthetic-demonstration",
+    "description": "A four-second digital 440 Hz sine tone with short amplitude ramps. No physical capture."
+  }
+}

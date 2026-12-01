@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://khipu.local/eval/v1/soundscape_to_text.schema.json",
+  "type": "object",
+  "required": [
+    "scene_summary",
+    "layers",
+    "events",
+    "temporal_relations",
+    "acoustic_context",
+    "uncertain_sources",
+    "unknowns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "scene_summary": {
+      "type": "string"
+    },
+    "layers": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "events": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "temporal_relations": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "acoustic_context": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "uncertain_sources": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    },
+    "unknowns": {
+      "type": [
+        "string",
+        "array",
+        "object"
+      ]
+    }
+  }
+}

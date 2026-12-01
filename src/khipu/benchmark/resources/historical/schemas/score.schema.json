@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonicfield.org/schemas/auditumswe/v0.1/score.schema.json",
+  "title": "AuditumSWE Score",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "score_id", "run_id", "scope", "base_score", "hallucination_penalty", "final_score", "metrics"],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "score_id": { "type": "string", "pattern": "^SCORE-[A-Z0-9-]+$" },
+    "run_id": { "type": "string", "pattern": "^RUN-[A-Z0-9-]+$" },
+    "item_id": { "type": ["string", "null"] },
+    "response_id": { "type": ["string", "null"], "pattern": "^RESP-[A-Z0-9-]+$" },
+    "scope": { "enum": ["response", "item", "benchmark", "overall"] },
+    "benchmark": { "type": ["string", "null"] },
+    "base_score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "hallucination_penalty": { "type": "number", "minimum": 0, "maximum": 25 },
+    "final_score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "metrics": { "type": "object", "additionalProperties": { "type": ["number", "integer", "null"] } },
+    "criteria": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 } },
+    "confidence_interval": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "lower": { "type": "number" },
+        "upper": { "type": "number" },
+        "level": { "type": "number" }
+      }
+    },
+    "provisional": { "type": "boolean", "default": true }
+  }
+}

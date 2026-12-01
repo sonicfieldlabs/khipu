@@ -1,0 +1,304 @@
+"""The line: everything that is to be heard waits here (``khipu/listening-line/v1``).
+
+Khipu hears one thing at a time. The line is the listening queue with sessions among its items:
+a listening (a preset, a sound) or a session order. The transport takes it in this order: the
+agenda when an entry is due, items marked "next", a directed session that gave way to one of
+them, the waiting items, and the background when nothing waits. A running session gives way at
+its next boundary (the end of a window of a station or an input, the end of a file heard whole,
+a pause between pulses), never in the middle of a listening. "Next" and "skip" are the owner's.
+
+An order naming another workspace is held in that workspace's own line and waits for it: it is
+never heard in the workspace that is open.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import ValidationError
+
+CONTRACT = "khipu/listening-line/v1"
+SESSION_ORDER_BYTES = 32 * 1024
+
+
+def state_of(item: dict) -> str:
+    """The line's word for a queue item's status."""
+    return {
+        "queued": "waiting",
+        "dispatching": "dispatching",
+        "dispatched": "heard",
+    }.get(item["status"], item["status"])
+
+
+def line_item(item: dict, place: int | None = None, ahead: list[str] | None = None) -> dict:
+    from .listening_queue import public
+
+    value = public(item)
+    value.update(
+        contract=CONTRACT,
+        kind="session" if item["kind"] == "session" else "listening",
+        listening=None if item["kind"] == "session" else item["kind"],
+        state=state_of(item),
+        next=bool(item.get("next")),
+    )
+    if item["kind"] == "session":
+        value.pop("body", None)
+        value["summary"] = dict(value.get("summary") or {})
+    if place is not None:
+        value["position"] = dict(place=place, behind=ahead or [])
+    return value
+
+
+def build_router(
+    queue_router, get_sessions, get_transport, get_control, get_programs, workspace=None
+):
+    from .listening_queue import EXPIRES_SECONDS, QueueError, release_arrivals
+    from .operation_policy import agent_of, ingress
+    from .sessions import SessionError, SessionOrder, digest
+
+    router = APIRouter(prefix="/api/owner/line")
+
+    def current():
+        """What is being heard now: a session's window, a run, or a program."""
+        sessions = get_sessions()
+        running = sessions.running()
+        if running:
+            value = sessions.get(running["id"])
+            return dict(kind="session", id=value["id"], title=value["title"],
+                        background=running["background"], yielding=running["yielding"],
+                        current=value.get("current"), state=value["state"])  # fmt: skip
+        control = get_control()
+        for identifier, thread in list(control.threads.items()):
+            if thread.is_alive():
+                run = control.get(identifier)
+                return dict(kind="run", id=identifier,
+                            label=((run.get("options") or {}).get("source") or {}).get("label"),
+                            stage=run.get("stage"))  # fmt: skip
+        programs = get_programs()
+        for identifier, live in list(programs.live.items()):
+            if live["thread"].is_alive():
+                return dict(kind="program", id=identifier, step=live["program"].get("step"))
+        return None
+
+    def agenda(transport):
+        upcoming = []
+        horizon = transport.store.clock() + 24 * 3600
+        for entry in transport.store.entries():
+            due = entry.get("next_occurrence")
+            if entry.get("enabled") and due is not None and due <= horizon:
+                upcoming.append(dict(entry=entry.get("id"), target=entry.get("target"), due=due))
+        upcoming.sort(key=lambda e: e["due"])
+        return upcoming[:10]
+
+    def elsewhere():
+        """Orders waiting in the lines of workspaces that are not open."""
+        try:
+            from .workspace import WorkspaceRegistry
+
+            registry = WorkspaceRegistry()
+            here = getattr(workspace, "id", None)
+            found = []
+            for value in registry.list():
+                if value.get("id") == here or value.get("archived"):
+                    continue
+                path = (
+                    registry.workspaces
+                    / value["slug"]
+                    / "station"
+                    / "control"
+                    / "listening-queue.sqlite3"
+                )
+                if not path.is_file():
+                    continue
+                db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2)
+                try:
+                    count = db.execute(
+                        "SELECT count(*) FROM items WHERE status='queued'"
+                    ).fetchone()[0]
+                finally:
+                    db.close()
+                if count:
+                    found.append(dict(workspace=value["slug"], waiting=count))
+            return found
+        except Exception:
+            return []
+
+    @router.get("")
+    def listing():
+        transport = get_transport()
+        waiting, done, expired = transport.queue.items()
+        release_arrivals(expired)
+        sessions = get_sessions()
+        yielded = sessions.yielded()
+        ahead, items = [], []
+        for index, item in enumerate(waiting):
+            items.append(line_item(item, index + 1, list(ahead)))
+            ahead.append(item["id"])
+        return dict(
+            contract=CONTRACT,
+            transport=transport.mode,
+            current=current(),
+            waiting=items,
+            yielded=[y for y in yielded if not y["background"]],
+            background=next((y for y in yielded if y["background"]), None),
+            agenda=agenda(transport),
+            settled=[line_item(item) for item in done[:10]],
+            elsewhere=elsewhere(),
+        )
+
+    def place_session(body: dict, entered: str, agent: str | None):
+        raw = body.get("order")
+        try:
+            order = SessionOrder.model_validate(raw)
+        except ValidationError as exc:
+            error = exc.errors()[0]
+            where = ".".join(str(p) for p in error["loc"])
+            raise HTTPException(422, f"order.{where}: {error['msg']}"[:300]) from exc
+        here = {w for w in (getattr(workspace, "id", None), getattr(workspace, "slug", None)) if w}
+        target = order.workspace
+        from .sessions import proposed_of
+
+        origin = dict(
+            ingress=entered,
+            **({"device_label": body["device_label"]} if isinstance(body.get("device_label"), str) and 0 < len(body["device_label"]) <= 80 else {}),
+            **({"agent": agent} if agent else {}),
+            **(proposed_of(body) if not agent else {}),
+        )  # fmt: skip
+        summary = dict(label=order.title, kind="session", timing=order.timing.form,
+                       background=order.background)  # fmt: skip
+        if target and here and target not in here:
+            # Held in that workspace's own line; it waits there and is never heard here.
+            from .listening_queue import ListeningQueue
+            from .workspace import WorkspaceRegistry
+
+            registry = WorkspaceRegistry()
+            match = next(
+                (
+                    v
+                    for v in registry.list()
+                    if target in {v.get("id"), v.get("slug")} and not v.get("archived")
+                ),
+                None,
+            )
+            if match is None:
+                raise HTTPException(404, f"No workspace that is not archived is called {target}")
+            line = ListeningQueue(registry.workspaces / match["slug"] / "station" / "control")
+            expected = digest(order)
+            if body.get("digest") not in (None, expected):
+                raise HTTPException(
+                    409, "The order changed since it was prepared; prepare it again"
+                )
+            # The same approval and class as an order placed here; it is prepared again, with
+            # that workspace's switches, when its own line takes it.
+            approved = bool(agent and body.get("approved_by_owner") is True)
+            item, created, _expired = line.enqueue(
+                request_id=body.get("request_id"), kind="session",
+                body=dict(order=order.model_dump(mode="json"), digest=expected,
+                          **({"approved_by_owner": True} if approved else {})),
+                preset=None, origin=origin, summary=summary,
+                initiator_class="model_proposed_admitted" if agent or origin.get("proposed_by") else None,
+            )  # fmt: skip
+            value = line_item(item)
+            value["state"] = "waiting_workspace"
+            value["workspace"] = match["slug"]
+            return value, created
+        sessions = get_sessions()
+        try:
+            # Only an agent's order carries the owner's approval, set by its host after asking.
+            approved = bool(agent and body.get("approved_by_owner") is True)
+            preview = sessions.prepare(raw, agent=agent, approved=approved)[0]
+        except SessionError as exc:
+            raise HTTPException(exc.status, exc.detail) from exc
+        if body.get("digest") != preview["digest"]:
+            raise HTTPException(
+                409, "Send the digest of the order's preview; the order changed or was not prepared"
+            )
+        try:
+            item, created, expired = queue_router.queue().enqueue(
+                request_id=body.get("request_id"), kind="session",
+                body=dict(order=preview["order"], digest=preview["digest"],
+                          **({"approved_by_owner": True} if approved else {})),  # fmt: skip
+                preset=None, origin=origin, summary=summary,
+                expires=queue_router.queue().clock() + EXPIRES_SECONDS,
+                initiator_class="model_proposed_admitted" if agent or origin.get("proposed_by") else None,
+            )  # fmt: skip
+        except QueueError as exc:
+            raise HTTPException(exc.status, exc.detail) from exc
+        release_arrivals(expired)
+        return line_item(item), created
+
+    @router.post("")
+    async def order(request: Request, response: Response):
+        import asyncio
+
+        from .listening_queue import Order
+
+        agent = agent_of(request)
+        raw = await request.body()
+        if len(raw) > (256 * 1024 if agent else SESSION_ORDER_BYTES):
+            raise HTTPException(413, "The order is too large")
+        try:
+            body = json.loads(raw)
+        except ValueError as exc:
+            raise HTTPException(422, "Expected a JSON object") from exc
+        if not isinstance(body, dict) or body.get("kind") not in {"listening", "session"}:
+            raise HTTPException(422, "kind: listening or session")
+        if body.pop("kind") == "session":
+            value, created = await asyncio.to_thread(place_session, body, ingress(request), agent)
+        else:
+            try:
+                parsed = Order.model_validate(body)
+            except ValidationError as exc:
+                first = exc.errors()[0]
+                where = ".".join(str(part) for part in first["loc"]) or "order"
+                raise HTTPException(422, f"{where}: {first['msg']}"[:300]) from exc
+            placed, created = await asyncio.to_thread(
+                queue_router.place, parsed, ingress(request), agent
+            )
+            value = placed if parsed.dry_run else line_item(queue_router.queue().get(placed["id"]))
+        if created:
+            response.status_code = 201
+        return value
+
+    @router.post("/skip")
+    def skip(request: Request):
+        if agent_of(request):
+            raise HTTPException(403, "Skipping what is heard is the owner's")
+        sessions = get_sessions()
+        skipped = sessions.skip()
+        if skipped:
+            return dict(skipped="session", **skipped)
+        control = get_control()
+        for identifier, thread in list(control.threads.items()):
+            if thread.is_alive() and not control.reserved_by:
+                event = control.events.get(identifier)
+                if event:
+                    event.set()
+                return dict(skipped="run", run=identifier)
+        if any(v["thread"].is_alive() for v in get_programs().live.values()):
+            raise HTTPException(409, "A program is listening; stop it from its own page instead")
+        raise HTTPException(409, "Nothing is being heard")
+
+    @router.post("/{identifier}/{action}")
+    def act(identifier: str, action: str, request: Request):
+        agent = agent_of(request)
+        queue = queue_router.queue()
+        try:
+            item = queue.get(identifier)
+            if action == "next":
+                if agent:
+                    raise HTTPException(403, "Putting an item first is the owner's")
+                return line_item(queue.mark_next(identifier))
+            if action == "cancel":
+                if agent and item["origin"].get("agent") != agent:
+                    raise HTTPException(403, "An agent cancels only what it ordered")
+                cancelled = queue.cancel(identifier)
+                release_arrivals([cancelled])
+                return line_item(cancelled)
+        except QueueError as exc:
+            raise HTTPException(exc.status, exc.detail) from exc
+        raise HTTPException(404, "route not available")
+
+    return router

@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract": "centaur/claim-capability-register/v2",
+  "version": "2.0.0",
+  "description": "Current Khipu source capability catalog; source mappings and named tests are inspectable, without transferred historical runtime qualification.",
+  "states": {
+    "implementation_state": {
+      "implemented_in_source": "Named symbols exist in the named source file; structural verification does not establish runtime behavior.",
+      "partial": "Some of the behaviour exists; scope_limitations says which part.",
+      "absent": "Described but not built."
+    },
+    "test_state": {
+      "unit_tested": "Every node id in tests[] exists and runs in this repository.",
+      "untested": "No test names this capability.",
+      "specified_not_run": "Named regression tests exist; this catalog does not assert that every referenced test has run for this source candidate."
+    },
+    "runtime_state": {
+      "runtime_qualified": "A dated acceptance record reports this capability exercised against live owners. Requires runtime_acceptance_record.",
+      "not_runtime_qualified": "No such record. Unit tests do not qualify a runtime."
+    },
+    "publication_level": "The paper's four reproducibility levels, in order: inspectable, replayable, rerunnable, reproducible_result. A level is claimed only where the evidence for it exists."
+  },
+  "note": "No entry is runtime_qualified in this source candidate. Historical acceptance evidence remains outside the repository and is not transferred to this catalog.",
+  "head_commit": null,
+  "entries": [
+    {
+      "claim_capability_id": "CAP-001-RETENTION-PRESERVE",
+      "capability_name": "Preservation as the default retention mode",
+      "owner": "khipu + oida",
+      "paper_reference": "§6 'Preservation is therefore part of the method'",
+      "source_implementation_path": "src/khipu/retention.py",
+      "source_symbols": [
+        "resolve_effective_retention"
+      ],
+      "routes": [
+        "/api/owner/listening/run"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_retention_lifecycle.py::test_resolve_effective_retention_preserve"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Preservation as the default retention mode: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-002-RETENTION-TEMP-BUFFER",
+      "capability_name": "Bounded temporary buffer with a declared lifetime",
+      "owner": "khipu",
+      "paper_reference": "§6 'The buffer is a Central policy with no owner-enforced lifetime'",
+      "source_implementation_path": "src/khipu/retention.py",
+      "source_symbols": [
+        "calculate_buffer_ttl",
+        "resolve_effective_retention"
+      ],
+      "routes": [
+        "/api/owner/listening/run",
+        "/api/owner/listening/options"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_retention_lifecycle.py::test_buffer_ttl_formula",
+        "tests/test_retention_lifecycle.py::test_resolve_effective_retention_temp_buffer"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Bounded temporary buffer with a declared lifetime: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-003-RETENTION-DO-NOT-PRESERVE",
+      "capability_name": "Processing without a durable audio copy",
+      "owner": "khipu + oida",
+      "paper_reference": "§6 'disposal after processing means honest temporary processing rather than RAM-only operation'",
+      "source_implementation_path": "src/khipu/retention.py",
+      "source_symbols": [
+        "resolve_effective_retention"
+      ],
+      "routes": [
+        "/api/owner/listening/run"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_retention_lifecycle.py::test_resolve_effective_retention_do_not_preserve"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Processing without a durable audio copy: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-004-ACTION-AUTHORITY",
+      "capability_name": "Action authority recorded separately from context",
+      "owner": "khipu",
+      "paper_reference": "§6 Amsterdam, 'the stopped reasoning chain was context for the action'",
+      "source_implementation_path": "src/khipu/authority.py",
+      "source_symbols": [
+        "resolve_generation_authority"
+      ],
+      "routes": [
+        "/api/owner/control/run"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_action_authority.py::test_resolve_generation_authority_independent_branch_on_stop",
+        "tests/test_action_authority.py::test_an_admitted_model_proposal_is_context_and_the_admission_is_authority",
+        "tests/test_action_authority.py::test_situated_records_refusal_when_action_disallowed"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Action authority recorded separately from context: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-005-MODULATION-MISSING-INPUT",
+      "capability_name": "Missing or unusable control input yields a declared status",
+      "owner": "khipu + cosmoaudition",
+      "paper_reference": "§7 'A missing input now yields a skipped or refused operation'",
+      "source_implementation_path": "src/khipu/modulation.py",
+      "source_symbols": [
+        "CosmicSource",
+        "CosmicResult"
+      ],
+      "routes": [
+        "/api/owner/modulation/preview",
+        "/api/owner/modulation/state"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_modulation_repairs.py::test_unreadable_timestamp_yields_no_false_age",
+        "tests/test_modulation_repairs.py::test_engine_ages_cosmic_readings_without_being_told_the_time",
+        "tests/test_modulation_repairs.py::test_owner_stale_bound_tightens_the_operator_maximum"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Missing or unusable control input yields a declared status: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-006-EFFECTIVE-PLAN-PREVIEW",
+      "capability_name": "Effective plan preview computed before any work is admitted",
+      "owner": "khipu",
+      "paper_reference": "§6 'a control that changes the admitted operation or says why it cannot'",
+      "source_implementation_path": "src/khipu/control.py",
+      "source_symbols": [
+        "plan/preview"
+      ],
+      "routes": [
+        "/api/owner/control/plan/preview"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_effective_plan_preview.py::test_preview_plan_admissible",
+        "tests/test_effective_plan_preview.py::test_preview_plan_refused_on_incompatible_options",
+        "tests/test_effective_plan_preview.py::test_preview_endpoint_http"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Effective plan preview computed before any work is admitted: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-007-RUN-CENTERED-HISTORY",
+      "capability_name": "Run-centred history with bounded paging",
+      "owner": "khipu",
+      "paper_reference": "§6 'History makes saved execution evidence and lineage inspectable'",
+      "source_implementation_path": "src/khipu/history.py",
+      "source_symbols": [
+        "build_router",
+        "related_sounds"
+      ],
+      "routes": [
+        "/api/owner/history",
+        "/api/owner/history/executions"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_history.py::test_unified_index_has_seven_namespaced_kinds_and_stable_ties",
+        "tests/test_history.py::test_history_index_read_does_not_create_snapshot_store",
+        "tests/test_history.py::test_execution_index_reports_partial_reader_failure"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Run-centred history with bounded paging: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-008-FOUR-APERTURE-LIMITS",
+      "capability_name": "Four aperture limits reported from receipts or left unknown",
+      "owner": "khipu + oida",
+      "paper_reference": "§4 'A per-operation evidence view now reports the four limits separately'",
+      "source_implementation_path": "src/khipu/acoustics.py",
+      "source_symbols": [
+        "resolve_four_limits"
+      ],
+      "routes": [
+        "/api/owner/acoustics/operation/{identifier}",
+        "/api/owner/acoustics/catalog"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_acoustic.py::test_four_limits_carry_no_number_the_record_does_not_hold",
+        "tests/test_acoustic.py::test_four_limits_report_what_the_receipt_recorded",
+        "tests/test_acoustic.py::test_a_model_free_pass_says_so_rather_than_inventing_a_model_input"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Four aperture limits reported from receipts or left unknown: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-009-TRAFFIC-TYPING",
+      "capability_name": "Audio, context and control typed on every relation",
+      "owner": "khipu",
+      "paper_reference": "§4 'The Central's Observatory types every relation it draws the same way'",
+      "source_implementation_path": "src/khipu/observatory.py",
+      "source_symbols": [
+        "shared_label",
+        "traffic"
+      ],
+      "routes": [
+        "/api/owner/observatory",
+        "/api/owner/control/plan/preview"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_observatory.py::test_explicit_lineage_does_not_turn_shared_labels_into_agreement",
+        "tests/test_observatory.py::test_next_move_requires_an_actual_receipt_to_connect_an_output",
+        "tests/test_effective_plan_preview.py::test_preview_plan_traffic_classification"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Audio, context and control typed on every relation: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    },
+    {
+      "claim_capability_id": "CAP-010-PUBLICATION-READINESS",
+      "capability_name": "Read-only readiness audit against the paper's four levels",
+      "owner": "khipu + akousmata",
+      "paper_reference": "§9 'Its readiness report now asks Akousmata whether a grant exists'",
+      "source_implementation_path": "src/khipu/observatory_export.py",
+      "source_symbols": [
+        "audit_readiness",
+        "REPRODUCIBILITY_LEVELS"
+      ],
+      "routes": [
+        "/api/owner/observatory/readiness-report/{identifier}"
+      ],
+      "implementation_state": "implemented_in_source",
+      "test_state": "specified_not_run",
+      "tests": [
+        "tests/test_observatory_export.py::test_readiness_refuses_to_assume_a_grant",
+        "tests/test_observatory_export.py::test_readiness_uses_the_papers_four_levels_and_real_receipts",
+        "tests/test_observatory_export.py::test_export_rejects_expiry_missing_store_and_symlink_assets"
+      ],
+      "runtime_state": "not_runtime_qualified",
+      "runtime_acceptance_record": null,
+      "publication_level": "inspectable",
+      "scope_limitations": "Read-only readiness audit against the paper's four levels: inspect the named implementation and tests. No current live-owner, media-custody or publication qualification is carried by this source catalog.",
+      "open_gap": "Current runtime and artifact qualification require separate retained evidence; named source tests do not establish those outcomes."
+    }
+  ],
+  "head_commit_note": "Uncommitted source snapshot. scripts/refresh_register_commit.py verifies src, scripts and named tests into an explicit private output; it does not qualify a runtime."
+}

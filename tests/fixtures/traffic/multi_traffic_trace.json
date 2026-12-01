@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract": "centaur/traffic-trace/v1",
+  "session_id": "trace-traffic-20260914",
+  "generated_at": "2026-09-14T22:30:00Z",
+  "traffic_segregation_guarantee": "Audio bytes, Context metadata, and Control directives are segregated across transport, model ingestion, and decision receipts without cross-fabrication.",
+  "streams": [
+    {
+      "stream_id": "str-audio-01",
+      "traffic_type": "audio",
+      "source_type": "temporary_stream",
+      "source_ref": "radio_bogota_un",
+      "territory": "regional_bogota",
+      "admitted_window_s": 15.0,
+      "sample_rate_hz": 48000,
+      "bytes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lifecycle_phase": "window_captured",
+      "note": "Raw sound bytes admitted to acoustic analysis. Model receives numeric waveform."
+    },
+    {
+      "stream_id": "str-context-01",
+      "traffic_type": "context",
+      "source_type": "nonacoustic_series",
+      "source_ref": "noaa_swpc_solar_wind_speed",
+      "territory": "space_environment",
+      "delivered_account_id": "acc-context-solar-001",
+      "observation_value": 420.5,
+      "unit": "km/s",
+      "lifecycle_phase": "window_captured",
+      "note": "Context metadata / observation account supplied to reasoning planner. Model reading report has not received source audio."
+    },
+    {
+      "stream_id": "str-control-01",
+      "traffic_type": "control",
+      "source_type": "control_directive",
+      "initiator_class": "operator_manual",
+      "directive": "set_band_filter",
+      "parameters": {
+        "cutoff_hz": 8000,
+        "rolloff": 24
+      },
+      "lifecycle_phase": "bytes_retained",
+      "note": "Control directive / parameter schedule. Control receipt has not proved a sound was heard."
+    }
+  ],
+  "verification_assertions": {
+    "model_reading_report_receives_audio_bytes": false,
+    "control_receipt_proves_sound_heard": false,
+    "nonacoustic_account_is_acoustic_measurement": false,
+    "public_url_is_capture_receipt": false,
+    "reacquiring_stream_is_same_byte_relistening": false
+  }
+}

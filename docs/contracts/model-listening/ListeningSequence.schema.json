@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "AudioModel": {
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "model_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Deployment Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_id",
+        "model_id",
+        "deployment_id"
+      ],
+      "title": "AudioModel",
+      "type": "object"
+    },
+    "Excerpt": {
+      "additionalProperties": false,
+      "properties": {
+        "source_ref": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "source_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "start_sample": {
+          "minimum": 0,
+          "title": "Start Sample",
+          "type": "integer"
+        },
+        "end_sample": {
+          "exclusiveMinimum": 0,
+          "title": "End Sample",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "exclusiveMinimum": 0,
+          "maximum": 384000,
+          "title": "Sample Rate",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_ref",
+        "source_sha256",
+        "sha256",
+        "start_sample",
+        "end_sample",
+        "sample_rate"
+      ],
+      "title": "Excerpt",
+      "type": "object"
+    },
+    "ListeningStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "audio_model": {
+          "$ref": "#/$defs/AudioModel"
+        },
+        "route": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Route",
+          "type": "string"
+        },
+        "modality": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Modality",
+          "type": "string"
+        },
+        "question": {
+          "default": "",
+          "maxLength": 4096,
+          "title": "Question",
+          "type": "string"
+        },
+        "context": {
+          "default": "independent",
+          "enum": [
+            "independent",
+            "informed"
+          ],
+          "title": "Context",
+          "type": "string"
+        },
+        "context_steps": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 7,
+          "title": "Context Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "audio_model",
+        "route",
+        "modality"
+      ],
+      "title": "ListeningStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "centaur/listening-sequence/v1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "excerpt": {
+      "$ref": "#/$defs/Excerpt"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/ListeningStep"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    },
+    "failure_policy": {
+      "default": "stop",
+      "enum": [
+        "stop",
+        "skip"
+      ],
+      "title": "Failure Policy",
+      "type": "string"
+    },
+    "max_calls": {
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Max Calls",
+      "type": "integer"
+    },
+    "max_cost_usd": {
+      "minimum": 0,
+      "title": "Max Cost Usd",
+      "type": "number"
+    }
+  },
+  "required": [
+    "contract",
+    "excerpt",
+    "steps",
+    "max_calls",
+    "max_cost_usd"
+  ],
+  "title": "ListeningSequence",
+  "type": "object"
+}

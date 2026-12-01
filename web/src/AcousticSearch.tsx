@@ -1,0 +1,300 @@
+import { useState } from "react";
+import {
+  usePrivateAction,
+  usePrivateRead,
+  usePrivateResult,
+} from "./usePrivateRead";
+import { scoped } from "./api";
+import type { Card } from "./memoryCards";
+
+type Seed = { id: string; title: string };
+type Match = {
+  id: string;
+  title: string;
+  record_id: string | null;
+  library_key: string | null;
+  card?: Card;
+  generated: boolean;
+  score: number;
+  basis: string;
+  segment: { start_seconds: number; end_seconds: number };
+  parents: string[];
+  space: unknown;
+  deployment_id: string;
+};
+const api = scoped("/api/owner/acoustic", "Acoustic retrieval is unavailable");
+const call = (path: string, body?: object, signal?: AbortSignal) =>
+  api(path, { body, signal, timeout: 330000, limit: 2 * 1024 * 1024 });
+export function AcousticSearch({
+  scope = "all",
+  seeds = [],
+  onSound,
+  onMemory,
+}: {
+  scope?: "all" | "memory" | "library";
+  seeds?: Seed[];
+  onSound?: (key: string) => void;
+  onMemory?: (card: Card) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [queryNotice, setQueryNotice] = useState("");
+  const retained = usePrivateRead<any>({
+    key: `acoustic-status:${scope}`,
+    enabled: expanded,
+    interval: 5000,
+    load: (signal) => call("/status", undefined, signal),
+  });
+  const result = usePrivateResult<Match[]>();
+  const actionRequest = usePrivateAction();
+  const status = retained.value;
+  const rows = status ? (result.value ?? []) : [];
+  const busy = actionRequest.busy;
+  const error = actionRequest.error || retained.error?.message || queryNotice;
+  const [mode, setMode] = useState("text"),
+    [text, setText] = useState(""),
+    [asset, setAsset] = useState(""),
+    [generated, setGenerated] = useState(false),
+    [offset, setOffset] = useState(0);
+  async function action(path: string, body: object) {
+    setQueryNotice("");
+    if (path === "/query") result.clear();
+    await actionRequest.run(async (signal) => {
+      const value = await call(path, body, signal);
+      signal.throwIfAborted();
+      if (path === "/query") {
+        result.retain(value.results);
+        if (value.query_receipt?.truncated)
+          setQueryNotice(
+            "This query exceeded 77 tokens; CLAP used its first 77 tokens. Shorten it for a complete query.",
+          );
+      } else await retained.refresh();
+    });
+  }
+  const selected = asset || seeds[0]?.id;
+  const active = status?.jobs?.find((j: any) =>
+    ["queued", "running", "cancelling"].includes(j.status),
+  );
+  return (
+    <details
+      className="acoustic-search"
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
+    >
+      <summary>Acoustic memory · find related sounds</summary>
+      <small>
+        Indexed sonic resemblance with local CLAP. Scores are cosine values, not
+        probabilities; audio and Auditums stay unchanged.
+        {status?.stored_index &&
+          ` ${status.stored_index.assets} stored sources · ${status.stored_index.segments} segments.`}
+        {status?.space &&
+          typeof status.space === "object" &&
+          ` Encoder space ${String((status.space as { space?: string }).space ?? "local")}${
+            (status.space as { revision?: string }).revision
+              ? ` · revision ${(status.space as { revision?: string }).revision!.slice(0, 12)}`
+              : ""
+          } · vectors are keyed by this space, so a changed encoder never mixes with an older index.`}
+      </small>
+      {error && <p role="alert">{error}</p>}
+      {status && !status.available ? (
+        <p>{status.reason}</p>
+      ) : (
+        <>
+          <div className="jukebox-toolbar">
+            <label>
+              Query by
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                <option value="text">Description</option>
+                <option value="sound">Existing sound</option>
+              </select>
+            </label>
+            {mode === "text" ? (
+              <label>
+                Acoustic description
+                <input
+                  maxLength={500}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="For example, brittle metallic rattles"
+                />
+              </label>
+            ) : (
+              <label>
+                Query sound
+                <select
+                  value={selected || ""}
+                  onChange={(e) => setAsset(e.target.value)}
+                >
+                  {!seeds.length && (
+                    <option value="">No sound available</option>
+                  )}
+                  {seeds.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="source-check">
+              <input
+                type="checkbox"
+                checked={generated}
+                onChange={(e) => setGenerated(e.target.checked)}
+              />
+              Include generated sounds
+            </label>
+            <button
+              type="button"
+              disabled={
+                !status?.available ||
+                busy ||
+                active ||
+                (mode === "text" ? !text.trim() : !selected)
+              }
+              onClick={() =>
+                void action("/query", {
+                  scope,
+                  include_generated: generated,
+                  ...(mode === "text" ? { text } : { asset_id: selected }),
+                })
+              }
+            >
+              {busy ? "Working…" : "Find related sounds"}
+            </button>
+          </div>
+          <details>
+            <summary>Indexing controls</summary>
+            <small>
+              Explicit batches: up to 16 sources, 10-second segments, 120
+              seconds per source, 15-minute job limit. Longer audio is skipped
+              with a reason; existing embeddings are reused.
+            </small>
+            <div className="jukebox-toolbar">
+              <label>
+                Inventory offset
+                <input
+                  type="number"
+                  min={0}
+                  max={10000}
+                  value={offset}
+                  onChange={(e) =>
+                    setOffset(
+                      Math.max(0, Math.min(10000, Number(e.target.value))),
+                    )
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                disabled={!status?.available || busy || !!active}
+                onClick={() => void action("/backfill", { offset, limit: 16 })}
+              >
+                Index next 16 sources
+              </button>
+              {selected && (
+                <button
+                  type="button"
+                  disabled={!status?.available || busy || !!active}
+                  onClick={() =>
+                    void action("/backfill", { asset_ids: [selected] })
+                  }
+                >
+                  Index query sound
+                </button>
+              )}
+              {active && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void action("/jobs/" + active.id + "/cancel", {})
+                  }
+                >
+                  Cancel indexing
+                </button>
+              )}
+            </div>
+            {(status?.jobs || []).slice(0, 3).map((job: any) => (
+              <div key={job.id}>
+                <p>
+                  {job.status} · {job.completed}/{job.total ?? "?"} sources ·{" "}
+                  {job.new_segments} new / {job.reused_segments} reused segments
+                  {job.reason ? " · " + job.reason : ""}
+                </p>
+                {job.next_offset != null && (
+                  <button
+                    type="button"
+                    onClick={() => setOffset(job.next_offset)}
+                  >
+                    Use next offset {job.next_offset}
+                  </button>
+                )}
+                {!!job.errors?.length && (
+                  <details>
+                    <summary>{job.errors.length} source errors</summary>
+                    <pre>{JSON.stringify(job.errors, null, 2)}</pre>
+                  </details>
+                )}
+              </div>
+            ))}
+          </details>
+          {rows.length > 0 && (
+            <div className="jukebox-scroll">
+              <table>
+                <caption>
+                  {rows.length} acoustic matches · one best segment per source
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Segment</th>
+                    <th>Resemblance</th>
+                    <th>Use / inspect</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        {row.title}
+                        {row.generated && (
+                          <small> · generated descendant</small>
+                        )}
+                      </td>
+                      <td>
+                        {row.segment.start_seconds.toFixed(1)}–
+                        {row.segment.end_seconds.toFixed(1)} s
+                      </td>
+                      <td>{row.score.toFixed(3)}</td>
+                      <td>
+                        {row.library_key && onSound && (
+                          <button
+                            type="button"
+                            onClick={() => onSound(row.library_key!)}
+                          >
+                            Use sound
+                          </button>
+                        )}
+                        {row.card && onMemory && (
+                          <button
+                            type="button"
+                            onClick={() => onMemory(row.card!)}
+                          >
+                            Inspect memory
+                          </button>
+                        )}
+                        <details>
+                          <summary>Evidence and lineage</summary>
+                          <p>{row.basis}</p>
+                          <pre>{JSON.stringify(row, null, 2)}</pre>
+                        </details>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </details>
+  );
+}

@@ -1,0 +1,151 @@
+/* Generated from DESIGN.md §2 by `node scripts/design_tokens.mjs --css`. Do not edit by hand. */
+@layer reset, tokens, base, components, views, station;
+@layer tokens {
+  :root {
+    color-scheme: light;
+    --sans:
+      "Bricolage Grotesque Variable", -apple-system, BlinkMacSystemFont, Inter,
+      "Segoe UI", sans-serif;
+    --mono:
+      "Geist Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo,
+      monospace;
+    --text-micro: 10.5px;
+    --text-meta: 11.5px;
+    --text-sm: 12.5px;
+    --text-row: 13.5px;
+    --text-base: 15px;
+    --text-lg: 19px;
+    --text-title: clamp(26px, 2.4vw, 34px);
+    --radius-s: 7px;
+    --radius: 8px;
+    --radius-box: 10px;
+    --radius-overlay: 12px;
+    --control-h: 34px;
+    --rail-w: 224px;
+    --inspector-w: 340px;
+    --z-rail: 30;
+    --z-runbar: 35;
+    --z-topbar: 40;
+    --z-sheet: 50;
+    --z-dialog: 100;
+    --z-toast: 150;
+    --z-skip: 1000;
+    --bg: #f5f2ff;
+    --ctl: #fdfcff;
+    --well: #ece7fb;
+    --sel: #e4dcfa;
+    --line: #ddd3f5;
+    --soft: #a497c4;
+    --edge: #81759e;
+    --ink: #241b38;
+    --muted: #564d69;
+    --faint: #5f5675;
+    --title: #754a7d;
+    --nav: #8c486c;
+    --primary: #7a52ff;
+    --primary-ink: #ffffff;
+    --accent: #5b34d9;
+    --warn: #7f5418;
+    --bad: #9a3a30;
+    --owner-signals: #eb6834;
+    --owner-listening: #1baf7a;
+    --owner-memory: #2a78d6;
+    --owner-reasoning: #e87ba4;
+    --owner-generation: #008300;
+    --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.18);
+    --backdrop: rgb(24 24 22 / 0.3);
+  }
+  @media (max-width: 860px), (pointer: coarse) {
+    :root {
+      --control-h: 44px;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #050606;
+    --ctl: #111213;
+    --well: #161718;
+    --sel: #22212a;
+    --line: #26262b;
+    --soft: #55545e;
+    --edge: #6e6c78;
+    --ink: #ffffff;
+    --muted: #c9c6d3;
+    --faint: #a9a6b4;
+    --title: #c49ad7;
+    --nav: #cd86a8;
+    --primary: #ffffff;
+    --primary-ink: #050606;
+    --accent: #c9a9ff;
+    --warn: #e0b26c;
+    --bad: #ee9184;
+    --owner-signals: #d95926;
+    --owner-listening: #199e70;
+    --owner-memory: #3987e5;
+    --owner-reasoning: #d55181;
+    --owner-generation: #008300;
+    --shadow-overlay: 0 14px 40px rgb(0 0 0 / 0.45);
+    --backdrop: rgb(0 0 0 / 0.56);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #050606;
+      --ctl: #111213;
+      --well: #161718;
+      --sel: #22212a;
+      --line: #26262b;
+      --soft: #55545e;
+      --edge: #6e6c78;
+      --ink: #ffffff;
+      --muted: #c9c6d3;
+      --faint: #a9a6b4;
+      --title: #c49ad7;
+      --nav: #cd86a8;
+      --primary: #ffffff;
+      --primary-ink: #050606;
+      --accent: #c9a9ff;
+      --warn: #e0b26c;
+      --bad: #ee9184;
+      --owner-signals: #d95926;
+      --owner-listening: #199e70;
+      --owner-memory: #3987e5;
+      --owner-reasoning: #d55181;
+      --owner-generation: #008300;
+      --shadow-overlay: 0 14px 40px rgb(0 0 0 / 0.45);
+      --backdrop: rgb(0 0 0 / 0.56);
+    }
+  }
+  /* Print uses the light tokens in every theme (DESIGN.md §10). */
+  @media print {
+    :root,
+    :root[data-theme="dark"],
+    :root:not([data-theme="light"]) {
+      color-scheme: light;
+      --bg: #f5f2ff;
+      --ctl: #fdfcff;
+      --well: #ece7fb;
+      --sel: #e4dcfa;
+      --line: #ddd3f5;
+      --soft: #a497c4;
+      --edge: #81759e;
+      --ink: #241b38;
+      --muted: #564d69;
+      --faint: #5f5675;
+      --title: #754a7d;
+      --nav: #8c486c;
+      --primary: #7a52ff;
+      --primary-ink: #ffffff;
+      --accent: #5b34d9;
+      --warn: #7f5418;
+      --bad: #9a3a30;
+      --owner-signals: #eb6834;
+      --owner-listening: #1baf7a;
+      --owner-memory: #2a78d6;
+      --owner-reasoning: #e87ba4;
+      --owner-generation: #008300;
+      --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.18);
+      --backdrop: rgb(24 24 22 / 0.3);
+    }
+  }
+}

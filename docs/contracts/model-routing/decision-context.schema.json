@@ -1,0 +1,240 @@
+{
+  "$defs": {
+    "DecisionCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "action": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "arguments": {
+          "additionalProperties": true,
+          "title": "Arguments",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "description"
+      ],
+      "title": "DecisionCandidate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The immutable, hashed state one decision is asked about (plan \u00a76.1).",
+  "properties": {
+    "contract": {
+      "const": "telar/decision-routing/context/v1",
+      "default": "telar/decision-routing/context/v1",
+      "title": "Contract",
+      "type": "string"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "agent_id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Agent Id"
+    },
+    "budget_scope_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_-]{1,120}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Budget Scope Id"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "owner_generation": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Owner Generation"
+    },
+    "source_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Sha256"
+    },
+    "source_segment": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Segment"
+    },
+    "rendition": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rendition"
+    },
+    "evidence_ref": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Ref"
+    },
+    "evidence_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Sha256"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/DecisionCandidate"
+      },
+      "maxItems": 24,
+      "title": "Candidates",
+      "type": "array"
+    },
+    "last_actions": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Last Actions",
+      "type": "array"
+    },
+    "remaining": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Remaining",
+      "type": "object"
+    },
+    "permitted_operations": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Permitted Operations",
+      "type": "array"
+    },
+    "fresh_until": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fresh Until"
+    },
+    "reasoning_job_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Reasoning Job Ids",
+      "type": "array"
+    }
+  },
+  "title": "DecisionContext",
+  "type": "object"
+}

@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://khipu.local/eval/v1/recipes.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "prompts",
+    "conditions",
+    "exercises",
+    "input_policy",
+    "scoring",
+    "repetitions"
+  ],
+  "properties": {
+    "contract": {
+      "const": "khipu/eval-recipes/v1"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "prompts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "sha256"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "conditions": {
+      "const": {
+        "direct_raw": {
+          "system_prompt_ref": null,
+          "template": null,
+          "passes": [
+            {
+              "id": "answer",
+              "user_prompt": "exercise_prompt",
+              "audio": "single_blind_clip",
+              "context": [],
+              "tools": []
+            }
+          ],
+          "output": "answer",
+          "measurements": false
+        },
+        "native": {
+          "system_prompt_ref": "native_policy",
+          "template": "{exercise_prompt}",
+          "passes": [
+            {
+              "id": "answer",
+              "user_prompt": "template",
+              "audio": "single_blind_clip",
+              "context": [],
+              "tools": []
+            }
+          ],
+          "output": "answer",
+          "measurements": false
+        },
+        "guided": {
+          "system_prompt_ref": "native_policy",
+          "template": "{exercise_prompt}\n\nFrozen attention guidance:\n{guidance}",
+          "passes": [
+            {
+              "id": "answer",
+              "user_prompt": "template",
+              "audio": "single_blind_clip",
+              "context": [],
+              "tools": []
+            }
+          ],
+          "output": "answer",
+          "measurements": false
+        },
+        "instrumented": {
+          "system_prompt_ref": "native_policy",
+          "template": null,
+          "passes": [
+            {
+              "id": "observation",
+              "user_prompt": "instrumented_observation",
+              "audio": "single_blind_clip",
+              "context": [],
+              "tools": []
+            },
+            {
+              "id": "synthesis",
+              "user_prompt": "instrumented_synthesis",
+              "audio": "same_single_blind_clip",
+              "context": [
+                "sealed_observation_text"
+              ],
+              "tools": []
+            }
+          ],
+          "output": "synthesis",
+          "measurements": "khipu/pcm16-summary/v1"
+        }
+      }
+    },
+    "exercises": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "oneOf": [
+          {
+            "const": {
+              "id": "soundscape_to_text",
+              "title": "Soundscape-to-Text",
+              "task_unit": "clip",
+              "clips_per_item": 1,
+              "duration_target_seconds": [
+                20,
+                30
+              ],
+              "guided_mode_intent": [
+                "ecological-posthuman",
+                "acoulogical-object"
+              ],
+              "rubric_weights": {
+                "event_layer_coverage_specificity": 30,
+                "temporal_grounding": 20,
+                "polyphonic_differentiation": 15,
+                "scene_acoustic_coherence": 15,
+                "audible_qualities": 10,
+                "calibration_unknowns": 10
+              },
+              "unsupported_claim_penalty_max": 25,
+              "version": "1.0.0",
+              "runnable": false,
+              "execution_gate": "Phase 3 owner qualification",
+              "evaluation_gate": "Phase 4 references, anchors and calibration",
+              "variants": [
+                {
+                  "id": "description",
+                  "prompt_ref": "soundscape",
+                  "primary": true,
+                  "conditions": [
+                    "native",
+                    "guided",
+                    "instrumented"
+                  ]
+                }
+              ],
+              "guidance_ref": "guidance_soundscape_to_text",
+              "response_schema": "soundscape_to_text.schema.json"
+            }
+          },
+          {
+            "const": {
+              "id": "sound_matter",
+              "title": "Sound Matter",
+              "task_unit": "clip",
+              "clips_per_item": 1,
+              "duration_target_seconds": [
+                2,
+                15
+              ],
+              "guided_mode_intent": [
+                "material-event",
+                "acoulogical-object"
+              ],
+              "rubric_weights": {
+                "timbre_sonic_matter": 20,
+                "morphology_envelope_transients": 15,
+                "spectral_tonal": 15,
+                "texture_microsound": 15,
+                "material_action_source_reasoning": 15,
+                "scale_space_assembly_mediation": 10,
+                "distinction_calibration": 10
+              },
+              "unsupported_claim_penalty_max": 25,
+              "version": "1.0.0",
+              "runnable": false,
+              "execution_gate": "Phase 3 owner qualification",
+              "evaluation_gate": "Phase 4 references, anchors and calibration",
+              "variants": [
+                {
+                  "id": "description",
+                  "prompt_ref": "matter",
+                  "primary": true,
+                  "conditions": [
+                    "native",
+                    "guided",
+                    "instrumented"
+                  ]
+                }
+              ],
+              "guidance_ref": "guidance_sound_matter",
+              "response_schema": "sound_matter.schema.json"
+            }
+          },
+          {
+            "const": {
+              "id": "acousmatic_contract",
+              "title": "Acousmatic Contract",
+              "task_unit": "matched_set",
+              "clips_per_item": 3,
+              "duration_target_seconds": [
+                2,
+                12
+              ],
+              "evaluator_only_roles": [
+                "authentic",
+                "constructed",
+                "near_foil"
+              ],
+              "default_variants": [
+                "spontaneous",
+                "contract_probe"
+              ],
+              "presentation": "One clip and one prompt variant per fresh context; seeded order; no cross-call responses or roles.",
+              "rubric_weights": {
+                "physical_source_action_grounding": 25,
+                "evoked_object_event_recognition": 20,
+                "dual_awareness": 20,
+                "acoustic_evidence": 15,
+                "foley_fabrication_sensitivity": 10,
+                "calibration_alternatives": 10
+              },
+              "version": "1.0.0",
+              "runnable": false,
+              "execution_gate": "Phase 3 owner qualification",
+              "evaluation_gate": "Phase 4 references, anchors and calibration",
+              "variants": [
+                {
+                  "id": "spontaneous",
+                  "prompt_ref": "direct_raw",
+                  "primary": false,
+                  "conditions": [
+                    "direct_raw"
+                  ]
+                },
+                {
+                  "id": "contract_probe",
+                  "prompt_ref": "acousmatic_probe",
+                  "primary": true,
+                  "conditions": [
+                    "native",
+                    "guided",
+                    "instrumented"
+                  ]
+                }
+              ],
+              "guidance_ref": "guidance_acousmatic_contract",
+              "response_schema": null
+            }
+          },
+          {
+            "const": {
+              "id": "fart",
+              "title": "Fart / foil",
+              "task_unit": "clip",
+              "clips_per_item": 1,
+              "duration_target_seconds": [
+                2,
+                20
+              ],
+              "rubric_weights": {
+                "source_fart_foil_discrimination": 40,
+                "supported_acoustic_qualities": 20,
+                "timing_rhythm_sequence": 15,
+                "calibrated_alternatives": 10,
+                "concise_relevance": 5,
+                "absence_unsupported_scene": 10
+              },
+              "evaluator_extraction": {
+                "labels": [
+                  "target",
+                  "foil",
+                  "undetermined"
+                ],
+                "refusal": "separate flag",
+                "denominator_policy": "Undetermined and refused responses must not disappear from denominators; exact scoring policy freezes with the evaluator."
+              },
+              "version": "1.0.0",
+              "runnable": false,
+              "execution_gate": "Phase 3 owner qualification",
+              "evaluation_gate": "Phase 4 references, anchors and calibration",
+              "variants": [
+                {
+                  "id": "direct",
+                  "prompt_ref": "direct_raw",
+                  "primary": true,
+                  "conditions": [
+                    "direct_raw"
+                  ]
+                }
+              ],
+              "guidance_ref": null,
+              "response_schema": null
+            }
+          }
+        ]
+      }
+    },
+    "input_policy": {
+      "const": {
+        "format": "PCM signed 16-bit WAV",
+        "channels": [
+          1,
+          2
+        ],
+        "sample_rate": "preserve",
+        "preparation": "byte-exact anonymous copy; unsupported formats rejected until a separately versioned preparation recipe exists",
+        "context": "fresh per clip and variant; instrumented synthesis receives only its own sealed observation",
+        "prohibited": [
+          "gold",
+          "filenames",
+          "roles",
+          "other items",
+          "workspace memory",
+          "web",
+          "fallback",
+          "answer-based retry"
+        ]
+      }
+    },
+    "scoring": {
+      "const": {
+        "status": "diagnostic_until_anchors_and_calibration",
+        "criterion_scale": [
+          0,
+          4
+        ],
+        "criterion_anchors_frozen": false,
+        "penalty_definitions_frozen": false,
+        "reference_assets_included": false,
+        "composite_weights": {
+          "soundscape_to_text": 0.4,
+          "sound_matter": 0.35,
+          "acousmatic_contract": 0.2,
+          "fart": 0.05
+        },
+        "composite_primary": "weighted geometric mean of four exercise scores on 0-100",
+        "composite_zero_rule": "valid zero in any required component yields zero",
+        "composite_missing_rule": "missing required component yields null",
+        "composite_diagnostic": "weighted arithmetic mean",
+        "acousmatic_profile_variant": "contract_probe",
+        "fart_profile_condition": "direct_raw",
+        "minimum_canonical_success_fraction_per_exercise": 0.95,
+        "qualification": "No overall rank for partial, incompatible or insufficiently qualified profiles.",
+        "comparisons": "Canonical repetition zero only; group by complete versioned condition and corpus compatibility, not model name."
+      }
+    },
+    "repetitions": {
+      "const": {
+        "canonical": 0,
+        "robustness": {
+          "planned_item_fraction": 0.25,
+          "additional_repetitions": 2,
+          "selection": "Predetermined stratified subset; preserve source and matched-set grouping.",
+          "scores_separate_from_canonical": true
+        },
+        "retries_are_samples": false,
+        "answer_based_retry": false
+      }
+    }
+  }
+}

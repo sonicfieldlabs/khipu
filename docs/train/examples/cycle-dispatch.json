@@ -1,0 +1,24 @@
+{
+  "source_bindings": {},
+  "contract": "khipu/train-cycle-dispatch/v1",
+  "kind": "cycle-dispatch",
+  "workspace": {
+    "id": "fixture-testing",
+    "generation": "fixture"
+  },
+  "created_at": "2026-10-07T00:00:00+00:00",
+  "body": {
+    "attempt_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "owner": "oida",
+    "route": "/listen-event",
+    "model_id": "MOSS-Audio-4B-Instruct",
+    "model_selector": null,
+    "owner_profile": "mac-mps",
+    "request_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "sources": [],
+  "parents": [],
+  "key_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "id": "11dbf8be266a3421b596485dc65166e87314fb1dbf5e6c4a394cafe60ebdaea5"
+}
