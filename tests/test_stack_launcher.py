@@ -560,7 +560,7 @@ def test_dirty_but_matching_build_is_current_and_lock_edit_is_stale(tmp_path):
     assert any("declared inputs differ" in n for n in supervisor.drift()["notices"])
 
 
-@pytest.mark.parametrize("owner", ["akousmata", "germ", "oida", "planner", "khipu"])
+@pytest.mark.parametrize("owner", ["akousmata", "germ", "oida", "planner", "jev", "khipu"])
 def test_spawn_gets_only_its_credentials_and_no_secret_receipts(tmp_path, monkeypatch, owner):
     path = config(tmp_path)
     path.write_text(path.read_text() + '\n[credentials]\ntypesafe = "configured-oida-canary"\n')
@@ -647,3 +647,36 @@ def test_train_volume_settings_are_explicit_and_reach_khipu_only(tmp_path, monke
             if owner == "khipu"
             else {}
         )
+
+
+def test_the_audio_decision_model_is_supervised_only_when_configured_and_oida_is_told(tmp_path):
+    import sys
+
+    path = config(tmp_path)
+    plain = stack.Supervisor(stack.load_config(path))
+    assert "jev" not in [name for name, *_ in plain.commands("testing", "g1")]
+    assert "OIDA_AUDIO_DECISIONS_URL" not in plain.environment("testing", "g1", owner="oida")
+    checkpoint = tmp_path / "qwen-audio-3.1-jev-tiny"
+    checkpoint.mkdir()
+    text = path.read_text().replace(
+        "[ports]",
+        f'jev_python = "{sys.executable}"\njev_checkpoint = "{checkpoint}"\n[ports]\njev = 45196',
+    )
+    path.write_text(text)
+    supervisor = stack.Supervisor(stack.load_config(path))
+    names = [name for name, *_ in supervisor.commands("testing", "g1")]
+    assert names.index("jev") < names.index("oida")
+    command, origin = next(
+        (c, o) for n, c, _cwd, o in supervisor.commands("testing", "g1") if n == "jev"
+    )
+    assert command[2].endswith("scripts/jev_worker.py") and origin == "http://127.0.0.1:45196"
+    roots = [command[i + 1] for i, arg in enumerate(command) if arg == "--allow-root"]
+    assert str((tmp_path / "operator").resolve()) in roots
+    oida = supervisor.environment("testing", "g1", owner="oida")
+    assert oida["OIDA_AUDIO_DECISIONS_URL"] == "http://127.0.0.1:45196"
+    jev = supervisor.environment("testing", "g1", owner="jev")
+    assert not any(k.startswith(("KHIPU_WORKSPACE_", "OIDA_", "AKOUSMATA")) for k in jev)
+    # The three come together.
+    path.write_text(text.replace("jev = 45196\n", ""))
+    with pytest.raises(ValueError, match="configured together"):
+        stack.load_config(path)

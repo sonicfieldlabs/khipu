@@ -71,7 +71,7 @@ def test_the_supervisor_treats_the_port_as_optional():
         "ports": {"khipu": 5288, "oida": 8865, "germ": 5278, "akousmata": 8866},
     }
     source = (ROOT / "scripts/stack.py").read_text()
-    assert 'optional_ports = {"cosmoaudition", "planner"}' in source
+    assert 'optional_ports = {"cosmoaudition", "planner", "jev"}' in source
     assert 'required_ports = {"khipu", "oida", "germ", "akousmata"}' in source
     # Widened, not removed: unknown names and duplicate ports must still fail.
     assert "unknown = set(ports) - required_ports - optional_ports" in source

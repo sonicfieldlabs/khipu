@@ -13,6 +13,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 import urllib.error
@@ -86,7 +87,14 @@ def load_config(path: Path) -> dict:
             value[key] = str(candidate.absolute())
         else:
             value[key] = str(candidate.resolve())
-    for key in ("khipu_python", "oida_python", "germ_python", "akousmata_python", "planner_python"):
+    for key in (
+        "khipu_python",
+        "oida_python",
+        "germ_python",
+        "akousmata_python",
+        "planner_python",
+        "jev_python",
+    ):
         if key not in value:
             continue
         candidate = Path(str(value[key])).expanduser()
@@ -112,6 +120,16 @@ def load_config(path: Path) -> dict:
             if not manifest.is_absolute() or not manifest.is_file():
                 raise ValueError(f"{key} must be an existing absolute file")
             value[key] = str(manifest.resolve())
+    # The audio decision model (Qwen-Audio-3.1-Jev-Tiny) is optional: its own interpreter, its
+    # checkpoint folder and its port come together, and Oída is told where it answers.
+    jev = {"jev_python", "jev_checkpoint"} & set(value)
+    if jev and jev != {"jev_python", "jev_checkpoint"}:
+        raise ValueError("jev_python and jev_checkpoint are configured together")
+    if "jev_checkpoint" in value:
+        candidate = Path(str(value["jev_checkpoint"])).expanduser()
+        if not candidate.is_absolute() or not candidate.is_dir():
+            raise ValueError("jev_checkpoint must be an existing absolute directory")
+        value["jev_checkpoint"] = str(candidate.resolve())
     # Delivered audio is kept beside the workspaces unless the operator names another folder.
     if "arrivals_root" in value:
         candidate = Path(str(value["arrivals_root"])).expanduser()
@@ -126,7 +144,7 @@ def load_config(path: Path) -> dict:
     # its own. Every port still has to be a distinct integer, so a typo fails
     # here rather than inside an owner.
     required_ports = {"khipu", "oida", "germ", "akousmata"}
-    optional_ports = {"cosmoaudition", "planner"}
+    optional_ports = {"cosmoaudition", "planner", "jev"}
     unknown = set(ports) - required_ports - optional_ports
     if (
         not required_ports <= set(ports)
@@ -136,11 +154,13 @@ def load_config(path: Path) -> dict:
     ):
         raise ValueError(
             "configure four distinct service ports (khipu, oida, germ, akousmata) "
-            "and at most the optional cosmoaudition and planner ports"
+            "and at most the optional cosmoaudition, planner and jev ports"
         )
     # The local planner (an admitted MLX language model behind Oída's authenticated
     # loopback gateway) is optional. Configured, it needs its port, and the port must
     # be the one its deployment manifest tells Oída to call.
+    if ("jev_checkpoint" in value) != ("jev" in ports):
+        raise ValueError("jev_python, jev_checkpoint and ports.jev are configured together")
     if ("planning_config" in value) != ("planner" in ports):
         raise ValueError("planning_config and ports.planner are configured together")
     if "planning_config" in value:
@@ -394,6 +414,27 @@ class Supervisor:
                 Path(c["germ_checkout"]),
                 origins["germ"],
             ),
+            *(
+                [
+                    (
+                        "jev",
+                        [
+                            c["jev_python"],
+                            "-I",
+                            str(Path(c["oida_checkout"]) / "scripts" / "jev_worker.py"),
+                            "--checkpoint",
+                            c["jev_checkpoint"],
+                            "--port",
+                            str(p["jev"]),
+                            *[arg for root in self.jev_roots() for arg in ("--allow-root", root)],
+                        ],
+                        Path(c["oida_checkout"]),
+                        f"http://127.0.0.1:{p['jev']}",
+                    )
+                ]
+                if c.get("jev_checkpoint")
+                else []
+            ),
             (
                 "oida",
                 [
@@ -435,6 +476,17 @@ class Supervisor:
             ("khipu", khipu, Path(c["khipu_checkout"]), f"http://127.0.0.1:{p['khipu']}"),
         ]
 
+    def jev_roots(self) -> list[str]:
+        """The folders the audio decision model may read: where Oída hears from."""
+        c = self.config
+        roots = [c["operator_root"], c["trial_root"], tempfile.gettempdir()]
+        if c.get("arrivals_root"):
+            roots.append(c["arrivals_root"])
+        roots += [
+            r for r in os.environ.get("KHIPU_FOLDER_ROOTS", "").split(os.pathsep) if r.strip()
+        ]
+        return [str(Path(r).resolve()) for r in dict.fromkeys(roots)]
+
     def ffmpeg_library(self) -> str | None:
         """The FFmpeg library folder to name for Oída, or None when its decoder binds without one.
 
@@ -460,7 +512,7 @@ class Supervisor:
         return chosen
 
     def environment(self, slug: str, generation: str, *, owner: str) -> dict[str, str]:
-        if owner not in {"oida", "germ", "akousmata", "planner", "khipu"}:
+        if owner not in {"oida", "germ", "akousmata", "planner", "khipu", "jev"}:
             raise ValueError("Unknown child environment owner")
         context = self.registry.context(slug)
         # Inherit process essentials only. Unknown ambient variables (including
@@ -601,6 +653,12 @@ class Supervisor:
                 ),
                 "GERM_RESEARCH_PROFILE": self.config.get("germ_research_profile", "general"),
                 "KHIPU_LAUNCHER": str(REPO / "scripts/stack.py"),
+                # Oída asks the audio decision model here for a route chosen from the audio.
+                **(
+                    {"OIDA_AUDIO_DECISIONS_URL": f"http://127.0.0.1:{self.config['ports']['jev']}"}
+                    if self.config.get("jev_checkpoint")
+                    else {}
+                ),
                 # Oída registers the admitted local planner (local_ecology) from this
                 # manifest; the gateway reads the same file. Absent, nothing changes.
                 **(
@@ -620,7 +678,7 @@ class Supervisor:
         # each child only the storage/runtime settings it consumes. The planner
         # has no workspace storage; its manifest belongs only to it and Oída.
         shared = base_names | {"PYTHONUNBUFFERED", "PYTHONDONTWRITEBYTECODE"}
-        if owner != "planner":
+        if owner not in {"planner", "jev"}:
             shared |= {
                 key
                 for key in env
@@ -641,6 +699,7 @@ class Supervisor:
                 "OIDA_TRIAL_DIR",
                 "OIDA_CAPTURE_SOURCES",
                 "OIDA_LOCAL_REASONING_CONFIG",
+                "OIDA_AUDIO_DECISIONS_URL",
                 "OIDA_ALLOW_HF_HUB",
                 "OIDA_MOSS_PREWARM",
                 "OIDA_MOSS_RESIDENT",
@@ -661,6 +720,8 @@ class Supervisor:
             },
             "akousmata": {"AKOUSMATA_WATCHER", "HF_HUB_OFFLINE"},
             "planner": {"OIDA_LOCAL_REASONING_CONFIG", "HF_HUB_OFFLINE"},
+            # The audio decision model reads its checkpoint and audio only; it is never online.
+            "jev": {"HF_HUB_OFFLINE"},
             "khipu": {
                 "KHIPU_TRAIN_ROOT",
                 "KHIPU_TRAIN_VOLUME_UUID",
@@ -730,6 +791,7 @@ class Supervisor:
             },
             "akousmata": {"AKOUSMATA_CLAP_CONFIG"},
             "planner": {"HF_HOME", "HF_HUB_CACHE"},
+            "jev": set(),
             "khipu": {"KHIPU_FOLDER_ROOTS"},
         }[owner]
         if hub and owner in {"germ", "oida"}:
@@ -771,6 +833,8 @@ class Supervisor:
         }
         if c["ports"].get("planner"):
             paths["planner"] = Path(c.get("planner_checkout", c["oida_checkout"]))
+        if c["ports"].get("jev"):
+            paths["jev"] = Path(c["oida_checkout"])
         paths["khipu"] = Path(c["khipu_checkout"])
         return paths
 
@@ -958,6 +1022,12 @@ class Supervisor:
                     if process.poll() is not None:
                         raise RuntimeError(f"{name} exited during startup")
                     try:
+                        if name == "jev":
+                            # Holds no workspace data: it is ready when its model answers.
+                            if (get_json(origin, "/health") or {}).get("ready") is True:
+                                break
+                            time.sleep(0.2)
+                            continue
                         if name == "planner":
                             # Holds no workspace data and proves no binding: it answers
                             # its own owner credential with the admitted models.

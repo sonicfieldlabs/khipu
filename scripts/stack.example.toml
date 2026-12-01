@@ -16,6 +16,14 @@ akousmata_python = "/absolute/path/to/akousmata/.venv/bin/python"
 # planner_checkout = "/absolute/path/to/the/admitted/oida"
 # planner_python = "/absolute/path/to/the/admitted/oida/.venv/bin/python"
 
+# The audio decision model is optional: with `jev_python` (the environment holding its SDK),
+# `jev_checkpoint` (Qwen-Audio-3.1-Jev-Tiny, CC BY-NC-SA 4.0, downloaded by the operator) and
+# `[ports] jev`, the launcher starts Oída's `scripts/jev_worker.py` before Oída and tells Oída where
+# it answers; listenings may then take the route "auto" or "auto-speech" (Oída's
+# docs/audio-decisions.md).
+# jev_python = "/absolute/path/to/jev-venv/bin/python"
+# jev_checkpoint = "/absolute/path/to/qwen-audio-3.1-jev-tiny"
+
 # Audio delivered to Khipu is kept in `arrivals/` inside operator_root, outside every workspace.
 # Name another folder only to keep it on another volume:
 # arrivals_root = "/absolute/private/path/arrivals"
