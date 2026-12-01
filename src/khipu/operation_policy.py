@@ -375,6 +375,7 @@ OPERATIONS = (
         playback-session
         programs/state
         programs/{identifier}
+        reasoning/audio-decisions
         reasoning/budget
         reasoning/chains
         reasoning/chains/{identifier}
@@ -523,6 +524,7 @@ OPERATIONS = (
         "PUT",
         "configure",
         """
+        reasoning/audio-decisions
         reasoning/budget
         reasoning/providers/{provider_id}/credential
     """,

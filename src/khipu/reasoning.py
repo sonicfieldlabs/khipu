@@ -195,6 +195,27 @@ def build_router(origins, situated=None):
             owner_request, origin, "/reasoning/budget", data=raw, method="PUT", timeout=10
         )
 
+    @router.get("/audio-decisions")
+    def get_audio_decisions():
+        """Oída's audio decision model: whether it answers, and the owner's switches."""
+        if origin is None:
+            raise HTTPException(503, "The Oída reasoning service is not connected")
+        return owner_request(origin, "/listening/audio-decisions", timeout=10)
+
+    @router.put("/audio-decisions")
+    async def update_audio_decisions(request: Request):
+        from .operation_policy import agent_of
+
+        if agent_of(request):
+            raise HTTPException(403, "Audio decisions are the owner's to switch")
+        raw = await body(request)
+        require_local(request)
+        if origin is None:
+            raise HTTPException(503, "The Oída reasoning service is not connected")
+        return await asyncio.to_thread(
+            owner_request, origin, "/listening/audio-decisions", data=raw, method="PUT", timeout=10
+        )
+
     @router.post("/providers/{provider_id}/probe-audio")
     async def probe_audio(provider_id: str, request: Request):
         raw = await body(request)

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.14.0, 1 December 2026: lighter, faster, and audio decisions
+
+Needs Oída 0.18.0 or later for audio decisions; everything else works with Oída 0.16.0 or later.
+
+- **Audio decisions, switched by the owner.** Connections gains an Audio decisions panel: whether
+  Oída's audio decision model answers, and its switches (on or off, ask every listening as evidence
+  for recursion without changing its route, ask one listening in N). Agents cannot change them.
 
 - **Lighter and faster.** History loads when it is opened (the first chunk every page loads goes
   from 474 KB to 256 KB); Now and the transport bar read nothing while their tab is hidden; owner

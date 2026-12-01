@@ -34,7 +34,8 @@ same way, as records that can be read again in the order they were made.
   admits) chooses the next move among the moves offered, and every candidate and choice is on the
   record. With recursion off, no model decides. Optionally, an audio decision model (Oída's
   route `auto`, with Qwen-Audio-3.1-Jev-Tiny on this computer) hears each excerpt first and
-  chooses its AKOÚŌ route; deciders read what it heard beside the records.
+  chooses its AKOÚŌ route; deciders read what it heard beside the records. Connections · Audio
+  decisions turns it on or off, asks one listening in N, or keeps its answers as evidence only.
 - **Orders in plain words.** A sentence in Spanish or English is read by the local planner into
   a typed order, which is shown in full; nothing starts until the person confirms it.
 - **Agents** ([agent access](docs/contracts/agent-access/README.md), [MCP server](docs/agent-mcp.md)).

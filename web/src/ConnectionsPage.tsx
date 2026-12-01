@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { AgentAccessPanel } from "./AgentAccessPanel";
+import { AudioDecisionsPanel } from "./AudioDecisionsPanel";
 import { stationUI } from "./features";
 import { RelayPanel } from "./RelayPanel";
 import { runtime as readRuntime, type Runtime } from "./runtime";
 import { StationPanel } from "./StationPanel";
 import { PageHead } from "./ui";
 
-/** Connections (DESIGN.md §13.4): the phone, agents, the relay and Station sharing. */
+/** Connections (DESIGN.md §13.4): the phone, agents, audio decisions, the relay and Station sharing. */
 export default function ConnectionsPage() {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   useEffect(() => {
@@ -36,6 +37,10 @@ export default function ConnectionsPage() {
       <section className="settings-band" aria-labelledby="agents-title">
         <h2 id="agents-title">Agents</h2>
         <AgentAccessPanel />
+      </section>
+      <section className="settings-band" aria-labelledby="decisions-title">
+        <h2 id="decisions-title">Audio decisions</h2>
+        <AudioDecisionsPanel />
       </section>
       <section className="settings-band" aria-labelledby="relay-title">
         <h2 id="relay-title">Relay</h2>
