@@ -1805,8 +1805,13 @@ class SessionService:
         with self.lock:
             live["run"] = run_id
         try:
+            # Wake as soon as the window's run ends, not on the next tick of a poll.
             while self.control.is_active(run_id):
-                time.sleep(0.05)
+                thread = self.control.threads.get(run_id)
+                if thread is not None:
+                    thread.join(0.5)
+                else:
+                    time.sleep(0.05)
         finally:
             with self.lock:
                 live["run"] = None

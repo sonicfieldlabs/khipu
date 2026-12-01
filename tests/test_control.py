@@ -485,3 +485,11 @@ def test_preflight_validates_duration_against_the_germ_entry():
     except HTTPException as exc:
         assert exc.status_code == 422
         assert "120" in str(exc.detail)
+
+
+def test_an_owner_job_is_read_soon_and_then_about_once_a_second(monkeypatch):
+    pauses = []
+    states = iter([dict(status="running")] * 8 + [dict(status="done", metrics={})])
+    monkeypatch.setattr("khipu.control.time.sleep", pauses.append)
+    RunService.poll(None, lambda: next(states), {"done", "error", "cancelled"})
+    assert pauses[0] == 0.1 and pauses == sorted(pauses) and pauses[-1] == 1.0
