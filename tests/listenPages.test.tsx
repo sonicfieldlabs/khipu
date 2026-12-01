@@ -447,3 +447,53 @@ test("a person marks a decision kept or names the move they would choose, and ex
     globalThis.fetch = original;
   }
 });
+
+test("a hidden tab stops reading the line and reads it again when shown", async () => {
+  const { useNow } = await import("../web/src/NowPage");
+  const sent = owner((_m, path) =>
+    path === "/api/owner/line"
+      ? {
+          contract: "khipu/listening-line/v1",
+          current: null,
+          waiting: [],
+          yielded: [],
+          agenda: [],
+          settled: [],
+          elsewhere: [],
+        }
+      : {},
+  );
+  let state: "visible" | "hidden" = "visible";
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => state,
+  });
+  function Probe() {
+    useNow(20);
+    return null;
+  }
+  const root = await mount(<Probe />);
+  try {
+    const reads = () => sent.filter((s) => s.path === "/api/owner/line").length;
+    assert.ok(reads() >= 1, "it reads while shown");
+    state = "hidden";
+    await settle();
+    const hiddenAt = reads();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    });
+    assert.equal(reads(), hiddenAt, "nothing is read while hidden");
+    state = "visible";
+    await act(async () => {
+      document.dispatchEvent(new dom.window.Event("visibilitychange"));
+    });
+    await settle();
+    assert.ok(reads() > hiddenAt, "it reads again as soon as it is shown");
+  } finally {
+    await act(async () => root.unmount());
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+  }
+});

@@ -44,14 +44,18 @@ export function useNow(every = 3000) {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    void refresh(controller.signal);
-    const timer = window.setInterval(
-      () => void refresh(controller.signal),
-      every,
-    );
+    // A hidden tab reads nothing, and reads again as soon as it is shown.
+    const read = () => {
+      if (document.visibilityState !== "hidden")
+        void refresh(controller.signal);
+    };
+    read();
+    const timer = window.setInterval(read, every);
+    document.addEventListener("visibilitychange", read);
     return () => {
       controller.abort();
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
     };
   }, [refresh, every]);
   return { line, session, brief, error, refresh: () => void refresh() };

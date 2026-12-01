@@ -293,14 +293,19 @@ def routing_request(
 
 
 def ask(call, request: dict, *, deadline_seconds: float = 120, poll=0.5, sleep=time.sleep) -> dict:
-    """Submit a routing job to Oída and read its result within its deadline; cancel otherwise."""
+    """Submit a routing job to Oída and read its result within its deadline; cancel otherwise.
+
+    The job is read soon and then less often, up to every `poll` seconds: a deterministic decider
+    answers in a fraction of a second and is not kept waiting for a whole pause."""
     job = call("oida", "/reasoning/workspace/routing/jobs", request, timeout=30)
     deadline = time.monotonic() + deadline_seconds
+    pause = min(0.1, poll)
     try:
         while job.get("status") in {"queued", "running"}:
             if time.monotonic() >= deadline:
                 raise TimeoutError("The decider did not answer within its deadline")
-            sleep(poll)
+            sleep(pause)
+            pause = min(poll, pause * 1.6)
             job = call(
                 "oida", "/reasoning/workspace/routing/jobs/" + request["request_id"], timeout=15
             )

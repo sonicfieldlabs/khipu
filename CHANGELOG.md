@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Lighter and faster.** History loads when it is opened (the first chunk every page loads goes
+  from 474 KB to 256 KB); Now and the transport bar read nothing while their tab is hidden; owner
+  jobs and decisions are read soon and then less often; a session wakes when its window's run ends;
+  the Python tests run in parallel (`pytest -n auto`, about 50 seconds).
+- **Measured ceilings for a listening's passes.** A listening that sets no bound sends 640 new
+  tokens a pass, 512 for an informed return, and 768 with a 512-token reasoning budget for a
+  Thinking model: of 873 retained MOSS-Audio passes, 99.6 % of those that ended by themselves fit,
+  and the 173 that ran to 1,024 tokens took 9.1 hours. Speech keeps Oída's recipes; a bound asked
+  for is sent as asked; `KHIPU_CALIBRATED_PASS_LIMITS=0` turns them off.
+- **Audio decisions.** The launcher supervises an optional audio decision model
+  (Qwen-Audio-3.1-Jev-Tiny, `jev_python`, `jev_checkpoint`, `[ports] jev`) and tells Oída where it
+  answers; a listening may take Oída's routes `auto` or `auto-speech`, which choose the AKOÚŌ route
+  from the audio. Opt-in; tried on retained audio only.
+
 ## 0.13.0, 1 December 2026: Khipu - Centaur Listening System, and Khipu Remote
 
 The first public release. 0.12.0 was never released on its own; its work (Khipu Remote, arrivals

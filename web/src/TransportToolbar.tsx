@@ -60,18 +60,23 @@ export function TransportToolbar({
   }
   useEffect(() => {
     let closed = false;
-    const read = () =>
-      api("state")
+    const read = () => {
+      // A hidden tab reads nothing, and reads again as soon as it is shown.
+      if (document.visibilityState === "hidden") return;
+      void api("state")
         .then((v) => {
           if (!closed) setState(v);
         })
         .catch((e) => {
           if (!closed) setMessage(e.message);
         });
-    void read();
+    };
+    read();
     const timer = setInterval(read, 2000);
+    document.addEventListener("visibilitychange", read);
     return () => {
       closed = true;
+      document.removeEventListener("visibilitychange", read);
       clearInterval(timer);
     };
   }, []);

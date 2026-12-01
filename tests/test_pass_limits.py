@@ -24,9 +24,13 @@ def owner(calls, *, bounds=True):
         calls.append((path, body))
         if path == "/listening/options":
             return dict(
-                models=[dict(id="thinking", available=True)],
-                route_presets=[dict(id="basic", enabled_by_default=True, moss_passes=["caption"])],
-                controls=dict(modes=["corpus-listening"]),
+                models=[dict(id="thinking", available=True), dict(id="instruct", available=True)],
+                route_presets=[
+                    dict(id="basic", enabled_by_default=True, moss_passes=["caption"]),
+                    dict(id="auto", enabled_by_default=True, moss_passes=["caption"]),
+                    dict(id="auto-speech", enabled_by_default=True, moss_passes=["caption"]),
+                ],
+                controls=dict(modes=["corpus-listening", "transcribe"]),
                 **(
                     {"pass_limits": {"max_new_tokens": [16, 4096], "thinking_budget": [0, 4096]}}
                     if bounds
@@ -42,15 +46,17 @@ def owner(calls, *, bounds=True):
 
 def selection(**limits):
     return listening.Selection.model_validate(
-        dict(
-            kind="file",
-            ref="/uploaded/tone.wav",
-            label="tone.wav",
-            model_id="thinking",
-            listening_mode="corpus-listening",
-            seconds=1,
+        {
+            **dict(
+                kind="file",
+                ref="/uploaded/tone.wav",
+                label="tone.wav",
+                model_id="thinking",
+                listening_mode="corpus-listening",
+                seconds=1,
+            ),
             **limits,
-        )
+        }
     )
 
 
@@ -101,3 +107,28 @@ def test_an_unbounded_selection_keeps_the_identity_it_had():
     bounded = selection_identity(**base, max_new_tokens=768, thinking_budget=512)
     assert bounded["sha256"] != before["sha256"]
     assert bounded["identity"]["max_new_tokens"] == 768
+
+
+def test_a_listening_that_sets_no_bound_gets_the_measured_ceilings(monkeypatch):
+    (body,) = listened(monkeypatch, selection(model_id="instruct"))
+    assert body["max_new_tokens"] == 640 and "thinking_budget" not in body
+    (informed,) = listened(monkeypatch, selection(model_id="instruct", context_refs=["akousma:1"]))
+    assert informed["max_new_tokens"] == 512
+    (thinking,) = listened(monkeypatch, selection())
+    assert (thinking["max_new_tokens"], thinking["thinking_budget"]) == (768, 512)
+    # A bound asked for is the bound sent; speech is left to Oída's recipes.
+    (asked,) = listened(monkeypatch, selection(model_id="instruct", max_new_tokens=900))
+    assert asked["max_new_tokens"] == 900
+    (speech,) = listened(monkeypatch, selection(model_id="instruct", listening_mode="transcribe"))
+    assert "max_new_tokens" not in speech
+    monkeypatch.setenv("KHIPU_CALIBRATED_PASS_LIMITS", "0")
+    (off,) = listened(monkeypatch, selection(model_id="instruct"))
+    assert "max_new_tokens" not in off
+
+
+def test_an_auto_route_asks_oida_to_decide_and_speech_keeps_the_recipes_limits(monkeypatch):
+    (plain,) = listened(monkeypatch, selection(model_id="instruct", route_preset="auto"))
+    assert plain["route_preset"] == "auto" and plain["max_new_tokens"] == 640
+    # "auto-speech" lets the audio choose the speech route, whose transcripts grow with the window.
+    (speech,) = listened(monkeypatch, selection(model_id="instruct", route_preset="auto-speech"))
+    assert speech["route_preset"] == "auto-speech" and "max_new_tokens" not in speech

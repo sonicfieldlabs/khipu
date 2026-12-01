@@ -14,7 +14,7 @@ telar = "khipu.server:main"
 listeningstackweb = "khipu.server:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.28", "httpx2>=2.12,<3", "jsonschema>=4.22", "ruff>=0.15"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "httpx>=0.28", "httpx2>=2.12,<3", "jsonschema>=4.22", "ruff>=0.15"]
 build = ["hatchling"]
 
 [tool.uv.sources]

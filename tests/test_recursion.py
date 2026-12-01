@@ -257,3 +257,23 @@ def test_a_decision_is_bound_to_the_workspace_and_the_generation_it_runs_under(w
         context = item["request"]["context"]
         assert context["owner_generation"] == "gen-now"
         assert context["workspace_id"] == "ws_fixture"
+
+
+def test_a_decision_is_read_soon_and_then_less_often():
+    from khipu.recursion import ask
+
+    reads, pauses = [], []
+
+    def call(owner, path, payload=None, **kwargs):
+        reads.append(path)
+        done = len(reads) > 6
+        return (
+            {"status": "complete" if done else "running", "result": {"ok": True}}
+            if done
+            else {"status": "running"}
+        )
+
+    assert ask(call, {"request_id": "rq"}, poll=0.5, sleep=pauses.append) == {"ok": True}
+    # The first pause is a tenth of a second; they grow and never pass the ceiling.
+    assert pauses[0] == 0.1 and pauses == sorted(pauses) and max(pauses) <= 0.5
+    assert pauses[-1] == 0.5

@@ -214,6 +214,38 @@ class Selection(BaseModel):
         return self
 
 
+#: Ceilings on new tokens a model pass may write when a listening sets none, measured on 873
+#: retained MOSS-Audio-4B passes (28 October 2026 and its rehearsals): of the 700 that ended by
+#: themselves, 99.6 % wrote fewer than 640 tokens, and every informed return fewer than 512; the
+#: 173 that ran to the recipes' 1,024 tokens took 9.1 hours. Speech is left to the recipes, since a
+#: transcript grows with the window. `KHIPU_CALIBRATED_PASS_LIMITS=0` turns them off.
+CALIBRATED_PASS_LIMITS = {
+    "first": {"max_new_tokens": 640},
+    "informed": {"max_new_tokens": 512},
+    "thinking": {"max_new_tokens": 768, "thinking_budget": 512},
+}
+_SPEECH_ROUTES = {"voice", "deep"}
+_SPEECH_MODES = {"transcribe", "speech", "voice-speech-listening"}
+
+
+def calibrated_pass_limits(req) -> dict | None:
+    """The calibrated ceilings for a listening that sets none, or None where they do not apply."""
+    import os
+
+    if os.environ.get("KHIPU_CALIBRATED_PASS_LIMITS", "1") == "0":
+        return None
+    if req.route_preset in _SPEECH_ROUTES or (req.listening_mode or "") in _SPEECH_MODES:
+        return None
+    if req.route_preset == "auto-speech":
+        return None  # Oída's audio decision may choose the speech route
+    model = str(
+        req.model_id or (req.audio_model.model_dump() if req.audio_model is not None else "")
+    ).lower()
+    if "thinking" in model:
+        return dict(CALIBRATED_PASS_LIMITS["thinking"])
+    return dict(CALIBRATED_PASS_LIMITS["informed" if req.context_refs else "first"])
+
+
 def prepare_relistening(source, policy, controls):
     """Resolve the model for the whole initial/comparative sequence before capture."""
     if source.kind == "cosmic":
@@ -447,6 +479,12 @@ def build_router(origins):
                     "This Oída does not bound a listening's passes; update it or send no limits",
                 )
             settings.update(limits)
+        calibrated = None
+        if not limits and isinstance(controls.get("pass_limits"), dict):
+            # No bound was asked for: the measured ceilings apply, and the result says so.
+            calibrated = calibrated_pass_limits(req)
+            if calibrated:
+                settings.update(calibrated)
         circuit = DECLARED_CIRCUIT.get()
         if circuit is not None:
             settings["declared_circuit"] = circuit
@@ -691,6 +729,7 @@ def build_router(origins):
             selection=settings,
             result=result,
             effective_retention=effective_retention,
+            **({"pass_limits": dict(calibrated, source="khipu-calibrated")} if calibrated else {}),
             **({"window_lease": window_lease} if window_lease else {}),
             window=dict(
                 requested_seconds=requested_seconds,

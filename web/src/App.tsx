@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { HistoryPage } from "./HistoryPage";
 import { subscribeTheme } from "./theme";
 import { PlaybackSession } from "./PlaybackSession";
 import { stationUI } from "./features";
@@ -9,6 +8,10 @@ import { isStackPath, sectionForHash, sectionFromPath } from "./stackSections";
 import { Icon } from "./icons";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
 const Dashboard = lazy(() => import("./Dashboard"));
+// History is opened from links and cached pages; it loads with them, not with every view.
+const HistoryPage = lazy(() =>
+  import("./HistoryPage").then((m) => ({ default: m.HistoryPage })),
+);
 const MonitorPage = lazy(() => import("./MonitorPage"));
 const Observatory = lazy(() => import("./ObservatoryPage"));
 // The page's stylesheet loads with it; tests import StationPage without it.

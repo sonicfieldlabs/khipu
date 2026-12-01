@@ -599,6 +599,9 @@ class RunService:
 
     def poll(self, getter, terminal, seconds=900):
         deadline = time.monotonic() + seconds
+        # Read soon, then less often: a short job is seen settled within a tenth of a second, a
+        # long one is read about once a second, as before.
+        pause = 0.1
         while time.monotonic() < deadline:
             value = getter()
             if value and (value.get("metrics") or {}).get("execution_state") in {
@@ -611,7 +614,8 @@ class RunService:
             if value and value.get("status") in terminal and settled_job(value):
                 return value
             # An admitted owner action finishes before a stop takes effect.
-            time.sleep(1)
+            time.sleep(pause)
+            pause = min(1.0, pause * 1.6)
         raise TimeoutError(
             "Owner operation is still unconfirmed. Inspect its retained job before starting another run."
         )
