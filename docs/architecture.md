@@ -882,7 +882,7 @@ does not measure the original.
 
 ### 8.3 Managed cloud candidates
 
-The M0–M7 model-listening work added strict application contracts, per-request
+Khipu's model-listening contracts add strict application contracts, per-request
 selectors, re-listening rows, a conservative budget ledger, and guarded
 provider adapters. The current catalog includes rows for:
 

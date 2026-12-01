@@ -64,9 +64,9 @@ Replay for History) are in `../StationPage.tsx`.
   names that are ids with no break in them. On 29 September 2026 `.station .toggle` also resets
   `min-height` and `padding`, which the same global rule had set, so a Signals switch is 36×20
   again rather than a 36×42 block (audit of 29 September 2026, K-06). The reader keeps its own stylesheet.
-  With DESIGN.md's tokens (U2, 29 September 2026) `--font-serif` maps to Khipu's sans, since Khipu
+  With DESIGN.md's tokens (29 September 2026) `--font-serif` maps to Khipu's sans, since Khipu
   uses no serif; the Station's markup and class names are unchanged.
-  With U4 (29 September 2026) each selector is defined once: the two `.station` rules, and
+  Since 29 September 2026 each selector is defined once: the two `.station` rules, and
   Khipu's own later rules for `button.link`, `.panel-foot` and `.play`, are merged into the rules
   they amended, with the same values, so nothing renders differently.
 - An opt-in compact mode for an embedding (25 September 2026, for the reader's reading room). The
@@ -80,10 +80,10 @@ Replay for History) are in `../StationPage.tsx`.
   - `MemoryBrowser` keeps its markup, including its paging line, and leaves density to the
     embedding's stylesheet.
 
-  `station.css` had no compact rules until U7 (below), because the page did not use the mode. Contracts, `reduce`,
+  `station.css` had no compact rules until 29 September 2026 (below), because the page did not use the mode. Contracts, `reduce`,
   `lines` and `compose` are unchanged, and so are the parity fixtures.
 
-- Taken back from the reader's copy (29 September 2026, design plan U7), so that Khipu's Station page
+- Taken back from the reader's copy (29 September 2026), so that Khipu's Station page
   reads like the reader's. The changes were read in the reader's copy, which lists them, and the reader was not changed. Each is opt-in, and Khipu's defaults are unchanged
   (`tests/station-compact.test.tsx`).
   - `panels/ListeningLog.tsx` takes an optional `aside`, set at the right of its header, which now
@@ -118,12 +118,12 @@ Replay for History) are in `../StationPage.tsx`.
   - `audio/peaks.ts` holds `Peaks` and `validatePeaks`, which `audio/playback.ts` re-exports, so a
     reader can admit waveform summaries without importing playback.
 
-- `station.css`, U7 (29 September 2026): the Station's base face is sans, and the position line and
+- `station.css`, 29 September 2026: the Station's base face is sans, and the position line and
   provenance keep mono. Khipu's own rules at the end add the page's layout after the reader's replay
   hero (two rows, compact density, the source switches in the log's header, the lead row and
   primary play button of the transport), with the reader's variable names translated onto Khipu's
   tokens. `--rule` keeps Khipu's hairline where the rows set `--line` to ink.
-- Circuits (N6, 13 November 2026), additive: `text/lines.ts` has a line for
+- Circuits (13 November 2026), additive: `text/lines.ts` has a line for
   `listening.circuit_move`, `signal.station_cooled` and `listening.window_released` (a move word
   it does not know reads as "Circuit move"), and `store/reduce.ts` names a circuit's new window's
   station as the source in use. An older copy skips these kinds; the vendored copies are not
