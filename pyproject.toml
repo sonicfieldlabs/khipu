@@ -1,6 +1,6 @@
 [project]
 name = "sonicfield-khipu"
-version = "0.13.0"
+version = "0.14.0"
 description = "Khipu: local coordination and a cached public reader for the Listening Stack."
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"

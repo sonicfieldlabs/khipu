@@ -52,7 +52,7 @@ from .preparation import (
 from .preparation import canonical as canonical
 from .preparation import envelope_problems as envelope_problems
 
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 PROTOCOL = "2025-06-18"
 AGENT = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 PROPOSAL = "khipu/agent-listening-proposal/v1"

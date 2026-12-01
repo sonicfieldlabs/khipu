@@ -4316,10 +4316,15 @@
   .now-actions,
   .session-actions,
   .line-actions,
-  .relay-address {
+  .relay-address,
+  .audio-decisions-every {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .audio-decisions-every input {
+    flex: 0 1 8ch;
+    min-width: 0;
   }
   .relay-address input {
     flex: 1 1 18ch;
