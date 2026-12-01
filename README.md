@@ -32,7 +32,9 @@ same way, as records that can be read again in the order they were made.
 - **Recursive listening** ([decisions](docs/contracts/decisions/README.md)). In a session with
   recursion on, a decider (a local planner, AKOÚŌ through Oída, or another provider the owner
   admits) chooses the next move among the moves offered, and every candidate and choice is on the
-  record. With recursion off, no model decides.
+  record. With recursion off, no model decides. Optionally, an audio decision model (Oída's
+  route `auto`, with Qwen-Audio-3.1-Jev-Tiny on this computer) hears each excerpt first and
+  chooses its AKOÚŌ route; deciders read what it heard beside the records.
 - **Orders in plain words.** A sentence in Spanish or English is read by the local planner into
   a typed order, which is shown in full; nothing starts until the person confirms it.
 - **Agents** ([agent access](docs/contracts/agent-access/README.md), [MCP server](docs/agent-mcp.md)).
@@ -130,6 +132,11 @@ Stated so Khipu is not read as claiming more than it does.
   exercises nor the examples of orders in words, so recursion with it is refused until it is
   admitted, and a sentence's reading is unqualified. Recursion with AKOÚŌ against a running Oída
   is unqualified.
+- **Audio decisions are tried on a handful of clips.** The audio decision model ran on this kind
+  of computer's GPU and answered speech correctly on every clip it was given and the kind of audio
+  on most; whether its routes make listenings better, and how many model passes they save, is
+  measured per installation before `auto` becomes anyone's default. Its weights are
+  CC BY-NC-SA 4.0 and are never shipped with Khipu.
 - **A decider sees names.** The moves a decider is offered carry file names and station labels.
   With a decider from another provider, those names leave the computer; see
   [decisions](docs/contracts/decisions/README.md).

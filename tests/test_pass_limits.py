@@ -25,7 +25,11 @@ def owner(calls, *, bounds=True):
         if path == "/listening/options":
             return dict(
                 models=[dict(id="thinking", available=True), dict(id="instruct", available=True)],
-                route_presets=[dict(id="basic", enabled_by_default=True, moss_passes=["caption"])],
+                route_presets=[
+                    dict(id="basic", enabled_by_default=True, moss_passes=["caption"]),
+                    dict(id="auto", enabled_by_default=True, moss_passes=["caption"]),
+                    dict(id="auto-speech", enabled_by_default=True, moss_passes=["caption"]),
+                ],
                 controls=dict(modes=["corpus-listening", "transcribe"]),
                 **(
                     {"pass_limits": {"max_new_tokens": [16, 4096], "thinking_budget": [0, 4096]}}
@@ -120,3 +124,11 @@ def test_a_listening_that_sets_no_bound_gets_the_measured_ceilings(monkeypatch):
     monkeypatch.setenv("KHIPU_CALIBRATED_PASS_LIMITS", "0")
     (off,) = listened(monkeypatch, selection(model_id="instruct"))
     assert "max_new_tokens" not in off
+
+
+def test_an_auto_route_asks_oida_to_decide_and_speech_keeps_the_recipes_limits(monkeypatch):
+    (plain,) = listened(monkeypatch, selection(model_id="instruct", route_preset="auto"))
+    assert plain["route_preset"] == "auto" and plain["max_new_tokens"] == 640
+    # "auto-speech" lets the audio choose the speech route, whose transcripts grow with the window.
+    (speech,) = listened(monkeypatch, selection(model_id="instruct", route_preset="auto-speech"))
+    assert speech["route_preset"] == "auto-speech" and "max_new_tokens" not in speech

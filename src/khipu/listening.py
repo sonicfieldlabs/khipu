@@ -236,6 +236,8 @@ def calibrated_pass_limits(req) -> dict | None:
         return None
     if req.route_preset in _SPEECH_ROUTES or (req.listening_mode or "") in _SPEECH_MODES:
         return None
+    if req.route_preset == "auto-speech":
+        return None  # Oída's audio decision may choose the speech route
     model = str(
         req.model_id or (req.audio_model.model_dump() if req.audio_model is not None else "")
     ).lower()
