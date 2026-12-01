@@ -49,8 +49,9 @@ same way, as records that can be read again in the order they were made.
   loops, swarms and [listening circuits](docs/listening-circuit.md); History keeps the retained
   execution evidence and lineage; Observatory reads current activity through visual lenses;
   Monitor holds transport controls, unresolved work and operational diagnostics.
-- **Station** (`/station`), the Listening Station page: a player for what Khipu shares, which
-  replays what it retained and controls nothing ([contracts](docs/contracts/station/README.md)).
+- **Station** (`/station`): Khipu's own Station page, the Listening Station player. It follows
+  what Khipu shares, replays what it retained and controls nothing
+  ([contracts](docs/contracts/station/README.md)).
 - **Eval** (`/eval`) explores retained receipts and runs controlled conformance campaigns,
   reviews and studies without starting inference on browse ([Eval](docs/benchmark-system/README.md)).
 - **Train** (`/train`): local corpus metadata, private sessions, human review and export
