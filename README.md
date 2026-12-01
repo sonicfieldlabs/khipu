@@ -101,7 +101,7 @@ npm run build
 python3 scripts/audit_dist.py    # no home path, private address, token or canary in the build
 uv run --no-sync ruff check src tests scripts
 uv run --no-sync ruff format --check src tests scripts
-uv run --no-sync pytest -q
+uv run --no-sync pytest -q -n auto     # in parallel; drop -n auto to run in one process
 python3 scripts/check_khipu_naming.py
 python3 scripts/check_private_source.py
 ```
