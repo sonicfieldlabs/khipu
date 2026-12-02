@@ -7,10 +7,8 @@ window it hears is one run of Control, named by the session in its ``request_ori
 listening is in History, Monitor and the Station like any other. A run's own bounds apply to the
 run; the session's bounds (its timing, its ceiling, the disk floor) apply to the session.
 
-This version hears with a fixed rotation (recursion off). A window is one listening: the preset
-says how it is heard, and the session turns its reasoning, routing, circuit and generation off,
-so a run never hears more than its window. Recursion and deciders, and the line that lets other
-items in at a boundary, come in later versions; an order that asks for them is refused now.
+A session can run with a fixed rotation or with recursive deciders, and waits its turn on the
+shared line so Khipu hears one thing at a time and gives way at window boundaries.
 
 A stop takes effect at the next boundary. A restart leaves a session that was listening
 ``interrupted``: it is never resumed by itself, and its owner continues or closes it.
@@ -21,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import random
 import shutil
@@ -312,7 +311,9 @@ class SessionService:
                 "CREATE TABLE IF NOT EXISTS decisions "
                 "(id TEXT PRIMARY KEY, session TEXT, step INTEGER, payload TEXT, context TEXT)"
             )
-            db.execute("CREATE INDEX IF NOT EXISTS idx_decisions_session ON decisions(session, step)")
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_decisions_session ON decisions(session, step)"
+            )
             db.execute(
                 "CREATE TABLE IF NOT EXISTS session_files "
                 "(session TEXT, position INTEGER, payload TEXT, PRIMARY KEY (session, position))"
@@ -488,7 +489,9 @@ class SessionService:
             records.update(r[0] for r in rows if r[0])
         return records
 
-    def _recent_records(self, value: dict, *, exclude: str | None = None, limit: int = 8) -> list[str]:
+    def _recent_records(
+        self, value: dict, *, exclude: str | None = None, limit: int = 8
+    ) -> list[str]:
         sid = value.get("id")
         if sid:
             with self.db(immediate=False) as db:
@@ -870,7 +873,11 @@ class SessionService:
 
             provider = rc.provider_of(order.recursion.decider)
             decider_preview = dict(
-                kind="router" if provider == "akouo" else "rules" if provider == "rules" else "reasoner",
+                kind="router"
+                if provider == "akouo"
+                else "rules"
+                if provider == "rules"
+                else "reasoner",
                 provider=provider,
             )
             will_not = [
@@ -925,7 +932,8 @@ class SessionService:
                 id=environment_value("KHIPU_WORKSPACE_ID") or None,
                 slug=environment_value("KHIPU_WORKSPACE_SLUG") or None,
             )
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).debug("sessions._workspace failed (%s)", type(exc).__name__)
             return {}
 
     # -- starting -------------------------------------------------------------------------
@@ -1442,7 +1450,12 @@ class SessionService:
                 if not allowed:
                     try:
                         held = self.control.call("akousmata", "/api/records/" + r)
-                    except Exception:
+                    except Exception as exc:
+                        logging.getLogger(__name__).debug(
+                            "sessions: skipping unreadable akousmata record %s (%s)",
+                            r,
+                            type(exc).__name__,
+                        )
                         continue
                     if is_persons_account((held or {}).get("record")):
                         continue
@@ -1517,9 +1530,7 @@ class SessionService:
             rc.apply(value, chosen, files)
             provider = (result or {}).get("provider_id") or ("akouo" if tried else wanted)
             fallback_from = (
-                tried[0]["provider"]
-                if tried
-                else (wanted if provider != wanted else None)
+                tried[0]["provider"] if tried else (wanted if provider != wanted else None)
             )
             decider = dict(
                 kind="router" if provider == "akouo" else "rules" if provider == "rules" else "reasoner",
@@ -1924,8 +1935,10 @@ class SessionService:
                                         until=self.clock() + 3600)  # fmt: skip
             else:
                 arrivals.program_ends(identifier, value["id"])
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).debug(
+                "sessions: arrival program hook failed (%s)", type(exc).__name__
+            )
 
     def _window_options(self, value, selection):
         from .run_contracts import RunOptions
@@ -2012,16 +2025,16 @@ class SessionService:
         origin["session"] = value["id"]
         rec = (value.get("order") or {}).get("recursion") or {}
         window_lease = None
-        if selection.get("relisten") and selection.get("lease_id") and selection.get("lease_sha256"):
+        if (
+            selection.get("relisten")
+            and selection.get("lease_id")
+            and selection.get("lease_sha256")
+        ):
             window_lease = {
                 "id": selection["lease_id"],
                 "sha256": selection["lease_sha256"],
             }
-        elif (
-            selection["kind"] == "radio"
-            and rec.get("enabled")
-            and rec.get("lease_seconds")
-        ):
+        elif selection["kind"] == "radio" and rec.get("enabled") and rec.get("lease_seconds"):
             window_lease = {"seconds": float(rec["lease_seconds"])}
         start_kwargs = dict(
             owner=value["id"],
@@ -2057,9 +2070,7 @@ class SessionService:
         ceilings = self.ceilings()
         elapsed = max(
             0.0,
-            self.clock()
-            - value["started_epoch"]
-            - float(value.get("yielded_seconds") or 0.0),
+            self.clock() - value["started_epoch"] - float(value.get("yielded_seconds") or 0.0),
         )
         if live["stop"].is_set():
             said = {
@@ -2095,9 +2106,7 @@ class SessionService:
                 hours.append(given)
         elapsed = max(
             0.0,
-            self.clock()
-            - value["started_epoch"]
-            - float(value.get("yielded_seconds") or 0.0),
+            self.clock() - value["started_epoch"] - float(value.get("yielded_seconds") or 0.0),
         )
         return min(hours) * 3600 - elapsed
 

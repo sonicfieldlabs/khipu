@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import random
 import time
 from datetime import UTC, datetime
@@ -174,9 +175,7 @@ def candidates(
                              if k.startswith("radio:")},
                  "totals": memory.get("totals") or {}}  # fmt: skip
         labels = {s["key"]: s["label"] for s in slots if s["kind"] == "radio"}
-        for index, other in enumerate(
-            order_stations(keyed, stations, key, rules, zones=zones)[:3]
-        ):
+        for index, other in enumerate(order_stations(keyed, stations, key, rules, zones=zones)[:3]):
             offered.append(dict(id=f"station_{index}", action="switch_source",
                                 description=f"Listen to {labels.get(other, other)}"[:240],
                                 arguments=dict(source_key=other, source_kind="radio")))  # fmt: skip
@@ -188,17 +187,19 @@ def candidates(
             picks = _relisten_modes(modes, used_on_lease, preferred_modes)
             if picks:
                 for n, mode in enumerate(picks):
-                    offered.append(dict(
-                        id=f"relisten_{n}",
-                        action="relisten",
-                        description=f"The held live window again, heard as {mode}"[:240],
-                        arguments=dict(
-                            source_key=key,
-                            listening_mode=mode,
-                            lease_id=lease["id"],
-                            lease_sha256=lease["sha256"],
-                        ),
-                    ))
+                    offered.append(
+                        dict(
+                            id=f"relisten_{n}",
+                            action="relisten",
+                            description=f"The held live window again, heard as {mode}"[:240],
+                            arguments=dict(
+                                source_key=key,
+                                listening_mode=mode,
+                                lease_id=lease["id"],
+                                lease_sha256=lease["sha256"],
+                            ),
+                        )
+                    )
             else:
                 not_offered.append(
                     dict(
@@ -296,9 +297,7 @@ def apply(value: dict, chosen: dict, files: list[dict]) -> None:
     arguments = chosen["arguments"]
     kind = arguments.get("source_kind")
     if chosen["action"] == "relisten":
-        forced = dict(
-            ref=arguments["source_key"], listening_mode=arguments["listening_mode"]
-        )
+        forced = dict(ref=arguments["source_key"], listening_mode=arguments["listening_mode"])
         if arguments.get("lease_id") and arguments.get("lease_sha256"):
             forced["lease_id"] = arguments["lease_id"]
             forced["lease_sha256"] = arguments["lease_sha256"]
@@ -406,8 +405,10 @@ def ask(call, request: dict, *, deadline_seconds: float = 120, poll=0.5, sleep=t
                     {},
                     timeout=10,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug(
+                    "recursion: cancel request failed (%s)", type(exc).__name__
+                )
         raise
 
 
