@@ -720,6 +720,16 @@ export default function ObservatoryPage() {
     () => withEvidence(rawWorld, evidenceData),
     [rawWorld, evidenceData],
   );
+  const lensTotals = useMemo(
+    () =>
+      Object.fromEntries(
+        lenses.map((l) => [
+          l.id,
+          world ? visibleWorld(world, l.id, selected, interpretation).total : 0,
+        ]),
+      ) as Record<Lens, number>,
+    [world, selected, interpretation],
+  );
   const view = useMemo(
     () => (world ? visibleWorld(world, lens, selected, interpretation) : null),
     [world, lens, selected, interpretation],
@@ -852,13 +862,7 @@ export default function ObservatoryPage() {
                   }}
                   aria-checked={lens === l.id}
                 >
-                  {l.label}{" "}
-                  <span>
-                    {world
-                      ? visibleWorld(world, l.id, selected, interpretation)
-                          .total
-                      : 0}
-                  </span>
+                  {l.label} <span>{lensTotals[l.id] ?? 0}</span>
                 </button>
               ))}
             </div>
@@ -957,24 +961,20 @@ export default function ObservatoryPage() {
                         <tr
                           key={n.id}
                           data-selected={focused}
-                          tabIndex={0}
-                          role="button"
-                          aria-pressed={focused}
                           onClick={() => choose(n.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              choose(n.id);
-                            }
-                          }}
                         >
                           <td>
                             <strong>{kindNames[n.kind]}</strong>
                           </td>
                           <td>
                             <button
+                              type="button"
                               className="link-button"
-                              onClick={() => choose(n.id)}
+                              aria-pressed={focused}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                choose(n.id);
+                              }}
                             >
                               {short(n.label, 80)}
                             </button>

@@ -57,11 +57,24 @@ function Records({ identifier }: { identifier: string }) {
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 15000);
+    const timer = setInterval(() => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        void load();
+    }, 15000);
+    const onVis = () => {
+      if (document.visibilityState !== "hidden") void load();
+    };
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", onVis);
     return () => {
       current?.abort();
       clearInterval(timer);
       clearTimeout(lease);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", onVis);
     };
   }, [identifier, kind, offset]);
   return (

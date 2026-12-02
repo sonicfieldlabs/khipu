@@ -105,7 +105,16 @@ export function routeFromHash(hash = location.hash): { tab: Tab; run: string } {
   // The Queue tab became the Line (DESIGN.md §13.6); its old address still opens it.
   const name = given === "queue" ? "line" : given;
   const tab = TABS.some(([known]) => known === name) ? (name as Tab) : "now";
-  return { tab, run: tab === "runs" ? decodeURIComponent(rest.join("/")) : "" };
+  const raw = rest.join("/");
+  let run = "";
+  if (tab === "runs") {
+    try {
+      run = decodeURIComponent(raw);
+    } catch {
+      run = raw;
+    }
+  }
+  return { tab, run };
 }
 
 /** The home-screen shortcut: a manifest, an icon and a full-screen start, for this page only. */
@@ -368,7 +377,11 @@ export function NowScreen({
               }
             />
           </div>
-          <SteerProgram program={brief.program} refresh={refresh} />
+          <SteerProgram
+            key={brief.program.id}
+            program={brief.program}
+            refresh={refresh}
+          />
         </article>
       )}
       {!live && <p className="remote-line">Nothing is listening now.</p>}
@@ -926,6 +939,7 @@ function SendScreen({
     try {
       setDelivery({ step: "checking" });
       const sha256 = item.sha256 ?? (await digestOf(item.blob));
+      if (current.signal.aborted) return;
       if (item.sha256 === null) setItem({ ...item, sha256 });
       // Marked sent before the bytes go: if the answer never arrives, opening the page again
       // sends it once more with the same key and the same sheet.
@@ -936,6 +950,7 @@ function SendScreen({
           state: "sent",
           error: undefined,
         });
+      if (current.signal.aborted) return;
       setDelivery({ step: "sending", sent: 0, total: item.blob.size });
       const arrival = await sendArrival(item.blob, sheet, item.key, {
         sha256,
@@ -1053,6 +1068,7 @@ function SendScreen({
             <span>Sound file</span>
             <input
               type="file"
+              disabled={moving || recording}
               accept="audio/*,.wav,.flac,.mp3,.m4a,.aac,.aiff,.caf,.ogg,.webm"
               onChange={(event) => choose(event.target.files?.[0] ?? null)}
             />
@@ -1207,21 +1223,32 @@ function SendScreen({
 }
 
 /** The whole line, with "Next" and "Remove" (DESIGN.md §13.6). */
-function RemoteLine() {
+function RemoteLine({ onCount }: { onCount?: (count: number) => void }) {
   const { line, error, refresh } = useLine(5000);
+  useEffect(() => {
+    if (line) onCount?.(line.waiting.length + line.yielded.length);
+  }, [line, onCount]);
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (!line) return <Notice>Reading the line…</Notice>;
   return <LineList line={line} onChanged={refresh} />;
 }
 
 /** On Now: what is heard, the session's sources, and "Skip this audio". */
-function RemoteListening() {
+function RemoteListening({ onCount }: { onCount?: (count: number) => void }) {
   const { line, session, refresh } = useLine(5000);
+  useEffect(() => {
+    if (line) onCount?.(line.waiting.length + line.yielded.length);
+  }, [line, onCount]);
   if (!line) return null;
   return (
     <section className="remote-card" aria-label="Heard now">
       <h2 className="micro-label">Heard now</h2>
-      <Listening line={line} session={session} onChanged={refresh} />
+      <Listening
+        line={line}
+        session={session}
+        onChanged={refresh}
+        sessionsHref="#session"
+      />
       {session && (
         <p className="remote-meta">{orderSummary(session.order)[0][1]}</p>
       )}
@@ -1233,15 +1260,16 @@ function QueueScreen({
   queue,
   queueError,
   refreshQueue,
+  onLineCount,
 }: {
   queue: QueueListing | null;
   queueError: string;
   refreshQueue: () => void;
+  onLineCount?: (count: number) => void;
 }) {
   const action = useAction();
-  const [attempt, setAttempt] = useState(0);
   const arrivals = usePrivateRead({
-    key: `remote-arrivals:${attempt}`,
+    key: "remote-arrivals",
     load: readArrivals,
     interval: 10000,
   });
@@ -1250,14 +1278,14 @@ function QueueScreen({
   const [placed, setPlaced] = useState("");
   const refresh = () => {
     refreshQueue();
-    setAttempt((n) => n + 1);
+    arrivals.refresh();
   };
   return (
     <section aria-labelledby="remote-queue" className="remote-screen">
       <h1 id="remote-queue" className="remote-title">
         Line
       </h1>
-      <RemoteLine />
+      <RemoteLine onCount={onLineCount} />
       <h2 className="micro-label">Put a sound in the line</h2>
       {queueError && <Notice tone="bad">{queueError}</Notice>}
       {!queue && !queueError && <Notice>Reading the queue…</Notice>}
@@ -1426,7 +1454,9 @@ function QueueScreen({
                       longer if it is listened to again.
                     </p>
                   )}
-                {noted === arrival.id && <ArrivalNote arrival={arrival} />}
+                {noted === arrival.id && (
+                  <ArrivalNote arrival={arrival} onChanged={refresh} />
+                )}
                 {opened === arrival.id && queue && (
                   <OrderControls
                     presets={queue.presets}
@@ -1676,7 +1706,9 @@ function ArrivalTreatment({ id }: { id: string }) {
         .join(" · ")
     : "";
   const place = declared.location;
-  const note = <ArrivalNote arrival={arrival.value!} />;
+  const note = (
+    <ArrivalNote arrival={arrival.value!} onChanged={arrival.refresh} />
+  );
   if (!treatment && !format && !declared.device_label && !place) return note;
   return (
     <>
@@ -2174,14 +2206,34 @@ export default function RemotePage({
     load: readBrief,
     interval: briefInterval,
   });
-  const [queueAttempt, setQueueAttempt] = useState(0);
+  const [lastBrief, setLastBrief] = useState<Brief | null>(null);
+  const [lineBadge, setLineBadge] = useState(0);
+  useEffect(() => {
+    if (brief.value) setLastBrief(brief.value);
+  }, [brief.value]);
+  useEffect(() => {
+    const clear = () => {
+      setLastBrief(null);
+      setLineBadge(0);
+    };
+    const onVis = () => {
+      if (document.visibilityState === "hidden") setLastBrief(null);
+    };
+    window.addEventListener("khipu-workspace-change", clear);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("khipu-workspace-change", clear);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
   const queue = usePrivateRead({
-    key: `remote-queue:${queueAttempt}`,
+    key: "remote-queue",
     load: readQueue,
     enabled: tab === "send" || tab === "line",
     interval: 5000,
   });
-  const value = brief.value;
+  const value = brief.value ?? (brief.error ? lastBrief : null);
+  const lineCount = Math.max(value?.queue.queued ?? 0, lineBadge);
   // Takes kept on this phone are sent again, with their first keys, when the page opens and
   // whenever it is shown again (the phone unlocked, the app came back).
   const [kept, setKept] = useState<KeptCount | null>(null);
@@ -2209,6 +2261,8 @@ export default function RemotePage({
         {value && (
           <span
             className="remote-dot"
+            role="img"
+            aria-label={transportText(value)}
             data-tone={
               value.transport.needs_review
                 ? "bad"
@@ -2260,7 +2314,7 @@ export default function RemotePage({
               open={open}
               kept={kept}
             />
-            <RemoteListening />
+            <RemoteListening onCount={setLineBadge} />
           </>
         ) : tab === "session" ? (
           <section aria-labelledby="remote-session" className="remote-screen">
@@ -2277,8 +2331,9 @@ export default function RemotePage({
           <QueueScreen
             queue={queue.value}
             queueError={queue.error?.message ?? ""}
+            onLineCount={setLineBadge}
             refreshQueue={() => {
-              setQueueAttempt((n) => n + 1);
+              queue.refresh();
               brief.refresh();
             }}
           />
@@ -2306,9 +2361,7 @@ export default function RemotePage({
             onClick={() => open(name)}
           >
             {label}
-            {name === "line" && value?.queue.queued
-              ? ` (${value.queue.queued})`
-              : ""}
+            {name === "line" && lineCount ? ` (${lineCount})` : ""}
             {name === "send" && sendActivity && tab !== "send"
               ? ` (${sendActivity})`
               : ""}

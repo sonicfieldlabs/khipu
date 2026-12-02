@@ -40,6 +40,11 @@ export class DisclosureSession {
     this.invalidate();
     void this.poll();
   }
+  resume() {
+    if (this.stopped) return;
+    clearTimeout(this.timer);
+    void this.poll();
+  }
   stop() {
     this.stopped = true;
     clearTimeout(this.timer);
@@ -52,7 +57,6 @@ export class DisclosureSession {
       document.visibilityState === "hidden"
     ) {
       this.invalidate();
-      this.timer = setTimeout(() => void this.poll(), 2000);
       return;
     }
     const controller = new AbortController();
@@ -110,13 +114,14 @@ export function useDisclosure(
   );
   useEffect(() => {
     if (!active) return;
-    const hide = () => {
+    const onVisibility = () => {
       if (document.visibilityState === "hidden") session.invalidate();
+      else session.resume();
     };
-    document.addEventListener("visibilitychange", hide);
+    document.addEventListener("visibilitychange", onVisibility);
     session.start();
     return () => {
-      document.removeEventListener("visibilitychange", hide);
+      document.removeEventListener("visibilitychange", onVisibility);
       session.stop();
     };
   }, [session, active]);

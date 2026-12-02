@@ -105,11 +105,15 @@ export default function WorkspacesPage() {
       restoreDraftGuard.current = null;
     };
   }, [restarting]);
-  const act = async (path: string, method: "POST" | "PUT", body?: unknown) => {
+  const act = async (
+    path: string,
+    method: "POST" | "PUT",
+    body?: unknown,
+  ): Promise<boolean> => {
     const rollback = /\/(open|restart)$/.test(path)
       ? approveDraftReplacement("Continue replacing this workspace")
       : () => {};
-    if (!rollback) return;
+    if (!rollback) return false;
     setError("");
     setMessage("");
     try {
@@ -126,21 +130,24 @@ export default function WorkspacesPage() {
         setRestarting(true);
       } else rollback();
       await load();
+      return true;
     } catch (e) {
       rollback();
       setError((e as Error).message);
+      return false;
     }
   };
-  const create = (event: FormEvent<HTMLFormElement>) => {
+  const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void act("/api/owner/workspaces", "POST", {
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const ok = await act("/api/owner/workspaces", "POST", {
       slug: data.get("slug"),
       name: data.get("name"),
       kind: "project",
       description: data.get("description"),
     });
-    event.currentTarget.reset();
+    if (ok) form.reset();
   };
   const activeWorkspace = listing?.workspaces.find(
     (workspace) => workspace.id === listing.active_id,

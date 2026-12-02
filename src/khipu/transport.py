@@ -519,7 +519,7 @@ class Transport:
         running = sessions.running()
         item = self.queue.peek()
         if running:
-            if item and (running["background"] or item.get("next")):
+            if item and (running["background"] or running.get("resting") or item.get("next")):
                 sessions.request_yield(running["id"], "an item of the line")
             return
         yielded = sessions.yielded()

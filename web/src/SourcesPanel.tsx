@@ -8,8 +8,8 @@ import { usePrivateRead } from "./usePrivateRead";
 import { AudioJukebox, type AudioLibraryState } from "./AudioLibrary";
 import { SourceDial, sourceModes } from "./SourceDial";
 import { useEffect, useRef, useState } from "react";
-import { readBounded } from "./bundle";
-import { captureKeepaliveCleanup, scoped } from "./api";
+import { captureKeepaliveCleanup, requestBytes, scoped } from "./api";
+import { usePanelActive } from "./PanelActivity";
 import type { Signal, Station } from "./catalog";
 import {
   type ListeningSource,
@@ -510,12 +510,23 @@ function Cosmic({
     lastReset.current = reset;
     setSelected([]);
   }, [reset]);
+  const panelActive = usePanelActive();
+  const [pageVisible, setPageVisible] = useState(
+    () =>
+      typeof document === "undefined" || document.visibilityState !== "hidden",
+  );
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const sync = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
   useEffect(() => {
     setObserved([]);
     setHistory({});
     setError("");
     setRefreshed("");
-    if (!ids) {
+    if (!ids || !panelActive || !pageVisible) {
       setBusy(false);
       return;
     }
@@ -582,7 +593,7 @@ function Cosmic({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [ids, mode, attempt]);
+  }, [ids, mode, attempt, panelActive, pageVisible]);
   return (
     <article className="source-card source-cosmic">
       <div className="source-card-heading">
@@ -722,14 +733,17 @@ function Cosmic({
               <div className="signal-reading" key={meta.id}>
                 <h4>{meta.label}</h4>
                 <p className="signal-value">
-                  {valid
-                    ? (access === "normalized"
-                        ? (s!.normalized ?? NaN)
-                        : s!.value!
-                      ).toLocaleString(undefined, {
-                        maximumFractionDigits: 5,
-                      })
-                    : "—"}{" "}
+                  {(() => {
+                    const reading =
+                      access === "normalized" ? s?.normalized : s?.value;
+                    return valid &&
+                      typeof reading === "number" &&
+                      Number.isFinite(reading)
+                      ? reading.toLocaleString(undefined, {
+                          maximumFractionDigits: 5,
+                        })
+                      : "—";
+                  })()}{" "}
                   <small>
                     {access === "normalized" ? "0–1 control" : meta.unit}
                   </small>
@@ -1014,11 +1028,13 @@ export function Microphone({
             (c) => c.sequence > lastChunk.current,
           );
           for (const chunk of pending.slice(-3)) {
-            const data = await readBounded(
-              await fetch(base + `/mic/${id}/chunks/${chunk.sequence}`, {
+            const data = await requestBytes(
+              base + `/mic/${encodeURIComponent(id)}/chunks/${chunk.sequence}`,
+              {
                 signal: controller.signal,
-              }),
-              16 * 1024 * 1024,
+                limit: 16 * 1024 * 1024,
+                fallback: "Could not read microphone audio chunk",
+              },
             );
             const decoded = await audio.decodeAudioData(
               data.buffer.slice(
@@ -1126,15 +1142,20 @@ export function Microphone({
                 aria-pressed={monitor}
                 onClick={() => {
                   if (monitor) closeMonitor();
-                  else {
+                  else if (!context.current) {
                     const audio = new AudioContext();
                     context.current = audio;
                     void audio
                       .resume()
-                      .then(() => setMonitor(true))
+                      .then(() => {
+                        if (context.current === audio) setMonitor(true);
+                        else void audio.close();
+                      })
                       .catch((e) => {
-                        setError(message(e));
-                        closeMonitor();
+                        if (context.current === audio) {
+                          setError(message(e));
+                          closeMonitor();
+                        } else void audio.close();
                       });
                   }
                 }}
@@ -1468,8 +1489,11 @@ export function SourcesPanel({
   const enabledFiles = files.filter((f) => f.enabled).length;
   // Sources' three views (DESIGN.md §6): Radio and Inputs open the source console at their
   // kind, which still offers every kind; Pools holds the pools and the pool remote.
-  const view: SourcesView =
-    mode === 3 ? "inputs" : poolsView ? "pools" : "radio";
+  const view: SourcesView = poolsView
+    ? "pools"
+    : mode === 3
+      ? "inputs"
+      : "radio";
   const chooseView = (next: SourcesView) => {
     setPoolsView(next === "pools");
     if (next === "radio") setMode(1);
@@ -1558,7 +1582,7 @@ export function SourcesPanel({
                   />
                 </label>
                 {catalog.loaded && !catalog.uploads && (
-                  <p>Connect Oida to upload files to the Mac.</p>
+                  <p>Connect Oída to upload files to the Mac.</p>
                 )}
                 <div className="source-files">
                   {files.map((file) => (

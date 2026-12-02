@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useKhipu } from "./KhipuContext";
+import { listeningModelPatch } from "./khipuSettings";
 import { Toggle } from "./Toggle";
 import { StatusChip } from "./ui";
 import type { RelisteningStep, RelisteningSettings } from "./ReasoningPanel";
@@ -178,6 +179,7 @@ export function RelisteningPanel() {
                         <button
                           type="button"
                           title="Move up"
+                          aria-label={`Move pass ${idx + 1} up`}
                           disabled={idx === 0}
                           onClick={() => moveStep(idx, -1)}
                           className="relistening-tool"
@@ -187,6 +189,7 @@ export function RelisteningPanel() {
                         <button
                           type="button"
                           title="Move down"
+                          aria-label={`Move pass ${idx + 1} down`}
                           disabled={idx === steps.length - 1}
                           onClick={() => moveStep(idx, 1)}
                           className="relistening-tool"
@@ -196,6 +199,7 @@ export function RelisteningPanel() {
                         <button
                           type="button"
                           title="Duplicate"
+                          aria-label={`Duplicate pass ${idx + 1}`}
                           disabled={steps.length >= 7}
                           onClick={() => duplicateStep(idx)}
                           className="relistening-tool"
@@ -205,6 +209,7 @@ export function RelisteningPanel() {
                         <button
                           type="button"
                           title="Remove"
+                          aria-label={`Remove pass ${idx + 1}`}
                           disabled={steps.length <= 1}
                           onClick={() => removeStep(idx)}
                           className="relistening-tool"
@@ -241,7 +246,11 @@ export function RelisteningPanel() {
                           aria-label={`Pass ${idx + 1} model`}
                           value={
                             step.audio_model
-                              ? `audio:${step.audio_model.deployment_id}`
+                              ? (catalog.models.find(
+                                  (m) =>
+                                    m.audio_model?.deployment_id ===
+                                    step.audio_model?.deployment_id,
+                                )?.id ?? "")
                               : step.model_id || ""
                           }
                           onChange={(e) => {
@@ -251,38 +260,27 @@ export function RelisteningPanel() {
                                 model_id: null,
                                 audio_model: null,
                               });
-                            } else if (val.startsWith("audio:")) {
-                              const found = catalog.models.find(
-                                (m) =>
-                                  m.audio_model &&
-                                  `audio:${m.audio_model.deployment_id}` ===
-                                    val,
-                              );
-                              updateStep(idx, {
-                                model_id: null,
-                                audio_model: found?.audio_model || null,
-                              });
                             } else {
-                              updateStep(idx, {
-                                model_id: val,
-                                audio_model: null,
-                              });
+                              const found = catalog.models.find(
+                                (m) => m.id === val,
+                              );
+                              updateStep(
+                                idx,
+                                listeningModelPatch(found ?? { id: val }),
+                              );
                             }
                           }}
                           className="relistening-field"
                         >
                           <option value="">Inherit initial model</option>
                           {catalog.models.map((m) => {
-                            const optVal = m.audio_model
-                              ? `audio:${m.audio_model.deployment_id}`
-                              : m.id;
                             const qualBadge = m.qualification_level
                               ? ` [${m.qualification_level}]`
                               : "";
                             return (
                               <option
-                                key={optVal}
-                                value={optVal}
+                                key={m.id}
+                                value={m.id}
                                 disabled={!m.available}
                               >
                                 {m.name}

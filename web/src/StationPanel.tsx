@@ -31,6 +31,8 @@ export function StationPanel() {
   const [packages, setPackages] = useState<StationPackageRow[]>([]);
   const [session, setSession] = useState("");
   const [withAudio, setWithAudio] = useState(false);
+  const [activeSeconds, setActiveSeconds] = useState("");
+  const [idleSeconds, setIdleSeconds] = useState("");
 
   const loading = useRef<AbortController | null>(null);
   const sessionReadAt = useRef(0);
@@ -51,6 +53,8 @@ export function StationPanel() {
       ]);
       if (controller.signal.aborted) return;
       setValue(settings);
+      setActiveSeconds(String(settings.pacing.projector_active_seconds));
+      setIdleSeconds(String(settings.pacing.projector_idle_seconds));
       setPackages(listing.packages);
       if (index) {
         setSessions(index.sessions);
@@ -74,18 +78,18 @@ export function StationPanel() {
     };
   }, []);
 
-  async function act(work: () => Promise<unknown>, done: string) {
+  async function act(work: () => Promise<string | unknown>, done: string) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await work();
-      setNotice(done);
+      const result = await work();
+      setNotice(typeof result === "string" ? result : done);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
       await reload(true);
+      setBusy(false);
     }
   }
 
@@ -202,15 +206,29 @@ export function StationPanel() {
               type="number"
               min={1}
               max={60}
-              defaultValue={value.pacing.projector_active_seconds}
-              onBlur={(e) =>
-                save({
+              value={activeSeconds}
+              onChange={(e) => setActiveSeconds(e.target.value)}
+              onBlur={() => {
+                const next = Number(activeSeconds);
+                if (
+                  !Number.isFinite(next) ||
+                  next === value.pacing.projector_active_seconds
+                ) {
+                  setActiveSeconds(
+                    String(value.pacing.projector_active_seconds),
+                  );
+                  return;
+                }
+                void save({
                   pacing: {
                     ...value.pacing,
-                    projector_active_seconds: Number(e.target.value),
+                    projector_active_seconds: Math.max(
+                      1,
+                      Math.min(60, Math.round(next)),
+                    ),
                   },
-                })
-              }
+                });
+              }}
             />{" "}
             s
           </label>
@@ -220,15 +238,27 @@ export function StationPanel() {
               type="number"
               min={5}
               max={600}
-              defaultValue={value.pacing.projector_idle_seconds}
-              onBlur={(e) =>
-                save({
+              value={idleSeconds}
+              onChange={(e) => setIdleSeconds(e.target.value)}
+              onBlur={() => {
+                const next = Number(idleSeconds);
+                if (
+                  !Number.isFinite(next) ||
+                  next === value.pacing.projector_idle_seconds
+                ) {
+                  setIdleSeconds(String(value.pacing.projector_idle_seconds));
+                  return;
+                }
+                void save({
                   pacing: {
                     ...value.pacing,
-                    projector_idle_seconds: Number(e.target.value),
+                    projector_idle_seconds: Math.max(
+                      5,
+                      Math.min(600, Math.round(next)),
+                    ),
                   },
-                })
-              }
+                });
+              }}
             />{" "}
             s
           </label>
@@ -305,7 +335,7 @@ export function StationPanel() {
             onClick={() =>
               act(async () => {
                 const made = await exportStationPackage(session, withAudio);
-                setNotice(`Package ${made.name}: ${made.files} files.`);
+                return `Package ${made.name}: ${made.files} files.`;
               }, "Package written and verified.")
             }
           >

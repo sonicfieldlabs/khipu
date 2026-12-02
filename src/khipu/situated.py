@@ -1884,19 +1884,13 @@ class SituatedLoop:
                 "deadline_seconds", 120
             )
             unanswered_reads = 0
+            pause = 0.1
             while routing_job["status"] in {"queued", "running"}:
                 self.check()
                 if time.monotonic() >= routing_deadline:
                     raise ValueError("Routing deadline expired")
-                jitter = (
-                    int(
-                        hashlib.sha256(turn.request["request_id"].encode()).hexdigest()[:4],
-                        16,
-                    )
-                    % 250
-                    / 1000
-                )
-                self.stop.wait((0.75 if routing_job["status"] == "running" else 1.5) + jitter)
+                self.stop.wait(pause)
+                pause = min(0.75 if routing_job["status"] == "running" else 1.5, pause * 1.6)
                 try:
                     routing_job = self.runner.call(
                         "oida",
@@ -2326,6 +2320,7 @@ class SituatedLoop:
             if self.rules["loop"] and turn.step + 1 < self.rules["max_steps"]:
                 return CONTINUE
             return BREAK
+        return BREAK
 
     def select_next(self, turn):
         """Turn the decision into the next source: the same excerpt heard otherwise, another, a branch."""

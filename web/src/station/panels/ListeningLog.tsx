@@ -93,7 +93,7 @@ export function ListeningLog({
       <header className={aside ? "with-aside" : undefined}>
         <div>
           <h2 id="log-title">
-            <span className="panel-number">2.</span>{" "}
+            <span className="panel-number">{compact ? "1." : "2."}</span>{" "}
             {compact ? "Agent Listening" : "Agent listening"}
             {live ? " (live)" : ""}
           </h2>

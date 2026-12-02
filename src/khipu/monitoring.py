@@ -4,8 +4,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from akousma.resource_admission import admission_status
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from .operation_policy import ingress
 from .operations import now, recent, safe_error
 from .programs import plan_summary
 from .source_inputs import owner_request
@@ -50,7 +51,7 @@ def build_router(
         return dict(owners=owners, admission=admission_status())
 
     @router.get("/state")
-    def state():
+    def state(request: Request):
         control = get_control().state(summary=True)
         paths = situated.state(recover=False)["chains"]
         from .disclosure import monitoring_disclosure, without_withheld_paths
@@ -143,11 +144,15 @@ def build_router(
                             reason="A retained analysis receipt records reuse; this is not independent corroboration.",
                         )
                     )
+        is_loopback = ingress(request) == "loopback" or (
+            getattr(request.state, "ingress", None) is None
+            and ((request.client.host if request.client else "") or "") in {"127.0.0.1", "::1", "localhost", "testclient"}
+        )
         result = dict(
             change_stream=dict(
                 contract=CONTRACT, owner="oida", coverage="owner_journal", polling_required=True
             )
-            if "oida" in origins
+            if "oida" in origins and is_loopback
             else None,
             transport=get_transport().state() if get_transport else None,
             checked_at=now(),

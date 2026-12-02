@@ -147,3 +147,42 @@ def current() -> dict:
         closed["reports"] = False
         closed["sessions"]["own_word_hours"] = 0
         return closed
+
+
+def check_run_options(options) -> str | None:
+    """Return a refusal sentence if an agent's run options violate workspace AgentAccess, else None."""
+    access = current()
+    source = options.get("source") if isinstance(options, dict) else getattr(options, "source", None)
+    kind = source.get("kind") if isinstance(source, dict) else getattr(source, "kind", None)
+    ref = str((source.get("ref") if isinstance(source, dict) else getattr(source, "ref", "")) or "")
+    if kind == "radio" and not access["sources"]["radio"]:
+        return "Radio is off for agents in this workspace (switch sources.radio)"
+    if kind == "file" and ref.startswith("folder:") and not access["sources"]["pools"]:
+        return "Pools are off for agents in this workspace (switch sources.pools)"
+    if kind in {"microphone", "browser-microphone", "live_input"} and not access["sources"]["inputs"]:
+        return "The computer's inputs are off for agents in this workspace (switch sources.inputs)"
+    generation = (
+        options.get("generation") if isinstance(options, dict) else getattr(options, "generation", "off")
+    )
+    if generation and generation != "off" and not access["generation"]:
+        return "Generation is off for agents in this workspace (switch generation)"
+    decision = (
+        options.get("decision") if isinstance(options, dict) else getattr(options, "decision", None)
+    )
+    dec_enabled = (
+        bool(decision.get("enabled"))
+        if isinstance(decision, dict)
+        else bool(getattr(decision, "enabled", False))
+    )
+    if dec_enabled:
+        provider_id = (
+            decision.get("provider_id")
+            if isinstance(decision, dict)
+            else getattr(decision, "provider_id", None)
+        )
+        local_providers = {"akouo", "rules", "local_ecology"}
+        switch = "local" if provider_id in local_providers else "external"
+        if not access["deciders"][switch]:
+            label = "Local" if switch == "local" else "Other"
+            return f"{label} deciders are off for agents in this workspace (switch deciders.{switch})"
+    return None

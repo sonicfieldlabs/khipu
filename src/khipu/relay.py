@@ -20,7 +20,6 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
 import threading
 import time
@@ -322,7 +321,9 @@ class Handoffs:
             db.execute("CREATE TABLE IF NOT EXISTS receiver (id INTEGER PRIMARY KEY, payload TEXT)")
 
     def db(self):
-        db = sqlite3.connect(self.root / "relay.sqlite3", timeout=15, isolation_level=None)
+        from .sqlite_util import connect
+
+        db = connect(self.root / "relay.sqlite3", timeout=15, isolation_level=None)
         return _Closing(db)
 
     def get(self, session, part=0):
@@ -413,18 +414,19 @@ class RelayService:
         return self.workspace / "station" / "control" / "sessions.sqlite3"
 
     def _session(self, identifier):
+        from .sqlite_util import readonly
+
         path = self._sessions_db()
         if not path.is_file():
             return None
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
-        try:
+        with readonly(path, timeout=5) as conn:
             row = conn.execute("SELECT payload FROM sessions WHERE id=?", (identifier,)).fetchone()
-        finally:
-            conn.close()
         return json.loads(row[0]) if row else None
 
     def notice(self) -> int:
         """Sessions that closed since the relay was turned on and have no hand-off yet."""
+        from .sqlite_util import readonly
+
         settings = self.settings.read()
         if not settings["enabled"] or not settings["enabled_at"]:
             return 0
@@ -432,13 +434,10 @@ class RelayService:
         if not path.is_file():
             return 0
         since = datetime.fromisoformat(settings["enabled_at"].replace("Z", "+00:00")).timestamp()
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
-        try:
+        with readonly(path, timeout=5) as conn:
             rows = conn.execute(
                 "SELECT payload FROM sessions WHERE updated >= ?", (settings["enabled_at"],)
             ).fetchall()
-        finally:
-            conn.close()
         added = 0
         for (payload,) in rows:
             session = json.loads(payload)
@@ -469,6 +468,8 @@ class RelayService:
     def tick(self) -> list[dict]:
         """Notice closed sessions and try every hand-off that is due. Returns what was tried."""
         with self.lock:
+            if not self.settings.read()["enabled"]:
+                return []
             self.notice()
             tried = []
             moment = self.clock()
@@ -497,6 +498,9 @@ class RelayService:
                 state="handed", receipt=receipt, reason=None, handed_at=now_iso(self.clock())
             )
             self.handoffs.heard_from(dict(at=now_iso(self.clock()), answered=True, reason=None))
+            saved = self._save(value)
+            self.prune()
+            return saved
         except RelayError as exc:
             self._later(value, exc.detail, moment)
         except Exception as exc:  # a defect or a refused publication: said, kept, tried again
@@ -646,7 +650,10 @@ class RelayService:
         if value is not None and value["state"] in {"handed", "private"}:
             raise RelayError(409, f"This session is already {value['state']}")
         if value is not None and value["state"] == "pending":
-            return value
+            value["settings"] = settings
+            value["next_epoch"] = self.clock()
+            value["reason"] = None
+            return self._save(value)
         moment = self.clock()
         fresh = self._open(session, settings)
         if value is not None:
@@ -688,8 +695,12 @@ class RelayService:
             for r in self.handoffs.all(limit=100000)
             if r["state"] == "handed" and r.get("publication")
         ]
+        handed.sort(key=lambda r: r.get("handed_at") or r.get("closed_at") or "", reverse=True)
+        resolved_outbox = outbox.resolve()
         for value in handed[keep:]:
-            shutil.rmtree(outbox / value["publication"], ignore_errors=True)
+            target = (outbox / value["publication"]).resolve()
+            if target.is_relative_to(resolved_outbox) and target != resolved_outbox:
+                shutil.rmtree(target, ignore_errors=True)
 
     # -- the worker ----------------------------------------------------------------------------
 
@@ -756,6 +767,8 @@ def build_router(station_service, *, workspace_context=None, identity=None):
 
     @router.put("/settings")
     async def settings(request: Request):
+        import asyncio
+
         owner_only(request)
         try:
             value = await request.json()
@@ -763,8 +776,11 @@ def build_router(station_service, *, workspace_context=None, identity=None):
             raise HTTPException(400, "Expected JSON") from exc
         if not isinstance(value, dict):
             raise HTTPException(400, "Expected an object")
-        return refusing(
-            service().settings.update, value.get("changes"), value.get("expected_revision")
+        return await asyncio.to_thread(
+            refusing,
+            service().settings.update,
+            value.get("changes"),
+            value.get("expected_revision"),
         )
 
     @router.post("/sessions/{identifier}/hand")

@@ -69,10 +69,21 @@ class Receiver:
             ]
             if missing:
                 return dict(received=True, missing=missing)
+            base = place.resolve()
             for f in manifest["files"]:
-                target = place / f["path"]
+                rel = f.get("path")
+                sha = f.get("sha256")
+                if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+                    raise ValueError("unsafe manifest file path")
+                if not isinstance(sha, str) or not BLOB.fullmatch(sha):
+                    raise ValueError("invalid manifest blob digest")
+                target = (place / rel).resolve()
+                try:
+                    target.relative_to(base)
+                except ValueError as exc:
+                    raise ValueError("unsafe manifest file path") from exc
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes((self.blobs / f["sha256"]).read_bytes())
+                target.write_bytes((self.blobs / sha).read_bytes())
             value = "rcpt_" + hashlib.sha256(key.encode()).hexdigest()[:24]
             receipt.write_text(json.dumps(dict(receipt=value, key=key)))
             return dict(received=True, receipt=value)
@@ -100,8 +111,8 @@ def handler(receiver: Receiver):
 
         def body(self, limit):
             size = int(self.headers.get("Content-Length") or 0)
-            if size > limit:
-                raise ValueError("too large")
+            if size < 0 or size > limit:
+                raise ValueError("invalid or too large")
             return self.rfile.read(size)
 
         def do_POST(self):

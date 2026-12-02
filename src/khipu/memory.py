@@ -51,8 +51,12 @@ def build_router(origins):
         from urllib.parse import quote
 
         value = call("/api/runs/" + quote(session_id, safe=""), response_limit=4 * 1024 * 1024)
-        client = (request.client.host if request.client else "") or ""
-        loopback = client in {"127.0.0.1", "::1", "localhost", "testclient"}
+        marked = getattr(request.state, "ingress", None)
+        if marked is not None:
+            loopback = marked == "loopback"
+        else:
+            client = (request.client.host if request.client else "") or ""
+            loopback = client in {"127.0.0.1", "::1", "localhost", "testclient"}
         return {
             "contract": "khipu/run-memory-view/v1",
             "session_id": session_id,

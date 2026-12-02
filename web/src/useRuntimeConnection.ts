@@ -6,10 +6,17 @@ import { refreshRuntime, RuntimeError, type Runtime } from "./runtime";
 export function useRuntimeConnection() {
   const [state, setState] = useState<{
     value: Runtime | null;
+    lastValue: Runtime | null;
     error: RuntimeError | null;
     checking: boolean;
     lastSuccess: number | null;
-  }>({ value: null, error: null, checking: true, lastSuccess: null });
+  }>({
+    value: null,
+    lastValue: null,
+    error: null,
+    checking: true,
+    lastSuccess: null,
+  });
   const retry = useRef<() => void>(() => {});
   const verify = useRef<() => void>(() => {});
   useEffect(() => {
@@ -33,6 +40,7 @@ export function useRuntimeConnection() {
           failures = 0;
           setState({
             value,
+            lastValue: value,
             error: null,
             checking: false,
             lastSuccess: Date.now(),
@@ -44,6 +52,7 @@ export function useRuntimeConnection() {
           setState((previous) => ({
             ...previous,
             value: null,
+            lastValue: error?.kind === "connection" ? previous.lastValue : null,
             checking: false,
             error,
           }));

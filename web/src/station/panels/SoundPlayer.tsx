@@ -179,7 +179,7 @@ export function SoundPlayer({
     >
       <header>
         <h2 id="player-title">
-          <span className="panel-number">{compact ? "5." : "4."}</span>{" "}
+          <span className="panel-number">4.</span>{" "}
           {compact ? "Agent Audio" : "Sound player"}
         </h2>
         <p>

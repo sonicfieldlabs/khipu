@@ -82,7 +82,7 @@ export function useControlPrograms(
       );
     }
   }, [nodes]);
-  const [window, setWindow] = useState<WindowMode | undefined>(() => {
+  const [windowMode, setWindowMode] = useState<WindowMode | undefined>(() => {
     try {
       return readWindow(
         JSON.parse(readDraft("telar-loop-window-v1") || "null"),
@@ -93,11 +93,11 @@ export function useControlPrograms(
   });
   useEffect(() => {
     try {
-      writeDraft("telar-loop-window-v1", JSON.stringify(window ?? null));
+      writeDraft("telar-loop-window-v1", JSON.stringify(windowMode ?? null));
     } catch {
       /* Saved presets remain available. */
     }
-  }, [window]);
+  }, [windowMode]);
   const [modulation, setModulation] =
     useState<ModulationPlan>(storedModulation);
   useEffect(() => {
@@ -163,10 +163,10 @@ export function useControlPrograms(
       name: kind === "loop" ? `${name} · Loop` : name,
       kind,
       steps,
-      cycles: kind === "loop" ? cycles : 1,
+      cycles: kind === "loop" ? Math.max(1, cycles) : 1,
       limits,
       allow_generation: generate,
-      ...(kind === "loop" && window ? { window } : {}),
+      ...(kind === "loop" && windowMode ? { window: windowMode } : {}),
       modulation:
         modulation.enabled || modulation.routes.length ? modulation : null,
       parent_id: parent,
@@ -240,12 +240,13 @@ export function useControlPrograms(
     setName(value.name);
     setLimits(value.limits);
     setGenerate(value.allow_generation);
-    setWindow(value.window);
+    setWindowMode(value.window);
     setModulation(sanitizeModulation(value.modulation) ?? emptyModulation());
     setParent(value.parent_id || null);
   }
   async function intervene(action: string) {
-    if (!running) return;
+    if (!running || busy) return;
+    setBusy(true);
     setError("");
     try {
       const v = await api(running.id + "/intervene", {
@@ -265,6 +266,8 @@ export function useControlPrograms(
       }
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   const status = (
@@ -289,6 +292,7 @@ export function useControlPrograms(
           </p>
           <div className="control-actions">
             <button
+              disabled={busy}
               onClick={() =>
                 intervene(
                   ["paused", "pausing"].includes(running.status)
@@ -301,7 +305,9 @@ export function useControlPrograms(
                 ? "Resume"
                 : "Pause"}
             </button>
-            <button onClick={() => intervene("stop")}>Stop</button>
+            <button disabled={busy} onClick={() => intervene("stop")}>
+              Stop
+            </button>
             <a
               href={
                 "/history?execution=" + running.plan.kind + ":" + running.id
@@ -481,7 +487,11 @@ export function useControlPrograms(
             min={1}
             max={24}
             value={cycles}
-            onChange={(e) => setCycles(Number(e.target.value))}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              if (Number.isFinite(next))
+                setCycles(Math.max(1, Math.min(24, Math.round(next))));
+            }}
           />
         </label>
       </div>
@@ -509,9 +519,9 @@ export function useControlPrograms(
         ) : null;
       })()}
       <WindowModeControl
-        value={window}
+        value={windowMode}
         onChange={(value) => {
-          setWindow(value);
+          setWindowMode(value);
           setModulation((m) => withWindowRoute(value, m));
         }}
       />
@@ -535,10 +545,13 @@ export function useControlPrograms(
         <summary>Intervene in the active chain or loop</summary>
         <AttentionControls value={attention} onChange={setAttention} />
         <div className="control-actions">
-          <button disabled={!running} onClick={() => intervene("redirect")}>
+          <button
+            disabled={!running || busy}
+            onClick={() => intervene("redirect")}
+          >
             Redirect attention
           </button>
-          <button disabled={!running} onClick={() => intervene("fork")}>
+          <button disabled={!running || busy} onClick={() => intervene("fork")}>
             Fork to Chain
           </button>
         </div>
@@ -565,8 +578,8 @@ export function useControlPrograms(
     apply,
     restoreLoop: (value: any) => {
       setRestoredLoopSteps(value.steps);
-      setCycles(value.cycles);
-      setWindow(value.window);
+      setCycles(Math.max(1, Number(value.cycles) || 1));
+      setWindowMode(value.window);
       setModulation(sanitizeModulation(value.modulation) ?? emptyModulation());
     },
     ...swarm,

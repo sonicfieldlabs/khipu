@@ -98,9 +98,23 @@ export function InscriptionsPanel() {
   const [accountRanges, setAccountRanges] = useState<Record<string, string>>(
     {},
   );
-  const returnId = new URLSearchParams(location.search).get("return");
-  const initialSourceRef = new URLSearchParams(location.search).get("source");
+  const [search, setSearch] = useState(() => location.search);
+  useEffect(() => {
+    const sync = () => setSearch(location.search);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
+  const params = new URLSearchParams(search);
+  const returnId = params.get("return");
+  const initialSourceRef = params.get("source");
   const [retainedRef, setRetainedRef] = useState(initialSourceRef ?? "");
+  useEffect(() => {
+    if (initialSourceRef !== null) setRetainedRef(initialSourceRef);
+  }, [initialSourceRef, returnId]);
   const [contextBasis, setContextBasis] = useState("independent");
   const [accountRefs, setAccountRefs] = useState<string[]>([]);
   const [adoptedStatus, setAdoptedStatus] = useState<

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -15,6 +16,8 @@ from .owners import NoRedirect
 _lock = threading.Lock()
 _expected: dict[str, tuple[str, str, str, str]] = {}
 _workspace = None
+_identity_cache: dict[tuple[str, str, str, str], tuple[float, dict[str, str]]] = {}
+_IDENTITY_TTL_SECONDS = 2.0
 
 
 #: Owners that hold no workspace data and therefore have no workspace binding to
@@ -65,6 +68,7 @@ def configure(origins: dict[str, str], context) -> None:
             ).hexdigest()
     with _lock:
         _workspace = context
+        _identity_cache.clear()
         _expected = (
             {
                 origin.rstrip("/"): (owner, workspace_id, generation, fingerprints.get(owner, ""))
@@ -106,8 +110,16 @@ def admission_headers(origin: str, path: str) -> dict[str, str]:
     if not expected:
         return {}
     if not workspace_ready():
+        with _lock:
+            _identity_cache.clear()
         raise HTTPException(409, "Workspace activation is not verified; owner work is closed")
     owner, workspace_id, generation, expected_binding = expected
+    cache_key = (origin.rstrip("/"), workspace_id, generation, expected_binding)
+    now = time.monotonic()
+    with _lock:
+        cached = _identity_cache.get(cache_key)
+        if cached is not None and now - cached[0] < _IDENTITY_TTL_SECONDS:
+            return dict(cached[1])
     try:
         request = Request(origin.rstrip("/") + "/owner/identity", method="GET")
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=2) as response:
@@ -132,4 +144,7 @@ def admission_headers(origin: str, path: str) -> dict[str, str]:
         raise HTTPException(409, "Owner did not provide a valid workspace binding")
     from .compatibility import workspace_headers
 
-    return workspace_headers(workspace_id, generation, token)
+    headers = workspace_headers(workspace_id, generation, token)
+    with _lock:
+        _identity_cache[cache_key] = (time.monotonic(), dict(headers))
+    return headers

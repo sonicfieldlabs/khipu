@@ -208,6 +208,11 @@ export function usePeaks(
     let refresh: ReturnType<typeof setTimeout> | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      )
+        return;
       const started = Date.now();
       try {
         const signal = AbortSignal.any([
@@ -232,34 +237,53 @@ export function usePeaks(
             reason: error instanceof Error ? error.message : "unavailable",
           });
       } finally {
-        if (backend.id === "khipu" && !controller.signal.aborted)
+        if (
+          backend.id === "khipu" &&
+          !controller.signal.aborted &&
+          (typeof document === "undefined" ||
+            document.visibilityState !== "hidden")
+        )
           refresh = setTimeout(() => void read(), 2000);
       }
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        clearTimeout(refresh);
+        if (backend.id === "khipu") setValue(null);
+      } else if (!controller.signal.aborted) {
+        clearTimeout(refresh);
+        void read();
+      }
+    };
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", onVisibility);
     void read();
     return () => {
       controller.abort();
       clearTimeout(refresh);
       clearTimeout(expiry);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [alias, allowed, wanted, backend]);
   return allowed && wanted ? value : null;
 }
 
-/** True once an element has been on screen; used so off-screen cards ask for nothing. */
+/** True while an element is on screen; used so off-screen cards stop polling peaks. */
 export function useSeen(ref: { current: Element | null }): boolean {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
-    if (seen || !ref.current) return;
+    const node = ref.current;
+    if (!node) return;
     if (typeof IntersectionObserver === "undefined") {
       setSeen(true);
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => entries.some((e) => e.isIntersecting) && setSeen(true),
-    );
-    observer.observe(ref.current);
+    const observer = new IntersectionObserver((entries) => {
+      setSeen(entries.some((e) => e.isIntersecting));
+    });
+    observer.observe(node);
     return () => observer.disconnect();
-  }, [ref, seen]);
+  }, [ref]);
   return seen;
 }

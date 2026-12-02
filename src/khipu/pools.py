@@ -75,11 +75,10 @@ def _path() -> Path:
 
 @contextmanager
 def _db():
+    from .sqlite_util import transaction
+
     path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=10, isolation_level=None)
-    try:
-        db.execute("BEGIN IMMEDIATE")
+    with transaction(path, timeout=10) as db:
         db.execute("CREATE TABLE IF NOT EXISTS pools (id TEXT PRIMARY KEY, payload TEXT)")
         db.execute(
             "CREATE TABLE IF NOT EXISTS members "
@@ -89,14 +88,7 @@ def _db():
             "CREATE TABLE IF NOT EXISTS heard "
             "(ref TEXT PRIMARY KEY, times INTEGER, last_at TEXT, last_record TEXT)"
         )
-        try:
-            yield db
-        except BaseException:
-            db.execute("ROLLBACK")
-            raise
-        db.execute("COMMIT")
-    finally:
-        db.close()
+        yield db
     try:
         path.chmod(0o600)
     except OSError:
@@ -315,15 +307,19 @@ def files(identifier: str, *, folder: str | None = None, limit: int = 100, curso
     return dict(pool=identifier, files=rows, total=len(members), next_cursor=following)
 
 
+_ACTIVE_ARRIVAL_STATES = frozenset({"received", "queued", "listening", "heard", "failed"})
+
+
 def _remote_files(*, limit: int, cursor: int) -> dict:
     from .arrivals import ArrivalError, store
 
+    limit = max(1, min(200, int(limit)))
+    cursor = max(0, int(cursor))
     try:
-        listing = store().list(limit=min(200, cursor + limit))
+        listing = store().list(limit=limit, offset=cursor, states=set(_ACTIVE_ARRIVAL_STATES))
     except ArrivalError as exc:
         raise PoolError(exc.status, exc.detail) from exc
-    present = [a for a in listing["arrivals"] if a.get("state") not in {"dismissed", "expired"}]
-    page = present[cursor : cursor + limit]
+    page = [a for a in listing["arrivals"] if a.get("state") not in {"dismissed", "expired"}]
     with _lock, _db() as db:
         heard = _heard(db, ["arrival:" + a["id"] for a in page])
     rows = [
@@ -335,9 +331,14 @@ def _remote_files(*, limit: int, cursor: int) -> dict:
         )
         for a in page
     ]  # fmt: skip
-    more = listing["has_more"] or cursor + limit < len(present)
-    return dict(pool=REMOTE, files=rows, total=None if listing["has_more"] else len(present),
-                next_cursor=cursor + limit if more else None)  # fmt: skip
+    more = bool(listing.get("has_more")) and bool(rows)
+    total = None if more else cursor + len(rows)
+    return dict(
+        pool=REMOTE,
+        files=rows,
+        total=total,
+        next_cursor=cursor + len(rows) if more else None,
+    )
 
 
 LOG_AUDIO_ORDER = ("nothing", "accounts_only", "audio")
@@ -410,6 +411,8 @@ def build_router() -> APIRouter:
 
     @router.put("/{identifier}")
     async def save(identifier: str, request: Request):
+        import asyncio
+
         owner_only(request)
         raw = await request.body()
         if len(raw) > 64 * 1024:
@@ -420,7 +423,9 @@ def build_router() -> APIRouter:
             error = exc.errors()[0]
             where = ".".join(str(p) for p in error["loc"])
             raise HTTPException(422, f"{where}: {error['msg']}"[:300]) from exc
-        return refusing(save_pool, identifier, body.changes, body.expected_revision)
+        return await asyncio.to_thread(
+            refusing, save_pool, identifier, body.changes, body.expected_revision
+        )
 
     @router.post("/{identifier}/folders/{folder}/read")
     def read(identifier: str, folder: str, request: Request):

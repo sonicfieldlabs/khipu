@@ -75,12 +75,16 @@ class RunService:
         self.situated = situated
         self.reserved_by = None
         self.guards = {}
+        self.window_leases = {}
         with self.db() as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, updated TEXT, payload TEXT)"
             )
+            db.execute("CREATE INDEX IF NOT EXISTS idx_runs_updated ON runs(updated)")
             db.execute("CREATE TABLE IF NOT EXISTS presets (id TEXT PRIMARY KEY, payload TEXT)")
-            for rid, payload in db.execute("SELECT id,payload FROM runs").fetchall():
+            for rid, payload in db.execute(
+                "SELECT id,payload FROM runs WHERE json_extract(payload, '$.status') IN ('running', 'stopping')"
+            ).fetchall():
                 run = json.loads(payload)
                 if run["status"] in {"running", "stopping"}:
                     run.update(
@@ -91,12 +95,10 @@ class RunService:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.root / "control.sqlite3", timeout=15)
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        from .sqlite_util import transaction
+
+        with transaction(self.root / "control.sqlite3", timeout=15) as db:
+            yield db
 
     def call(self, owner, path, payload=None, **kwargs):
         if owner not in self.origins:
@@ -202,6 +204,16 @@ class RunService:
                 ),
                 None,
             )
+            if route is None and source.route_preset in {"auto", "auto-speech"}:
+                # Oída falls back to basic whenever the audio decision model is off or unreachable.
+                route = next(
+                    (
+                        p
+                        for p in controls["route_presets"]
+                        if p["id"] == "basic" and p["enabled_by_default"]
+                    ),
+                    None,
+                )
             if not route or (
                 route["moss_passes"]
                 and not any(
@@ -415,7 +427,15 @@ class RunService:
         return None
 
     def start(
-        self, req, *, owner=None, guard=None, policy=None, comparison_ids=None, request_origin=None
+        self,
+        req,
+        *,
+        owner=None,
+        guard=None,
+        policy=None,
+        comparison_ids=None,
+        request_origin=None,
+        window_lease=None,
     ):
         from .run_contracts import checked_request_origin
 
@@ -440,6 +460,8 @@ class RunService:
                 return previous
             if guard:
                 self.guards[req.request_id] = guard
+            if window_lease is not None:
+                self.window_leases[req.request_id] = deepcopy(window_lease)
             self.events[req.request_id] = threading.Event()
             initiator = (
                 getattr(req, "initiator_class", None)
@@ -721,12 +743,14 @@ class RunService:
                     run["results"]["microphone_session_id"] = mic
                     self.save(run)
                     deadline = time.monotonic() + 45
+                    target_seconds = min(10.0, max(1.0, float(source.seconds or 10.0)))
                     while time.monotonic() < deadline:
                         self.stage(run, "source")
                         state = self.call("oida", f"/inputs/{mic}/status", {})
                         if (
                             state.get("state") == "receiving"
-                            and sum(c.get("duration", 0) for c in state.get("chunks", [])) >= 10
+                            and sum(c.get("duration", 0) for c in state.get("chunks", []))
+                            >= target_seconds
                         ):
                             break
                         if state.get("error") or not state.get("active"):
@@ -762,14 +786,20 @@ class RunService:
                     and options.circuit.enabled
                     and bool(options.decision and options.decision.enabled)
                 )
+                explicit_lease = self.window_leases.get(run["id"])
                 held = WINDOW_LEASE.set(
-                    {
-                        "seconds": min(
-                            1800.0, max(30.0, (deadline or time.time() + 1800.0) - time.time())
-                        )
-                    }
-                    if circuit_first
-                    else None
+                    explicit_lease
+                    if explicit_lease is not None
+                    else (
+                        {
+                            "seconds": min(
+                                1800.0,
+                                max(30.0, (deadline or time.time() + 1800.0) - time.time()),
+                            )
+                        }
+                        if circuit_first
+                        else None
+                    )
                 )
                 try:
                     with deadline_scope(deadline):
@@ -848,6 +878,13 @@ class RunService:
                         if isinstance(row, dict)
                     ],
                 }
+            audio_route = event.get("audio_route")
+            if isinstance(audio_route, dict):
+                run["results"]["audio_route"] = {
+                    k: audio_route[k]
+                    for k in ("kind", "confidence", "preset", "primary_ear", "model", "evidence_status")
+                    if k in audio_route
+                }
             features = event.get("features")
             if isinstance(features, dict):
                 run["results"]["features"] = {
@@ -860,6 +897,13 @@ class RunService:
             self.stage(run, "memory")
             record = self.call("akousmata", "/api/records/" + rid)["record"]
             run["results"].update(record_evidence(record))
+            route_info = record.get("route") or (record.get("auditum") or {}).get("route")
+            if isinstance(route_info, dict):
+                run["results"]["route"] = {
+                    k: route_info[k]
+                    for k in ("primary", "secondary", "corrective", "confidence", "router")
+                    if k in route_info
+                }
             run["results"].update(
                 summary=str(
                     record.get("summary")
@@ -1395,6 +1439,7 @@ class RunService:
                 resource_context.__exit__(None, None, None)
             with self.lock:
                 self.guards.pop(run["id"], None)
+                self.window_leases.pop(run["id"], None)
                 self.threads.pop(run["id"], None)
                 self.events.pop(run["id"], None)
 
@@ -1491,6 +1536,10 @@ def build_router(origins, listen, situated=None):
         origin = {"ingress": ingress(request)}
         if agent := agent_of(request):
             # An order that names its agent is model-proposed, whatever its body claims.
+            from .agent_access import check_run_options
+
+            if refusal := check_run_options(req.options):
+                raise HTTPException(403, refusal)
             origin["agent"] = agent
             req = req.model_copy(update={"initiator_class": "model_proposed_admitted"})
         return await asyncio.to_thread(get_service().start, req, request_origin=origin)

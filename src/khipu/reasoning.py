@@ -3,8 +3,9 @@
 import asyncio
 import hashlib
 import json
+import re
 import threading
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -12,6 +13,14 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from .operation_policy import require_local
 from .owners import checked_origin
 from .source_inputs import owner_request
+
+PROVIDER_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+
+
+def _checked_provider_id(provider_id: str) -> str:
+    if not PROVIDER_ID.fullmatch(provider_id):
+        raise HTTPException(400, "Invalid provider identifier")
+    return quote(provider_id, safe="")
 
 
 def build_router(origins, situated=None):
@@ -145,7 +154,9 @@ def build_router(origins, situated=None):
     @router.post("/chains/{identifier}/stop")
     async def stop(identifier: str, request: Request):
         await body(request)
-        return situated.stop(identifier) if situated else {"stop_requested": False}
+        if not situated:
+            return {"stop_requested": False}
+        return await asyncio.to_thread(situated.stop, identifier)
 
     @router.post("/{operation}")
     async def mutate(operation: str, request: Request):
@@ -218,6 +229,7 @@ def build_router(origins, situated=None):
 
     @router.post("/providers/{provider_id}/probe-audio")
     async def probe_audio(provider_id: str, request: Request):
+        safe_provider = _checked_provider_id(provider_id)
         raw = await body(request)
         require_local(request)
         if origin is None:
@@ -232,7 +244,7 @@ def build_router(origins, situated=None):
         return await asyncio.to_thread(
             owner_request,
             origin,
-            f"/reasoning/providers/{provider_id}/probe-audio",
+            f"/reasoning/providers/{safe_provider}/probe-audio",
             data=json.dumps(payload).encode(),
             method="POST",
             timeout=135,
@@ -240,6 +252,7 @@ def build_router(origins, situated=None):
 
     @router.put("/providers/{provider_id}/credential")
     async def set_credential(provider_id: str, request: Request):
+        safe_provider = _checked_provider_id(provider_id)
         raw = await body(request)
         require_local(request)
         if origin is None:
@@ -247,7 +260,7 @@ def build_router(origins, situated=None):
         return await asyncio.to_thread(
             owner_request,
             origin,
-            f"/reasoning/providers/{provider_id}/credential",
+            f"/reasoning/providers/{safe_provider}/credential",
             data=raw,
             method="PUT",
             timeout=10,
@@ -255,6 +268,7 @@ def build_router(origins, situated=None):
 
     @router.delete("/providers/{provider_id}/credential")
     async def delete_credential(provider_id: str, request: Request):
+        safe_provider = _checked_provider_id(provider_id)
         await body(request)
         require_local(request)
         if origin is None:
@@ -262,7 +276,7 @@ def build_router(origins, situated=None):
         return await asyncio.to_thread(
             owner_request,
             origin,
-            f"/reasoning/providers/{provider_id}/credential",
+            f"/reasoning/providers/{safe_provider}/credential",
             method="DELETE",
             timeout=10,
         )

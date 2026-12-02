@@ -101,6 +101,40 @@ def merged(memory: dict, other: dict | None) -> dict:
 # ── the offered moves ─────────────────────────────────────────────────────────────────
 
 
+def _lease_active(lease: dict | None, *, ref: str | None = None) -> bool:
+    """Whether `lease` is an active held-window lease for `ref`."""
+    if not isinstance(lease, dict):
+        return False
+    if lease.get("status") not in {None, "leased"}:
+        return False
+    if not lease.get("id") or not lease.get("sha256"):
+        return False
+    if ref is not None and lease.get("ref") not in {None, ref}:
+        return False
+    expires = lease.get("expires_at")
+    if isinstance(expires, str) and expires:
+        try:
+            if datetime.fromisoformat(expires.replace("Z", "+00:00")) <= datetime.now(UTC):
+                return False
+        except ValueError:
+            return False
+    return True
+
+
+def _relisten_modes(
+    modes: list[str], used: set[str], preferred: list[str] | None = None
+) -> list[str]:
+    """Up to two listening modes not yet used, preferring Jev/AKOÚŌ ears first."""
+    ordered: list[str] = []
+    for mode in preferred or []:
+        if mode and mode in modes and mode not in ordered:
+            ordered.append(mode)
+    for mode in modes:
+        if mode not in ordered:
+            ordered.append(mode)
+    return [m for m in ordered if m not in used][:2]
+
+
 def candidates(
     value: dict,
     slot: dict,
@@ -110,6 +144,10 @@ def candidates(
     memory: dict,
     modes: list[str],
     related: list[str] | None = None,
+    preferred_modes: list[str] | None = None,
+    lease: dict | None = None,
+    heard_sources: set[str] | None = None,
+    zones: dict[str, str | None] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """The moves offered after this window, and what was not offered and why."""
     from .circuit import order_stations, station_state
@@ -136,18 +174,61 @@ def candidates(
                              if k.startswith("radio:")},
                  "totals": memory.get("totals") or {}}  # fmt: skip
         labels = {s["key"]: s["label"] for s in slots if s["kind"] == "radio"}
-        for index, other in enumerate(order_stations(keyed, stations, key, rules, zones={})[:3]):
+        for index, other in enumerate(
+            order_stations(keyed, stations, key, rules, zones=zones)[:3]
+        ):
             offered.append(dict(id=f"station_{index}", action="switch_source",
                                 description=f"Listen to {labels.get(other, other)}"[:240],
                                 arguments=dict(source_key=other, source_kind="radio")))  # fmt: skip
-        not_offered.append(
-            dict(
-                move="relisten",
-                reason="A live window is not kept in a session, so it is not heard again",
-            )
+        lease_requested = bool(
+            ((value.get("order") or {}).get("recursion") or {}).get("lease_seconds")
         )
+        if _lease_active(lease, ref=key) and modes:
+            used_on_lease = set(lease.get("modes_heard") or [])
+            picks = _relisten_modes(modes, used_on_lease, preferred_modes)
+            if picks:
+                for n, mode in enumerate(picks):
+                    offered.append(dict(
+                        id=f"relisten_{n}",
+                        action="relisten",
+                        description=f"The held live window again, heard as {mode}"[:240],
+                        arguments=dict(
+                            source_key=key,
+                            listening_mode=mode,
+                            lease_id=lease["id"],
+                            lease_sha256=lease["sha256"],
+                        ),
+                    ))
+            else:
+                not_offered.append(
+                    dict(
+                        move="relisten",
+                        reason="Every offered listening mode for this held window was already heard",
+                    )
+                )
+        elif lease_requested:
+            not_offered.append(
+                dict(
+                    move="relisten",
+                    reason=(
+                        (lease or {}).get("reason")
+                        or "No held window lease is active for this live window"
+                    ),
+                )
+            )
+        else:
+            not_offered.append(
+                dict(
+                    move="relisten",
+                    reason="A live window is not kept in a session, so it is not heard again",
+                )
+            )
     elif slot["kind"] == "files":
-        heard = {m["source"] for m in value.get("moves") or [] if m.get("status") == "complete"}
+        heard = (
+            heard_sources
+            if heard_sources is not None
+            else {m["source"] for m in value.get("moves") or [] if m.get("status") == "complete"}
+        )
         last = (value.get("last") or {}).get("ref")
         if cursor["file"] < len(files):
             nxt = files[cursor["file"]]
@@ -179,7 +260,7 @@ def candidates(
             )
         if last and modes:
             used = set(((memory.get("sources") or {}).get(last) or {}).get("modes") or {})
-            for n, mode in enumerate([m for m in modes if m not in used][:2]):
+            for n, mode in enumerate(_relisten_modes(modes, used, preferred_modes)):
                 offered.append(dict(id=f"relisten_{n}", action="relisten",
                                     description=f"The same window again, heard as {mode}"[:240],
                                     arguments=dict(source_key=last, listening_mode=mode)))  # fmt: skip
@@ -215,9 +296,13 @@ def apply(value: dict, chosen: dict, files: list[dict]) -> None:
     arguments = chosen["arguments"]
     kind = arguments.get("source_kind")
     if chosen["action"] == "relisten":
-        cursor["forced"] = dict(
+        forced = dict(
             ref=arguments["source_key"], listening_mode=arguments["listening_mode"]
         )
+        if arguments.get("lease_id") and arguments.get("lease_sha256"):
+            forced["lease_id"] = arguments["lease_id"]
+            forced["lease_sha256"] = arguments["lease_sha256"]
+        cursor["forced"] = forced
         return
     if kind == "radio":
         index = next(

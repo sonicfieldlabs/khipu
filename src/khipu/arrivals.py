@@ -774,20 +774,23 @@ class ArrivalStore:
         with self.reading() as db:
             return self._shown(self._row(db, identifier), retention)
 
-    def list(self, *, limit: int = 100, states: set[str] | None = None) -> dict:
+    def list(
+        self, *, limit: int = 100, offset: int = 0, states: set[str] | None = None
+    ) -> dict:
         self.sweep()
         retention = self.retention()
-        where, args = "", [limit + 1]
+        offset = max(0, int(offset))
+        where, args = "", [limit + 1, offset]
         if states is not None and not states:
             states = {""}  # No state was named: nothing matches.
         if states is not None:
             where = f"WHERE {_state_sql(self.clock())} IN ({','.join('?' * len(states))})"
-            args = [*sorted(states), limit + 1]
+            args = [*sorted(states), limit + 1, offset]
         with self.reading() as db:
             rows = [
                 self._current(json.loads(row[0]))
                 for row in db.execute(
-                    f"SELECT payload FROM arrivals {where} ORDER BY received DESC, id DESC LIMIT ?",
+                    f"SELECT payload FROM arrivals {where} ORDER BY received DESC, id DESC LIMIT ? OFFSET ?",
                     args,
                 )
             ]

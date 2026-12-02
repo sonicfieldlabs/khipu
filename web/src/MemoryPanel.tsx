@@ -130,7 +130,7 @@ function AuditumDetail({ id }: { id: string }) {
         </div>
         <div>
           <dt>Auditum</dt>
-          <dd>{record.auditum.contract}</dd>
+          <dd>{record.auditum?.contract ?? "—"}</dd>
         </div>
         <div>
           <dt>Record ID</dt>
@@ -319,8 +319,8 @@ export function MemoryPanel({
         })
       : null;
   useEffect(() => {
-    if (!open) setOpenId(null);
-  }, [open]);
+    if (!open && !listing.loading) setOpenId(null);
+  }, [open, listing.loading]);
   function reset() {
     setQuery("");
     setFilter("");
@@ -555,6 +555,7 @@ export function MemoryPanel({
                           encodeURIComponent(record.akousma_id) +
                           "#reasoning-paths"
                         }
+                        onClick={(e) => e.stopPropagation()}
                         title="View listening path"
                         aria-label={
                           "View path for Auditum " + record.akousma_id
@@ -575,7 +576,7 @@ export function MemoryPanel({
                     ? "Memory could not be read."
                     : filtered
                       ? "No records match these filters."
-                      : "No stored records yet. Choose a source and listen above."}
+                      : "No stored records yet. Choose a source and listen to create one."}
               </p>
             )}
           </div>

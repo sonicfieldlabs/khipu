@@ -81,17 +81,10 @@ class ListeningQueue:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
-        try:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                yield db
-            except BaseException:
-                db.execute("ROLLBACK")
-                raise
-            db.execute("COMMIT")
-        finally:
-            db.close()
+        from .sqlite_util import transaction
+
+        with transaction(self.path, timeout=15) as db:
+            yield db
 
     def _write(self, db, item: dict) -> dict:
         db.execute(
@@ -562,9 +555,20 @@ def build_router(get_control, get_programs, get_transport, workspace=None):
             kind, body, summary, problems = prepare_order(order, *presets(), arrival)
             # The exact contract the dispatch will validate again; nothing loose is held.
             if kind == "run":
-                RunOptions.model_validate(body["options"])
+                validated = RunOptions.model_validate(body["options"])
+                if agent is not None:
+                    from .agent_access import check_run_options
+
+                    if refusal := check_run_options(validated):
+                        raise HTTPException(403, refusal)
             else:
-                Plan.model_validate(body["plan"])
+                validated_plan = Plan.model_validate(body["plan"])
+                if agent is not None:
+                    from .agent_access import check_run_options
+
+                    for step in validated_plan.steps:
+                        if refusal := check_run_options(step):
+                            raise HTTPException(403, refusal)
         except ArrivalError as exc:
             raise HTTPException(exc.status, exc.detail) from exc
         except PreparationError as exc:
@@ -679,10 +683,17 @@ def build_router(get_control, get_programs, get_transport, workspace=None):
         return value
 
     @router.post("/{identifier}/{action}")
-    def decide(identifier: str, action: str):
+    def decide(identifier: str, action: str, request: Request):
         if action not in {"cancel", "first"}:
             raise HTTPException(404, "route not available")
+        agent = agent_of(request)
+        if action == "first" and agent:
+            raise HTTPException(403, "Putting an item first is the owner's")
         try:
+            if action == "cancel" and agent:
+                existing = queue().get(identifier)
+                if (existing.get("origin") or {}).get("agent") != agent:
+                    raise HTTPException(403, "An agent cancels only what it ordered")
             item = getattr(queue(), action)(identifier)
         except QueueError as exc:
             raise HTTPException(exc.status, exc.detail) from exc

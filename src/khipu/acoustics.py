@@ -432,7 +432,8 @@ def build_router(origins, control_getter=None):
         if not found and "akousmata" in origins:
             try:
                 response = owner_request(
-                    checked_origin(origins["akousmata"]), f"/api/records/{quote(identifier)}"
+                    checked_origin(origins["akousmata"]),
+                    f"/api/records/{quote(identifier, safe='')}",
                 )
             except HTTPException:
                 response = None

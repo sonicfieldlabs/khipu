@@ -9,7 +9,11 @@ import {
   defaultBoundaries,
 } from "./AttentionControls";
 import type { DiscoveryOptions } from "./DiscoveryPanel";
-import type { Options } from "./khipuSettings";
+import {
+  listeningModelPatch,
+  type AudioModel,
+  type Options,
+} from "./khipuSettings";
 import { sanitizeModulation } from "./modulation";
 import { Toggle } from "./Toggle";
 import { Help } from "./ui";
@@ -26,7 +30,12 @@ export function useSwarmSetup({
 }: {
   catalog: {
     routes: { id: string; name: string }[];
-    models: { id: string; name: string; available?: boolean }[];
+    models: {
+      id: string;
+      name: string;
+      available?: boolean;
+      audio_model?: AudioModel;
+    }[];
     modalities: string[];
     ready?: boolean;
   };
@@ -292,10 +301,24 @@ export function useSwarmSetup({
                   <label>
                     Listening model
                     <select
-                      value={step.source.model_id || ""}
-                      onChange={(e) =>
-                        update({ model_id: e.target.value || null })
+                      value={
+                        step.source.audio_model
+                          ? (catalog.models.find(
+                              (m) =>
+                                m.audio_model?.deployment_id ===
+                                step.source.audio_model?.deployment_id,
+                            )?.id ?? "")
+                          : step.source.model_id || ""
                       }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const found = catalog.models.find((m) => m.id === val);
+                        update(
+                          val
+                            ? listeningModelPatch(found ?? { id: val })
+                            : { model_id: null, audio_model: null },
+                        );
+                      }}
                     >
                       <option value="">Observation contract</option>
                       {catalog.models.map((m) => (
