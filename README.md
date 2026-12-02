@@ -160,18 +160,18 @@ Stated so Khipu is not read as claiming more than it does.
 - **Listening circuits are an API only, and short.** A circuit is started by a request carrying
   `RunOptions.circuit`; no view configures it, and Stack, History, Station and Observatory do not
   draw its moves. A loop ends at 12 steps, a live station that keeps no excerpt cannot be
-  re-listened, and one station's failed capture ends the run. Qualified at runtime on 30 October
-  2026 for soundings with Small Music and switches between stations; a focused re-listening, a
-  declined pass, the Thinking budget, a sounding as sound effects and a reasoner as decider have
-  not run on real models.
-- **Station sharing is qualified narrowly**: on 23 September 2026, for a Library source,
+  re-listened, and one station's failed capture ends the run. Soundings with Small Music and
+  switches between stations have been exercised at runtime; a focused re-listening, a declined pass,
+  the Thinking budget, a sounding as sound effects and a reasoner as decider have not run on real
+  models.
+- **Station sharing is qualified narrowly:** exercised for a Library source with
   MOSS-Audio-4B-Instruct, the rules router and Stable Audio MLX. Radio audio is shared only as a
   local, expiring research sample, never exported. Audiences are local and editorial; no public
   audience exists.
-- **Local language-model reasoning is qualified for one deployment**: the local planner
-  (Qwen3.5-4B) reasoned and decided on the situated path and, on 25 September 2026, routed and
-  answered one inquiry itself, with one visible fallback. That is operational, not semantic,
-  qualification. No external language-model provider has been called.
+- **Local language-model reasoning is qualified for one deployment:** the local planner
+  (Qwen3.5-4B) has been exercised operationally on the situated path with one visible fallback.
+  That is operational, not semantic, qualification. No external language-model provider has been
+  called.
 - **Eval runs only a synthetic subject.** Live model execution, a real corpus and human
   calibration are not established ([Eval, view by view](docs/benchmark-system/views.md)).
 - **Modulation is control-rate at action boundaries.** No audio-rate modulation, no modulation
@@ -192,16 +192,6 @@ Stated so Khipu is not read as claiming more than it does.
 [History pages](docs/history-graph-pages.md) · [Maintained boundaries](docs/architecture-maintenance.md) ·
 [Local agent adapter](docs/local-agent-adapter.md) · [Demo provenance](docs/demo.md) ·
 [Public journal](docs/public-journal.md) · [Changelog](CHANGELOG.md)
-
-## Naming
-
-Named Khipu on 25 September 2026. It was Telar from 19 to 25 September, the Centaur Listening
-Central before that, and the Centaur Listening Station until 14 September 2026. Documents dated
-before a rename keep the name they carried, and so do capture attestations already written into
-receipts and every `telar/…` or `centaur/…` contract id: a dated record is not rewritten to agree
-with a later decision. `telar`, `TELAR_*` and `X-Telar-*` remain accepted spellings. The
-repository, the package, the command and Khipu Remote keep the short name. Details:
-[naming](docs/naming.md).
 
 ## Licence
 
