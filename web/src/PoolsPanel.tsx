@@ -101,7 +101,7 @@ export function PoolsPanel() {
   }
 
   const save = (pool: Pick<Pool, "id" | "revision">, changes: object) =>
-    request<Pool>(`${base}/${pool.id}`, {
+    request<Pool>(`${base}/${encodeURIComponent(pool.id)}`, {
       method: "PUT",
       body: { changes, expected_revision: pool.revision },
       fallback: "The pool was not saved",
@@ -129,7 +129,7 @@ export function PoolsPanel() {
       const listing = await request<{
         files: PoolFile[];
         total: number | null;
-      }>(`${base}/${pool.id}/files?limit=100`);
+      }>(`${base}/${encodeURIComponent(pool.id)}/files?limit=100`);
       setShown({ pool: pool.id, files: listing.files });
       return listing.total != null && listing.total > listing.files.length
         ? `Showing the first ${listing.files.length} of ${listing.total} files.`
@@ -138,6 +138,7 @@ export function PoolsPanel() {
   }
 
   function select(file: PoolFile) {
+    const label = file.name ?? file.ref;
     setOptions((o) => ({
       ...o,
       source: {
@@ -145,12 +146,12 @@ export function PoolsPanel() {
         folder_sweep: undefined,
         kind: "file",
         ref: file.ref,
-        label: file.name ?? file.ref,
+        label,
         start_seconds: 0,
       },
     }));
     setNotice(
-      `Selected ${file.name}. A run hears up to 60 seconds of it; a session will hear it whole.`,
+      `Selected ${label}. A run hears up to 60 seconds of it; a session will hear it whole.`,
     );
   }
 
@@ -236,9 +237,60 @@ export function PoolsPanel() {
                       max={365}
                       value={days}
                       aria-label="Days after the last listening"
-                      onChange={(e) => setDays(Number(e.target.value) || 1)}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setDays(
+                          Number.isFinite(next)
+                            ? Math.max(1, Math.min(365, Math.round(next)))
+                            : 1,
+                        );
+                      }}
+                      onBlur={() => {
+                        if (
+                          remote.retention?.mode === "after_last_listening" &&
+                          days !== remote.retention.days
+                        ) {
+                          void perform(async () => {
+                            await request("/api/owner/arrivals/retention", {
+                              method: "PUT",
+                              body: {
+                                changes: { mode: "after_last_listening", days },
+                                expected_revision: remote.retention!.revision,
+                              },
+                            });
+                            return `Sounds from the phone are kept ${days} days after their last listening.`;
+                          });
+                        }
+                      }}
                     />{" "}
                     days after their last listening
+                    {remote.retention.mode === "after_last_listening" &&
+                      days !== remote.retention.days && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void perform(async () => {
+                                await request("/api/owner/arrivals/retention", {
+                                  method: "PUT",
+                                  body: {
+                                    changes: {
+                                      mode: "after_last_listening",
+                                      days,
+                                    },
+                                    expected_revision:
+                                      remote.retention!.revision,
+                                  },
+                                });
+                                return `Sounds from the phone are kept ${days} days after their last listening.`;
+                              })
+                            }
+                          >
+                            Save days
+                          </button>
+                        </>
+                      )}
                   </label>
                 </div>
               )}
@@ -292,10 +344,13 @@ export function PoolsPanel() {
                     const read = await request<{
                       files: number;
                       skipped: number;
-                    }>(`${base}/${pool.id}/folders/${folder.id}/read`, {
-                      method: "POST",
-                      timeout: 90000,
-                    });
+                    }>(
+                      `${base}/${encodeURIComponent(pool.id)}/folders/${encodeURIComponent(folder.id)}/read`,
+                      {
+                        method: "POST",
+                        timeout: 90000,
+                      },
+                    );
                     return `Read ${folder.path}: ${read.files} files${read.skipped ? `, ${read.skipped} skipped` : ""}.`;
                   })
                 }
@@ -359,7 +414,9 @@ export function PoolsPanel() {
               )
                 return;
               void perform(async () => {
-                await request(`${base}/${pool.id}`, { method: "DELETE" });
+                await request(`${base}/${encodeURIComponent(pool.id)}`, {
+                  method: "DELETE",
+                });
                 return `Removed the pool ${pool.name}.`;
               });
             }}
@@ -415,7 +472,7 @@ export function PoolsPanel() {
               </button>{" "}
               <small>
                 {file.heard.times
-                  ? `heard ${file.heard.times}× · last ${new Date(file.heard.last_at!).toLocaleString()}`
+                  ? `heard ${file.heard.times}×${file.heard.last_at ? ` · last ${new Date(file.heard.last_at).toLocaleString()}` : ""}`
                   : "not heard in this workspace"}
               </small>
             </div>

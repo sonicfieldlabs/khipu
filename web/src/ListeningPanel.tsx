@@ -3,6 +3,7 @@ import { ListeningWindow } from "./ListeningWindow";
 import { SpecialistEvidence } from "./SpecialistEvidence";
 import { useEffect, useRef, useState } from "react";
 import { useKhipu } from "./KhipuContext";
+import { listeningModelPatch } from "./khipuSettings";
 import { scoped } from "./api";
 import type { ListeningSource } from "./listeningSource";
 import { Help, Reason, StatusChip } from "./ui";
@@ -49,11 +50,10 @@ export function ListeningPanel({
       ...o,
       source: {
         ...o.source,
-        model_id: catalog.models.find((m) => m.id === value)?.audio_model
-          ? null
-          : value || null,
-        audio_model:
-          catalog.models.find((m) => m.id === value)?.audio_model || null,
+        ...listeningModelPatch(
+          catalog.models.find((m) => m.id === value) ??
+            (value ? { id: value } : undefined),
+        ),
       },
     }));
   const setRoute = (value: string) =>
@@ -115,7 +115,7 @@ export function ListeningPanel({
         ? "Oída’s listening catalog is unavailable; reload options"
         : "Reading Oída’s model catalog…"
       : !source
-        ? "Choose a signal in Signals"
+        ? "Choose a source in Sources"
         : !radioReady
           ? "This station previews only; its capture is not configured in Oída"
           : !cosmic && !preset?.enabled_by_default
@@ -149,7 +149,18 @@ export function ListeningPanel({
           speech_vad: settings.source.speech_vad ?? true,
           speech_language: settings.source.speech_language ?? null,
           speech_alignment: settings.source.speech_alignment ?? false,
-          retain_library_audio: settings.memory === "record_audio",
+          retain_library_audio:
+            settings.retention_mode === "preserve" ||
+            settings.memory === "record_audio",
+          retention_mode:
+            settings.retention_mode ??
+            (settings.memory === "record_audio"
+              ? "preserve"
+              : "do_not_preserve"),
+          ...(settings.retention_mode === "temp_buffer" &&
+          settings.buffer_ttl_seconds
+            ? { buffer_ttl_seconds: settings.buffer_ttl_seconds }
+            : {}),
           allow_external_audio: !!settings.source.allow_external_audio,
           model_id: !cosmic && !settings.source.audio_model ? modelId : null,
           ...(!cosmic && settings.source.audio_model
@@ -443,37 +454,23 @@ export function ListeningPanel({
                               value={selected}
                               disabled={busy}
                               onChange={(e) => {
-                                const found = catalog.models.find(
-                                  (m) => m.id === e.target.value,
+                                const picked = deployments.find(
+                                  (d) => d.id === e.target.value,
                                 );
-                                void found;
-                                const deployment =
-                                  task.id === "transcribe"
-                                    ? {
-                                        provider_id: "oida_specialists",
-                                        model_id: task.id,
-                                        deployment_id: e.target.value,
-                                      }
-                                    : {
-                                        provider_id: "oida_specialists",
-                                        model_id: task.id,
-                                        deployment_id: e.target.value,
-                                      };
+                                const deployment = {
+                                  provider_id: "oida_specialists" as const,
+                                  model_id: task.id,
+                                  deployment_id: e.target.value,
+                                };
                                 setSettings((o) => ({
                                   ...o,
                                   source: {
                                     ...o.source,
                                     specialist_deployments: {
                                       ...o.source.specialist_deployments,
-                                      [task.id]:
-                                        e.target.value === selected &&
-                                        deployments.find(
-                                          (d) =>
-                                            d.default &&
-                                            d.id === e.target.value,
-                                        )
-                                          ? null
-                                          : deployment,
+                                      [task.id]: picked?.default
+                                        ? null
+                                        : deployment,
                                     },
                                   },
                                 }));
@@ -538,6 +535,19 @@ export function ListeningPanel({
                       : "Measured signal only."}
                   </>
                 )}
+                {!cosmic &&
+                  catalog.allRoutes.some(
+                    (r) =>
+                      !r.enabled_by_default &&
+                      (r.id === "auto" || r.id === "auto-speech"),
+                  ) && (
+                    <>
+                      {" "}
+                      Automatic routing (<code>auto</code>) is hidden until a
+                      routing decider is enabled in{" "}
+                      <a href="/connections">Connections</a>.
+                    </>
+                  )}
               </p>
               <p id="listening-modality-detail">
                 {cosmic

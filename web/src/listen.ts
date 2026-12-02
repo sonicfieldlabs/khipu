@@ -152,6 +152,64 @@ export const stopSession = (id: string) =>
     method: "POST",
   });
 
+export const continueSession = (id: string) =>
+  request<SessionView>(
+    `/api/owner/sessions/${encodeURIComponent(id)}/continue`,
+    { method: "POST" },
+  );
+
+export const closeSession = (id: string) =>
+  request<SessionView>(`/api/owner/sessions/${encodeURIComponent(id)}/close`, {
+    method: "POST",
+  });
+
+export type SessionCeilings = {
+  revision: number;
+  session_hours: number;
+  disk_floor_gib: number;
+  memory_give_up_minutes: number;
+};
+
+export const readSessionCeilings = (signal?: AbortSignal) =>
+  request<SessionCeilings>("/api/owner/sessions/ceilings", { signal });
+
+export const saveSessionCeilings = (
+  changes: Partial<Omit<SessionCeilings, "revision">>,
+  expected_revision: number,
+) =>
+  request<SessionCeilings>("/api/owner/sessions/ceilings", {
+    method: "PUT",
+    body: { changes, expected_revision },
+  });
+
+export const saveSessionPreset = (
+  id: string,
+  name: string,
+  order: SessionOrder,
+  expected_revision: number,
+) =>
+  request<SavedOrder>(`/api/owner/sessions/presets/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: { name, order, expected_revision },
+  });
+
+export const deleteSessionPreset = (id: string) =>
+  request<{ removed: string }>(
+    `/api/owner/sessions/presets/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+
+export type DecisionAdmissions = {
+  local_planner: {
+    result_sha256: string;
+    admitted_at?: string;
+    set_sha256?: string;
+  } | null;
+};
+
+export const readDecisionAdmissions = (signal?: AbortSignal) =>
+  request<DecisionAdmissions>("/api/owner/decisions/admissions", { signal });
+
 /** The session order (`khipu/session-order/v1`) as the form writes it. */
 export type SessionOrder = {
   title: string;
@@ -168,7 +226,12 @@ export type SessionOrder = {
     sounds?: number | null;
     pulse?: { listen_seconds: number; every_seconds: number } | null;
   };
-  recursion?: { enabled: boolean; context?: string; decider?: string };
+  recursion?: {
+    enabled: boolean;
+    context?: string;
+    decider?: string;
+    lease_seconds?: number | null;
+  };
   listening: { preset: string };
   relay?: "settings" | "private";
   workspace?: string | null;
@@ -243,17 +306,26 @@ export type Choices = {
   presets: { id: string; name?: string }[];
   pools: { id: string; name: string; files?: number | null }[];
   stations: { id: string; name?: string; place?: string }[];
+  inputs?: { id: string; label: string }[];
+  providers?: { id: string; name: string }[];
 };
 
 /** What the form may name: presets, pools and the stations whose terms allow analysis. */
 export async function readChoices(signal?: AbortSignal): Promise<Choices> {
-  const [state, pools, circuit] = await Promise.all([
+  const [state, pools, circuit, routing, mic] = await Promise.all([
     request<any>("/api/owner/control/state", { signal }).catch(() => ({})),
     request<any>("/api/owner/pools", { signal }).catch(() => ({ pools: [] })),
     request<any>("/api/owner/control/circuit/stations", { signal }).catch(
       () => ({ stations: [] }),
     ),
+    request<any>("/api/owner/routing/options", { signal }).catch(() => ({
+      providers: [],
+    })),
+    request<any>("/api/owner/sources/mic/devices", { signal }).catch(() => ({
+      devices: [],
+    })),
   ]);
+  const builtin = new Set(["akouo", "rules", "local_ecology"]);
   return {
     presets: (state?.presets ?? []).map((p: any) => ({
       id: String(p.id),
@@ -270,6 +342,16 @@ export async function readChoices(signal?: AbortSignal): Promise<Choices> {
         id: String(s.id),
         name: s.name ?? s.label,
         place: s.place ?? s.city,
+      })),
+    inputs: (mic?.devices ?? []).map((d: any) => ({
+      id: String(d.id),
+      label: String(d.label ?? d.name ?? d.id),
+    })),
+    providers: (routing?.providers ?? [])
+      .filter((p: any) => p?.id && p?.available && !builtin.has(String(p.id)))
+      .map((p: any) => ({
+        id: String(p.id),
+        name: String(p.label ?? p.name ?? p.id),
       })),
   };
 }
@@ -307,7 +389,17 @@ export function orderSummary(order: SessionOrder): [string, string][] {
     [
       "Recursion",
       order.recursion?.enabled
-        ? `on · ${order.recursion.decider ?? "akouo"}`
+        ? [
+            `on · ${order.recursion.decider ?? "akouo"}`,
+            order.recursion.context && order.recursion.context !== "session"
+              ? `${order.recursion.context} context`
+              : "",
+            order.recursion.lease_seconds
+              ? `${order.recursion.lease_seconds} s live lease`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")
         : "off",
     ],
     ["Preset", order.listening?.preset ?? ""],

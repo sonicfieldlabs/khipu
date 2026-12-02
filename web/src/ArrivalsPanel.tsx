@@ -56,12 +56,15 @@ export function ArrivalsPanel() {
     setPreset((current) => current || queue.presets[0]?.id || "");
   }, []);
 
+  const selectedPreset = presets.find((p) => p.id === preset);
+  const isProgramPreset = selectedPreset?.kind === "program";
+
   /** Queue a listening of this arrival with the chosen preset. Khipu starts it when it is free. */
   function queueListening(arrival: Arrival) {
     const order: QueueOrder = {
       preset,
       arrival_id: arrival.id,
-      window: { mode: whole ? "whole" : "first" },
+      window: { mode: !isProgramPreset && whole ? "whole" : "first" },
     };
     void perform(async () => {
       const preview = await previewOrder(order);
@@ -171,10 +174,14 @@ export function ArrivalsPanel() {
           <label>
             <input
               type="checkbox"
-              checked={whole}
+              checked={!isProgramPreset && whole}
+              disabled={isProgramPreset}
               onChange={(e) => setWhole(e.target.checked)}
             />
             Hear the whole sound, as a chain of windows (24 at most)
+            {isProgramPreset && (
+              <small> · program presets use their own windowing</small>
+            )}
           </label>
         </>
       )}

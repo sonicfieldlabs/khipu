@@ -185,19 +185,29 @@ export function RecordPanel({
   const [placeNote, setPlaceNote] = useState("");
   const place = useRef<Promise<TakeLocation | undefined> | null>(null);
   const session = useRef<Awaited<ReturnType<typeof record>> | null>(null);
+  const writingRef = useRef<Promise<unknown>>(Promise.resolve());
+  const mounted = useRef(true);
+  const onRecordingRef = useRef(onRecording);
+  onRecordingRef.current = onRecording;
   const takeKey = useRef("");
   const home = standalone();
   const compressed = compressedType();
   useEffect(
     () => () => {
+      mounted.current = false;
+      onRecordingRef.current?.(false);
       // Leaving the page mid-take (the screen locks, the app changes): the take is ended and
       // kept on the phone, never dropped. Send offers it, and opening the page sends it.
       const current = session.current;
       session.current = null;
       const key = takeKey.current;
+      const pendingWrite = writingRef.current;
       if (current)
         void current.stop().then(
-          (take) => keepOrphan({ ...take, key }),
+          async (take) => {
+            await pendingWrite.catch(() => {});
+            await keepOrphan({ ...take, key });
+          },
           () => recording.delete(key),
         );
     },
@@ -209,8 +219,10 @@ export function RecordPanel({
     session.current = null;
     setState("ending");
     const key = takeKey.current;
+    const pendingWrite = writingRef.current;
     try {
       const take = await current.stop();
+      await pendingWrite.catch(() => {});
       take.key = key;
       const where = place.current ? await place.current : undefined;
       place.current = null;
@@ -219,6 +231,7 @@ export function RecordPanel({
       setLast(take);
       onTake(take);
     } catch (failure) {
+      await pendingWrite.catch(() => {});
       void endRecording(key);
       setError(
         failure instanceof Error ? failure.message : "The take was lost",
@@ -243,6 +256,7 @@ export function RecordPanel({
     recording.add(key);
     // Parts are kept in order, one write after another.
     let writing: Promise<unknown> = Promise.resolve();
+    writingRef.current = writing;
     // Asked once, while the take begins; the take never waits for it.
     place.current = attachPlace
       ? placeNow().then(
@@ -254,7 +268,7 @@ export function RecordPanel({
         )
       : null;
     try {
-      session.current = await record({
+      const active = await record({
         format,
         channels,
         onLevel: (peak, at) => {
@@ -270,16 +284,28 @@ export function RecordPanel({
           writing = writing.then(() =>
             beginRecording({ key, device: readDevice(), ...began }),
           );
+          writingRef.current = writing;
         },
         onPart: (part, index, at) => {
           writing = writing.then(() => keepPart(key, index, part, at));
+          writingRef.current = writing;
         },
       });
+      if (!mounted.current) {
+        active.cancel();
+        recording.delete(key);
+        await writingRef.current.catch(() => {});
+        void endRecording(key);
+        return;
+      }
+      session.current = active;
       setState("recording");
     } catch (failure) {
       session.current = null;
       recording.delete(key);
+      await writingRef.current.catch(() => {});
       void endRecording(key);
+      if (!mounted.current) return;
       setState("idle");
       setError(
         failure instanceof Error && failure.name === "NotAllowedError"

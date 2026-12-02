@@ -152,11 +152,47 @@ export function MemoryMap({
   }, [state.edges, nodes, interpretive]);
   useEffect(() => {
     if (!open) return;
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     dialog.current?.focus();
-    const close = (event: KeyboardEvent) =>
-      event.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !dialog.current) return;
+      const focusables = [
+        ...dialog.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      if (!focusables.length) {
+        event.preventDefault();
+        dialog.current.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey) {
+        if (
+          document.activeElement === first ||
+          document.activeElement === dialog.current
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previous?.focus();
+    };
   }, [open]);
   const hidden = [...state.edges.values()].filter(
     (edge) => edge.edgeType === "interpretive",
@@ -169,7 +205,7 @@ export function MemoryMap({
     >
       <header>
         <h2 id="map-title">
-          <span className="panel-number">3.</span>{" "}
+          <span className="panel-number">{compact ? "2." : "3."}</span>{" "}
           {compact ? "Akousmata Map" : "Memory map"}
         </h2>
         <p>

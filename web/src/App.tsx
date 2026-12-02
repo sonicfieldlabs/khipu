@@ -3,7 +3,8 @@ import { subscribeTheme } from "./theme";
 import { PlaybackSession } from "./PlaybackSession";
 import { stationUI } from "./features";
 import { useRuntimeConnection } from "./useRuntimeConnection";
-import { MenuSheet, Rail, Wordmark } from "./Shell";
+import { MenuSheet, Rail, Wordmark, WorkspaceChip } from "./Shell";
+import { PanelActivity } from "./PanelActivity";
 import { isStackPath, sectionForHash, sectionFromPath } from "./stackSections";
 import { Icon } from "./icons";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
@@ -184,13 +185,17 @@ export default function App() {
       window.removeEventListener("hashchange", anchored);
     };
   }, []);
-  if (path === "/remote")
+  if (path === "/remote") {
+    const remoteRuntime =
+      runtimeState ??
+      (connection.error?.kind === "connection" ? connection.lastValue : null);
+    const remoteControls = remoteRuntime?.owner_controls === true;
     return (
       <>
         <a className="skip" href="#main">
           Skip to content
         </a>
-        {!runtimeState || !controls ? (
+        {!remoteRuntime || !remoteControls ? (
           <main id="main" className="remote-opening">
             <h1>Khipu Remote</h1>
             {connection.error ? (
@@ -204,7 +209,7 @@ export default function App() {
                   {connection.checking ? "Retrying Khipu…" : "Retry"}
                 </button>
               </>
-            ) : runtimeState ? (
+            ) : remoteRuntime ? (
               <p role="status">
                 Khipu Remote needs Khipu's owner controls: start the supervised
                 stack on the computer.
@@ -215,6 +220,18 @@ export default function App() {
           </main>
         ) : (
           <ViewErrorBoundary view="Remote" resetKey={route}>
+            {connection.error && (
+              <div className="remote-reconnect" role="status">
+                <span>Connection interrupted — retrying Khipu…</span>
+                <button
+                  type="button"
+                  disabled={connection.checking}
+                  onClick={connection.retry}
+                >
+                  {connection.checking ? "Retrying…" : "Retry"}
+                </button>
+              </div>
+            )}
             <Suspense
               fallback={
                 <main id="main" className="remote-opening">
@@ -223,8 +240,8 @@ export default function App() {
               }
             >
               <RemotePage
-                key={`${runtimeState.workspace?.id ?? "legacy"}:${runtimeState.workspace?.generation ?? "0"}`}
-                workspace={runtimeState.workspace?.name}
+                key={`${remoteRuntime.workspace?.id ?? "legacy"}:${remoteRuntime.workspace?.generation ?? "0"}`}
+                workspace={remoteRuntime.workspace?.name}
                 playback={<PlaybackSession ownerControls />}
               />
             </Suspense>
@@ -232,6 +249,7 @@ export default function App() {
         )}
       </>
     );
+  }
   return (
     <>
       <a className="skip" href="#main">
@@ -278,6 +296,11 @@ export default function App() {
               </button>
             )}
             <Wordmark className="topbar-wordmark" href="/" />
+            {controls && (
+              <span className="topbar-workspace">
+                <WorkspaceChip runtime={runtimeState} />
+              </span>
+            )}
             <span className="topbar-spacer" />
             {runtimeState && (
               <PlaybackSession
@@ -345,17 +368,19 @@ export default function App() {
             >
               {controls && (visitedStack || dashboard) && (
                 <div hidden={!dashboard}>
-                  <ViewErrorBoundary view="Stack" resetKey={path}>
-                    <Suspense
-                      fallback={
-                        <main id="main">
-                          <p role="status">Opening Stack…</p>
-                        </main>
-                      }
-                    >
-                      <Dashboard />
-                    </Suspense>
-                  </ViewErrorBoundary>
+                  <PanelActivity.Provider value={dashboard}>
+                    <ViewErrorBoundary view="Stack" resetKey={path}>
+                      <Suspense
+                        fallback={
+                          <main id={dashboard ? "main" : undefined}>
+                            <p role="status">Opening Stack…</p>
+                          </main>
+                        }
+                      >
+                        <Dashboard />
+                      </Suspense>
+                    </ViewErrorBoundary>
+                  </PanelActivity.Provider>
                 </div>
               )}
               <ViewErrorBoundary
@@ -370,7 +395,7 @@ export default function App() {
                   }
                 >
                   {dashboard ? (
-                    controls ? null : runtimeState ? (
+                    controls ? null : (
                       <main id="main" className="read-only-landing">
                         <p className="eyebrow">Read-only Khipu</p>
                         <h1>Owner controls are not enabled</h1>
@@ -380,10 +405,6 @@ export default function App() {
                           History.
                         </p>
                         <a href="/history">Open History</a>
-                      </main>
-                    ) : (
-                      <main id="main">
-                        <p role="status">Opening Khipu…</p>
                       </main>
                     )
                   ) : listenPage ? (
@@ -411,7 +432,16 @@ export default function App() {
                       </main>
                     )
                   ) : workspaces ? (
-                    <WorkspacesPage />
+                    controls ? (
+                      <WorkspacesPage />
+                    ) : (
+                      <main id="main">
+                        <p role="status">
+                          Workspaces need Khipu's owner controls.
+                        </p>
+                        <a href="/history">Open History</a>
+                      </main>
+                    )
                   ) : train ? (
                     controls ? (
                       <TrainPage route={route} />
@@ -426,24 +456,27 @@ export default function App() {
                       <EvalPage route={route} />
                     ) : (
                       <main id="main">
-                        <p role="status">
-                          {runtimeState
-                            ? "Eval needs Khipu's owner controls."
-                            : "Opening Khipu…"}
-                        </p>
+                        <p role="status">Eval needs Khipu's owner controls.</p>
                       </main>
                     )
                   ) : monitor ? (
-                    <MonitorPage />
+                    controls ? (
+                      <MonitorPage />
+                    ) : (
+                      <main id="main">
+                        <p role="status">
+                          Monitor needs Khipu's owner controls.
+                        </p>
+                        <a href="/history">Open History</a>
+                      </main>
+                    )
                   ) : station ? (
                     controls ? (
                       <StationPage />
                     ) : (
                       <main id="main">
                         <p role="status">
-                          {runtimeState
-                            ? "The Station needs Khipu's owner controls."
-                            : "Opening Khipu…"}
+                          The Station needs Khipu's owner controls.
                         </p>
                       </main>
                     )
@@ -453,14 +486,21 @@ export default function App() {
                     ) : (
                       <main id="main">
                         <p role="status">
-                          {runtimeState
-                            ? "Settings need Khipu's owner controls."
-                            : "Opening Khipu…"}
+                          Settings need Khipu's owner controls.
                         </p>
                       </main>
                     )
                   ) : observatory ? (
-                    <Observatory />
+                    controls ? (
+                      <Observatory />
+                    ) : (
+                      <main id="main">
+                        <p role="status">
+                          Observatory needs Khipu's owner controls.
+                        </p>
+                        <a href="/history">Open History</a>
+                      </main>
+                    )
                   ) : cached ? (
                     <HistoryPage route={route} />
                   ) : (

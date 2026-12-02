@@ -358,7 +358,8 @@ def validate_manifest(value, *, contract: str = CONTRACT, audience: str = "local
             raise PackageError("Invalid package file entry")
         name, digest, size = row.get("path"), row.get("sha256"), row.get("bytes")
         if not isinstance(name, str) or not re.fullmatch(
-            r"(?:timeline|content|audio)\.json|audio/[0-9a-f]{64}\.(?:wav|flac|mp3|ogg)", name
+            r"(?:timeline|content|audio)\.json|audio/[0-9a-f]{64}\.(?:wav|flac|mp3|ogg|oga|m4a|opus|aiff|aif|webm|aac|caf)",
+            name,
         ):
             raise PackageError("Unsafe package path")
         if name in seen or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -386,6 +387,14 @@ FILE_TYPES = {
     ".flac": "audio/flac",
     ".mp3": "audio/mpeg",
     ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".opus": "audio/opus",
+    ".aiff": "audio/aiff",
+    ".aif": "audio/aiff",
+    ".webm": "audio/webm",
+    ".aac": "audio/aac",
+    ".caf": "audio/x-caf",
 }
 
 

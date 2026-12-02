@@ -646,6 +646,11 @@ export function RoutingPanel({ connected }: { connected: boolean }) {
         aria-labelledby="routing-core-title"
       >
         <h3 id="routing-core-title">Decision routing</h3>
+        <p id="routing-core-detail" className="source-detail">
+          Chooses the text/API router used for run-level decisions (such as
+          TypeSafe). Local audio-route decisions (Qwen-Audio-3.1-Jev-Tiny) live
+          in <a href="/connections">Connections</a>.
+        </p>
         <div className="situated-grid">
           <label>
             Router <small className="shared-chip">Shared</small>
@@ -978,7 +983,6 @@ export function RoutingPanel({ connected }: { connected: boolean }) {
                 setNotice(
                   "Jev passed synthetic protocol checks for the current credential. Audio-domain routing accuracy remains unqualified.",
                 );
-                setRevision((value) => value + 1);
                 catalog.refresh();
               })
               .catch((cause) => setError((cause as Error).message))
@@ -1054,6 +1058,8 @@ function TypeSafeCredential({
   value: string;
   setValue: (value: string) => void;
 }) {
+  const [saving, setSaving] = useState(false);
+  const locked = busy || saving;
   return (
     <section
       className="situated-subsection"
@@ -1075,14 +1081,17 @@ function TypeSafeCredential({
             <input
               type="password"
               value={value}
+              disabled={locked}
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setValue(event.target.value)}
             />
           </label>
           <button
-            disabled={!value || busy}
+            disabled={!value || locked}
             onClick={async () => {
+              if (locked) return;
+              setSaving(true);
               try {
                 await reasoningApi("providers/typesafe/credential", {
                   method: "PUT",
@@ -1091,14 +1100,18 @@ function TypeSafeCredential({
                 onSaved();
               } catch (failure) {
                 onError((failure as Error).message);
+              } finally {
+                setSaving(false);
               }
             }}
           >
             Save credential
           </button>
           <button
-            disabled={busy}
+            disabled={locked}
             onClick={async () => {
+              if (locked) return;
+              setSaving(true);
               try {
                 await reasoningApi("providers/typesafe/credential", {
                   method: "DELETE",
@@ -1106,6 +1119,8 @@ function TypeSafeCredential({
                 onDeleted();
               } catch (failure) {
                 onError((failure as Error).message);
+              } finally {
+                setSaving(false);
               }
             }}
           >

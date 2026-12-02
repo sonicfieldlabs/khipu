@@ -908,15 +908,19 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
         from .station_settings import SettingsConflict
 
         value = await body(request)
-        svc = service()
-        try:
-            svc.settings.update(value.get("changes") or {}, value.get("expected_revision"))
-        except SettingsConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        svc.projector.start()
-        return {**svc.settings.public(), "status": status_body(svc)}
+
+        def _apply():
+            svc = service()
+            try:
+                svc.settings.update(value.get("changes") or {}, value.get("expected_revision"))
+            except SettingsConflict as exc:
+                raise HTTPException(409, str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            svc.projector.start()
+            return {**svc.settings.public(), "status": status_body(svc)}
+
+        return await asyncio.to_thread(_apply)
 
     @router.get("/api/owner/agents/access")
     def get_agent_access():
@@ -932,23 +936,34 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
                 403, "What an agent may reach is the owner's to set, not an agent's"
             )
         value = await body(request)
-        try:
-            return service().agent_access.update(
-                value.get("changes") or {}, value.get("expected_revision")
-            )
-        except AccessConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
+
+        def _update():
+            try:
+                return service().agent_access.update(
+                    value.get("changes") or {}, value.get("expected_revision")
+                )
+            except AccessConflict as exc:
+                raise HTTPException(409, str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+
+        return await asyncio.to_thread(_update)
 
     @router.get("/api/owner/station/status")
     def status():
         return status_body(service())
 
     @router.get("/api/owner/station/preview")
-    def preview():
+    def preview(request: Request):
+        import copy
+
+        from .agent_access import current as current_agent_access
+        from .operation_policy import agent_of
+
         svc = service()
-        settings = svc.settings.read()
+        settings = copy.deepcopy(svc.settings.read())
+        if agent_of(request) and not current_agent_access().get("persons_notes"):
+            settings.setdefault("content", {})["persons_notes"] = False
         tail = svc.disclose(svc.journal.tail(20, svc.families(settings)))
         refs = [e["content_ref"] for e in tail if e.get("content_ref")][:5]
         return {
@@ -1153,19 +1168,23 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
     @router.post("/api/owner/station/journal/reset")
     async def reset(request: Request):
         value = await body(request)
-        svc = service()
-        with svc.projector.lock:
-            if value.get("expected_epoch") != svc.journal.epoch:
-                raise HTTPException(
-                    409, "The journal changed since it was read; reload before resetting"
-                )
-            epoch = svc.journal.reset()
-            svc.projector.first_pass = True
-            svc.projector.owner_at = 0
-        return {
-            "epoch": epoch,
-            "note": "Events and marks cleared; record numbers are kept and never reused.",
-        }
+
+        def _reset():
+            svc = service()
+            with svc.projector.lock:
+                if value.get("expected_epoch") != svc.journal.epoch:
+                    raise HTTPException(
+                        409, "The journal changed since it was read; reload before resetting"
+                    )
+                epoch = svc.journal.reset()
+                svc.projector.first_pass = True
+                svc.projector.owner_at = 0
+            return {
+                "epoch": epoch,
+                "note": "Events and marks cleared; record numbers are kept and never reused.",
+            }
+
+        return await asyncio.to_thread(_reset)
 
     def start():
         try:

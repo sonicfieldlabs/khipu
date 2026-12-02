@@ -1,13 +1,17 @@
 import { useEffect, useId, useState } from "react";
 import {
   bytes,
+  deleteSessionPreset,
   orderSummary,
   previewSession,
   putInLine,
   readChoices,
+  readDecisionAdmissions,
   readSaved,
   readSentence,
+  saveSessionPreset,
   type Choices,
+  type DecisionAdmissions,
   type Direction,
   type Preview,
   type SavedOrder,
@@ -27,6 +31,7 @@ type Draft = {
   stations: string[];
   pools: string[];
   input: boolean;
+  inputId: string;
   form: "open" | "bounded" | "pulsed";
   hours: string;
   sounds: string;
@@ -34,7 +39,9 @@ type Draft = {
   every: string;
   whole: boolean;
   recursion: boolean;
+  context: "session" | "workspace";
   decider: string;
+  leaseSeconds: string;
   preset: string;
   private: boolean;
 };
@@ -44,6 +51,7 @@ const blank: Draft = {
   stations: [],
   pools: [],
   input: false,
+  inputId: "default",
   form: "bounded",
   hours: "1",
   sounds: "",
@@ -51,19 +59,59 @@ const blank: Draft = {
   every: "300",
   whole: false,
   recursion: false,
+  context: "session",
   decider: "akouo",
+  leaseSeconds: "",
   preset: "",
   private: false,
 };
 
+function parseDecimal(v: string): number | null {
+  const cleaned = v.trim().replace(",", ".");
+  if (!cleaned) return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+function fromOrder(o: SessionOrder, fallbackPreset: string): Draft {
+  return {
+    title: o.title ?? "",
+    stations: o.sources?.radio?.stations ?? [],
+    pools: (o.sources?.pools ?? []).map((p) => p.pool),
+    input: (o.sources?.inputs?.length ?? 0) > 0,
+    inputId: o.sources?.inputs?.[0]?.input ?? "default",
+    form: o.timing?.form ?? "bounded",
+    hours: o.timing?.hours != null ? String(o.timing.hours) : "",
+    sounds: o.timing?.sounds != null ? String(o.timing.sounds) : "",
+    listen:
+      o.timing?.pulse?.listen_seconds != null
+        ? String(o.timing.pulse.listen_seconds)
+        : "60",
+    every:
+      o.timing?.pulse?.every_seconds != null
+        ? String(o.timing.pulse.every_seconds)
+        : "300",
+    whole: o.hearing?.file?.mode === "whole",
+    recursion: !!o.recursion?.enabled,
+    context: o.recursion?.context === "workspace" ? "workspace" : "session",
+    decider: o.recursion?.decider ?? "akouo",
+    leaseSeconds:
+      o.recursion?.lease_seconds != null
+        ? String(o.recursion.lease_seconds)
+        : "",
+    preset: o.listening?.preset || fallbackPreset,
+    private: o.relay === "private",
+  };
+}
+
 function toOrder(d: Draft): SessionOrder {
-  const number = (v: string) => (v.trim() ? Number(v) : null);
+  const lease = parseDecimal(d.leaseSeconds);
   return {
     title: d.title.trim() || "A session",
     sources: {
       ...(d.stations.length ? { radio: { stations: d.stations } } : {}),
       pools: d.pools.map((pool) => ({ pool })),
-      inputs: d.input ? [{ input: "0" }] : [],
+      inputs: d.input ? [{ input: d.inputId || "default" }] : [],
     },
     hearing: { file: { mode: d.whole ? "whole" : "first" } },
     timing:
@@ -72,23 +120,39 @@ function toOrder(d: Draft): SessionOrder {
         : d.form === "pulsed"
           ? {
               form: "pulsed",
-              hours: number(d.hours),
+              hours: parseDecimal(d.hours),
               pulse: {
-                listen_seconds: Number(d.listen) || 60,
-                every_seconds: Number(d.every) || 300,
+                listen_seconds: parseDecimal(d.listen) || 60,
+                every_seconds: parseDecimal(d.every) || 300,
               },
             }
           : {
               form: "bounded",
-              hours: number(d.hours),
-              sounds: number(d.sounds),
+              hours: parseDecimal(d.hours),
+              sounds: parseDecimal(d.sounds),
             },
     recursion: d.recursion
-      ? { enabled: true, context: "session", decider: d.decider }
+      ? {
+          enabled: true,
+          context: d.context,
+          decider: d.decider,
+          ...(lease && lease >= 30 && d.stations.length
+            ? { lease_seconds: Math.min(900, Math.round(lease)) }
+            : {}),
+        }
       : { enabled: false },
     listening: { preset: d.preset },
     relay: d.private ? "private" : "settings",
   };
+}
+
+function presetSlug(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return base.length >= 2 ? base : "saved-order";
 }
 
 /**
@@ -108,6 +172,7 @@ export function SessionOrderForm({
   const [mode, setMode] = useState<Mode>("form");
   const [choices, setChoices] = useState<Choices | null>(null);
   const [saved, setSaved] = useState<SavedOrder[]>([]);
+  const [admissions, setAdmissions] = useState<DecisionAdmissions | null>(null);
   const [draft, setDraft] = useState<Draft>(blank);
   const [sentence, setSentence] = useState("");
   const [direction, setDirection] = useState<Direction | null>(null);
@@ -116,18 +181,36 @@ export function SessionOrderForm({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState("");
+  const reloadSaved = (signal?: AbortSignal) =>
+    readSaved(signal)
+      .then(setSaved)
+      .catch(() => {});
   useEffect(() => {
     const controller = new AbortController();
     readChoices(controller.signal)
       .then((value) => {
         setChoices(value);
-        setDraft((d) =>
-          d.preset ? d : { ...d, preset: value.presets[0]?.id ?? "" },
-        );
+        setDraft((d) => ({
+          ...d,
+          preset: d.preset || value.presets[0]?.id || "",
+          inputId:
+            d.inputId === "default" && value.inputs?.[0]?.id
+              ? value.inputs[0].id
+              : d.inputId,
+        }));
       })
-      .catch(() => setChoices({ presets: [], pools: [], stations: [] }));
-    readSaved(controller.signal)
-      .then(setSaved)
+      .catch(() =>
+        setChoices({
+          presets: [],
+          pools: [],
+          stations: [],
+          inputs: [],
+          providers: [],
+        }),
+      );
+    void reloadSaved(controller.signal);
+    readDecisionAdmissions(controller.signal)
+      .then(setAdmissions)
       .catch(() => {});
     return () => controller.abort();
   }, []);
@@ -217,9 +300,27 @@ export function SessionOrderForm({
           ) : (
             <ul className="plain-list">
               {saved.map((s) => (
-                <li key={s.id}>
+                <li key={s.id} className="line-row">
                   <button type="button" onClick={() => void look(s.order)}>
                     {s.name}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!busy}
+                    onClick={async () => {
+                      setBusy("Removing saved order…");
+                      setError("");
+                      try {
+                        await deleteSessionPreset(s.id);
+                        await reloadSaved();
+                      } catch (e) {
+                        setError((e as Error).message);
+                      } finally {
+                        setBusy("");
+                      }
+                    }}
+                  >
+                    Delete
                   </button>
                 </li>
               ))}
@@ -306,6 +407,23 @@ export function SessionOrderForm({
               />{" "}
               The computer's input (the microphone or the interface)
             </label>
+            {draft.input && (choices?.inputs?.length ?? 0) > 0 && (
+              <>
+                <label htmlFor={field("input-device")}>Input device</label>
+                <select
+                  id={field("input-device")}
+                  value={draft.inputId}
+                  onChange={(e) => change({ inputId: e.target.value })}
+                >
+                  <option value="default">Default input</option>
+                  {(choices?.inputs ?? []).map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      {dev.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <label htmlFor={field("stations")}>Stations</label>
             <select
               id={field("stations")}
@@ -422,8 +540,48 @@ export function SessionOrderForm({
                 >
                   <option value="akouo">AKOÚŌ</option>
                   <option value="rules">Rules</option>
-                  <option value="local_planner">The local planner</option>
+                  <option value="local_planner">
+                    The local planner
+                    {admissions && !admissions.local_planner
+                      ? " (not yet admitted)"
+                      : ""}
+                  </option>
+                  {(choices?.providers ?? []).map((p) => (
+                    <option key={p.id} value={`provider:${p.id}`}>
+                      Provider: {p.name}
+                    </option>
+                  ))}
                 </select>
+                <label htmlFor={field("context")}>Decision context</label>
+                <select
+                  id={field("context")}
+                  value={draft.context}
+                  onChange={(e) =>
+                    change({
+                      context: e.target.value as "session" | "workspace",
+                    })
+                  }
+                >
+                  <option value="session">This session</option>
+                  <option value="workspace">Workspace acoustic memory</option>
+                </select>
+                {draft.stations.length > 0 && (
+                  <>
+                    <label htmlFor={field("lease")}>
+                      Held live-window lease (re-listen on live stations)
+                    </label>
+                    <select
+                      id={field("lease")}
+                      value={draft.leaseSeconds}
+                      onChange={(e) => change({ leaseSeconds: e.target.value })}
+                    >
+                      <option value="">Off (do not hold live audio)</option>
+                      <option value="60">60 seconds</option>
+                      <option value="120">120 seconds</option>
+                      <option value="300">300 seconds</option>
+                    </select>
+                  </>
+                )}
               </>
             )}
             <label>
@@ -438,6 +596,13 @@ export function SessionOrderForm({
           <button type="submit" disabled={!!busy || !draft.preset}>
             Read the order
           </button>
+          {!draft.preset && choices && (
+            <p className="meta">
+              Save a listening preset in{" "}
+              <a href="/stack/quick-setup">Quick Setup</a> before ordering a
+              session.
+            </p>
+          )}
         </form>
       )}
       {busy && <p role="status">{busy}</p>}
@@ -476,9 +641,49 @@ export function SessionOrderForm({
             </div>
           </dl>
           <div className="session-actions">
-            <button type="button" onClick={() => setPreview(null)}>
+            <button
+              type="button"
+              onClick={() => {
+                if (mode !== "form" && order) {
+                  setDraft(
+                    fromOrder(order, choices?.presets[0]?.id ?? draft.preset),
+                  );
+                  setMode("form");
+                }
+                setPreview(null);
+              }}
+            >
               Edit
             </button>
+            {!compact && (
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={async () => {
+                  const name = order.title.trim() || "Saved session";
+                  const slug = presetSlug(name);
+                  const existing = saved.find((s) => s.id === slug);
+                  setBusy("Saving order…");
+                  setError("");
+                  try {
+                    await saveSessionPreset(
+                      slug,
+                      name,
+                      order,
+                      existing?.revision ?? 0,
+                    );
+                    await reloadSaved();
+                    setPlaced(`Saved “${name}” under Saved orders.`);
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy("");
+                  }
+                }}
+              >
+                Save order
+              </button>
+            )}
             <button
               type="button"
               className="primary"

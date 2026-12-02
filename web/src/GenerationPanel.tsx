@@ -56,8 +56,12 @@ export function GenerationPanel({
   const generator =
     catalog.generators.find((m) => m.id === model) ??
     options?.generators?.find((m: any) => m.id === model);
-  const setModel = (m: GenerationModel) =>
-    setSettings((o) => selectGenerator(o, m, generator));
+  const setModel = (m: GenerationModel) => {
+    const targetGenerator =
+      catalog.generators.find((g) => g.id === m) ??
+      options?.generators?.find((g: any) => g.id === m);
+    setSettings((o) => selectGenerator(o, m, targetGenerator));
+  };
   const [prompt, setPrompt] = useKhipuOption("direction");
   const [negative, setNegative] = useKhipuOption("generation_negative");
   const [duration, setDuration] = useKhipuOption("duration");
@@ -318,6 +322,7 @@ export function GenerationPanel({
                   step={0.1}
                   value={ranges[0][i]}
                   onChange={(e) => {
+                    if (!Number.isFinite(e.target.valueAsNumber)) return;
                     const range: [number, number] = [...ranges[0]];
                     range[i] = e.target.valueAsNumber;
                     setSettings((o) => ({ ...o, generation_ranges: [range] }));
@@ -415,9 +420,10 @@ export function GenerationPanel({
                 max={generator?.model === "physical-string" ? 4000 : 90000}
                 step="any"
                 value={Number(synthesis.frequency ?? 220)}
-                onChange={(e) =>
-                  changeSynthesis({ frequency: e.target.valueAsNumber })
-                }
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber))
+                    changeSynthesis({ frequency: e.target.valueAsNumber });
+                }}
               />
             </label>
             {generator?.model === "additive" && (
@@ -471,9 +477,10 @@ export function GenerationPanel({
                 max={1}
                 step={0.01}
                 value={Number(synthesis.gain ?? 0.2)}
-                onChange={(e) =>
-                  changeSynthesis({ gain: e.target.valueAsNumber })
-                }
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber))
+                    changeSynthesis({ gain: e.target.valueAsNumber });
+                }}
               />
             </label>
             {Object.entries(
@@ -493,9 +500,10 @@ export function GenerationPanel({
                   type="number"
                   step="any"
                   value={Number(synthesis[key] ?? fallback)}
-                  onChange={(e) =>
-                    changeSynthesis({ [key]: e.target.valueAsNumber })
-                  }
+                  onChange={(e) => {
+                    if (Number.isFinite(e.target.valueAsNumber))
+                      changeSynthesis({ [key]: e.target.valueAsNumber });
+                  }}
                 />
               </label>
             ))}
@@ -514,11 +522,11 @@ export function GenerationPanel({
                 min={30}
                 max={300}
                 value={music.bpm ?? ""}
-                onChange={(e) =>
-                  changeMusic({
-                    bpm: e.target.value ? e.target.valueAsNumber : undefined,
-                  })
-                }
+                onChange={(e) => {
+                  if (!e.target.value) changeMusic({ bpm: undefined });
+                  else if (Number.isFinite(e.target.valueAsNumber))
+                    changeMusic({ bpm: e.target.valueAsNumber });
+                }}
               />
             </label>
             <label>
@@ -553,7 +561,10 @@ export function GenerationPanel({
               step={0.1}
               required
               value={duration}
-              onChange={(e) => setDuration(e.target.valueAsNumber)}
+              onChange={(e) => {
+                if (Number.isFinite(e.target.valueAsNumber))
+                  setDuration(e.target.valueAsNumber);
+              }}
               onBlur={() =>
                 setDuration((d) => clampDuration(model, d, generator))
               }
@@ -589,7 +600,10 @@ export function GenerationPanel({
                 required
                 disabled={plannerDefaults}
                 value={steps}
-                onChange={(e) => setSteps(e.target.valueAsNumber)}
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber))
+                    setSteps(e.target.valueAsNumber);
+                }}
               />
             </label>
             <label>
@@ -602,7 +616,10 @@ export function GenerationPanel({
                 required
                 disabled={plannerDefaults}
                 value={guidance}
-                onChange={(e) => setGuidance(e.target.valueAsNumber)}
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber))
+                    setGuidance(e.target.valueAsNumber);
+                }}
               />
             </label>
             <label>
@@ -613,7 +630,10 @@ export function GenerationPanel({
                 max={4294967294}
                 required
                 value={seed}
-                onChange={(e) => setSeed(e.target.valueAsNumber)}
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber))
+                    setSeed(e.target.valueAsNumber);
+                }}
               />
               <small>−1 chooses a random seed.</small>
             </label>

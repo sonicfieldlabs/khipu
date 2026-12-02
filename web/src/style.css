@@ -3540,7 +3540,8 @@
     flex: 1;
   }
   .topbar-menu,
-  .topbar-wordmark {
+  .topbar-wordmark,
+  .topbar-workspace {
     display: none;
   }
   .shell[data-rail="hidden"] .topbar-wordmark {
@@ -3628,7 +3629,8 @@
       background: var(--bg);
     }
     .topbar-menu,
-    .topbar-wordmark {
+    .topbar-wordmark,
+    .topbar-workspace {
       display: inline-flex;
     }
     .topbar-rail {
@@ -4425,5 +4427,17 @@
     display: grid;
     gap: 8px;
     padding-top: 6px;
+  }
+  .remote-reconnect {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--well);
+    color: var(--warn);
+    font-size: var(--text-sm);
   }
 }

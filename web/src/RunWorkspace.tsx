@@ -1,4 +1,5 @@
 import { TransportToolbar, type Configuration } from "./TransportToolbar";
+import { PanelActivity, usePanelActive } from "./PanelActivity";
 import EvalPresets from "./benchmark/Presets";
 import { ApertureControl } from "./AcousticsPanel";
 import { CurrentModels } from "./CurrentModels";
@@ -509,8 +510,12 @@ export default function RunWorkspace({
       {r.status.replaceAll("_", " ")}
     </StatusChip>
   );
+  const dashboardActive = usePanelActive();
   return (
-    <main id="main" className="dashboard station-page">
+    <main
+      id={dashboardActive ? "main" : undefined}
+      className="dashboard station-page"
+    >
       <h1 className="sr-only">Listening Stack</h1>
       <div className="control-workspace">
         <div className="control-sections">
@@ -520,726 +525,749 @@ export default function RunWorkspace({
             aria-labelledby="listening-run-title"
             className="control-run"
           >
-            <SectionHeading id="listening-run-title" title="Quick Setup" />
-            <EvalPresets />
-            <div className="control-presets">
-              <label>
-                Run preset
-                <select
-                  value={preset}
-                  onChange={(e) => applyPreset(e.target.value)}
-                >
-                  <option value="">Custom run</option>
-                  <optgroup label="Quick starts">
-                    <option value="listen">Listen &amp; remember</option>
-                    <option value="radio_listen">Radio → listening</option>
-                    <option value="radio_sound">Radio → sound</option>
-                    <option value="reason_sound">
-                      Listen → reason → sound
-                    </option>
-                    <option value="variation">Listen → sound variation</option>
-                  </optgroup>
-                  {presets.length > 0 && (
-                    <optgroup label="Saved on this Mac">
-                      {presets.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-              <label>
-                Preset name
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={80}
-                  placeholder="Name this configuration"
-                />
-              </label>
-              <button
-                disabled={
-                  busy || !listeningReady || !name.trim() || !options.source.ref
-                }
-                onClick={savePreset}
-              >
-                Save preset
-              </button>
-            </div>
-            <fieldset disabled={busy} className="control-config">
-              <ApertureControl />
-              <EffectivePlanPreview options={options} />
-              {modelRoutingUI && <CurrentModels />}
-              <legend className="sr-only">Quick Setup configuration</legend>
-              <div className="control-grid">
+            <PanelActivity.Provider
+              value={dashboardActive && section === "listening-run"}
+            >
+              <SectionHeading id="listening-run-title" title="Quick Setup" />
+              <EvalPresets />
+              <div className="control-presets">
                 <label>
-                  Signal type
+                  Run preset
                   <select
-                    value={sourceMode === 5 ? "swarm" : options.source.kind}
-                    onChange={(e) =>
-                      changeKind(e.target.value as Source["kind"] | "swarm")
-                    }
+                    value={preset}
+                    onChange={(e) => applyPreset(e.target.value)}
                   >
-                    <option value="library">Library</option>
-                    <option value="file">Audio file</option>
-                    <option value="radio">World radio</option>
-                    <option value="microphone">
-                      Mac microphone / interface
-                    </option>
-                    <option value="cosmic">Cosmic signal</option>
-                    <option value="swarm">Swarm</option>
+                    <option value="">Custom run</option>
+                    <optgroup label="Quick starts">
+                      <option value="listen">Listen &amp; remember</option>
+                      <option value="radio_listen">Radio → listening</option>
+                      <option value="radio_sound">Radio → sound</option>
+                      <option value="reason_sound">
+                        Listen → reason → sound
+                      </option>
+                      <option value="variation">
+                        Listen → sound variation
+                      </option>
+                    </optgroup>
+                    {presets.length > 0 && (
+                      <optgroup label="Saved on this Mac">
+                        {presets.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </label>
-                {sourceMode === 5 ? (
-                  <p className="source-detail">
-                    Swarm loops are configured in{" "}
-                    <a href="#signals">Signals → Swarm</a>.
-                  </p>
-                ) : (
+                <label>
+                  Preset name
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={80}
+                    placeholder="Name this configuration"
+                  />
+                </label>
+                <button
+                  disabled={
+                    busy ||
+                    !listeningReady ||
+                    !name.trim() ||
+                    !options.source.ref
+                  }
+                  onClick={savePreset}
+                >
+                  Save preset
+                </button>
+              </div>
+              <fieldset disabled={busy} className="control-config">
+                <ApertureControl />
+                <EffectivePlanPreview options={options} />
+                {modelRoutingUI && <CurrentModels />}
+                <legend className="sr-only">Quick Setup configuration</legend>
+                <div className="control-grid">
                   <label>
-                    {options.source.kind === "file"
-                      ? "Upload audio"
-                      : "Selected signal"}
-                    {options.source.kind === "file" ? (
-                      <>
-                        <input
-                          type="file"
-                          accept="audio/*"
-                          onChange={(e) => void upload(e.target.files?.[0])}
-                        />
-                        <small>
-                          {options.source.ref
-                            ? options.source.label
-                            : "Choose an audio file"}
-                        </small>
-                      </>
-                    ) : (
+                    Signal type
+                    <select
+                      value={sourceMode === 5 ? "swarm" : options.source.kind}
+                      onChange={(e) =>
+                        changeKind(e.target.value as Source["kind"] | "swarm")
+                      }
+                    >
+                      <option value="library">Library</option>
+                      <option value="file">Audio file</option>
+                      <option value="radio">World radio</option>
+                      <option value="microphone">
+                        Mac microphone / interface
+                      </option>
+                      <option value="cosmic">Cosmic signal</option>
+                      <option value="swarm">Swarm</option>
+                    </select>
+                  </label>
+                  {sourceMode === 5 ? (
+                    <p className="source-detail">
+                      Swarm loops are configured in{" "}
+                      <a href="#signals">Signals → Swarm</a>.
+                    </p>
+                  ) : (
+                    <label>
+                      {options.source.kind === "file"
+                        ? "Upload audio"
+                        : "Selected signal"}
+                      {options.source.kind === "file" ? (
+                        <>
+                          <input
+                            type="file"
+                            accept="audio/*"
+                            onChange={(e) => void upload(e.target.files?.[0])}
+                          />
+                          <small>
+                            {options.source.ref
+                              ? options.source.label
+                              : "Choose an audio file"}
+                          </small>
+                        </>
+                      ) : (
+                        <select
+                          value={options.source.ref}
+                          onChange={(e) =>
+                            sourcePatch({
+                              ref: e.target.value,
+                              label: choiceName(choices, e.target.value),
+                            })
+                          }
+                        >
+                          {!options.source.ref && (
+                            <option value="">Choose a signal</option>
+                          )}
+                          {missing && options.source.ref && (
+                            <option value={options.source.ref}>
+                              Unavailable: {options.source.label}
+                            </option>
+                          )}
+                          {choices.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </label>
+                  )}
+                  {options.source.kind === "cosmic" && sourceMode !== 5 && (
+                    <label>
+                      Observation mode
                       <select
-                        value={options.source.ref}
+                        value={options.source.mode}
                         onChange={(e) =>
                           sourcePatch({
-                            ref: e.target.value,
-                            label: choiceName(choices, e.target.value),
+                            mode: e.target.value as "live" | "fixture",
                           })
                         }
                       >
-                        {!options.source.ref && (
-                          <option value="">Choose a signal</option>
-                        )}
-                        {missing && options.source.ref && (
-                          <option value={options.source.ref}>
-                            Unavailable: {options.source.label}
-                          </option>
-                        )}
-                        {choices.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
+                        <option value="live">Live</option>
+                        <option value="fixture">Cached fixture</option>
                       </select>
-                    )}
-                  </label>
-                )}
-                {options.source.kind === "cosmic" && sourceMode !== 5 && (
-                  <label>
-                    Observation mode
-                    <select
-                      value={options.source.mode}
-                      onChange={(e) =>
-                        sourcePatch({
-                          mode: e.target.value as "live" | "fixture",
-                        })
-                      }
-                    >
-                      <option value="live">Live</option>
-                      <option value="fixture">Cached fixture</option>
-                    </select>
-                    <small>
-                      Cosmic signals use the observation route; no audio model
-                      or clip.
-                    </small>
-                  </label>
-                )}
-                <label>
-                  Listening route
-                  <select
-                    value={options.source.route_preset}
-                    disabled={options.source.kind === "cosmic"}
-                    onChange={(e) =>
-                      sourcePatch({ route_preset: e.target.value })
-                    }
-                  >
-                    {routes.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Retention policy
-                  <select
-                    value={
-                      options.retention_mode ||
-                      (options.memory === "record_audio"
-                        ? "preserve"
-                        : "do_not_preserve")
-                    }
-                    onChange={(e) => {
-                      const mode = e.target.value as RetentionMode;
-                      setOptions((o) => ({
-                        ...o,
-                        retention_mode: mode,
-                        memory:
-                          mode === "do_not_preserve"
-                            ? "record"
-                            : "record_audio",
-                        generation:
-                          mode === "do_not_preserve" &&
-                          o.generation === "audio" &&
-                          !o.generation_audio_keys.length
-                            ? "listening"
-                            : o.generation,
-                      }));
-                    }}
-                  >
-                    <option value="preserve">
-                      Preserve audio (Auditum & Library)
-                    </option>
-                    <option value="temp_buffer">
-                      Temporary buffer (TTL:{" "}
-                      {Math.max(60, Math.round(2 * (options.duration || 10)))}s)
-                    </option>
-                    <option value="do_not_preserve">
-                      Do not preserve (Auditum metadata only)
-                    </option>
-                  </select>
-                </label>
-                <Toggle
-                  label="Reasoning"
-                  shared
-                  checked={options.reasoning}
-                  onChange={(value) => patch("reasoning", value)}
-                />
-                <label>
-                  Generation strategy
-                  <select
-                    value={options.generation}
-                    onChange={(e) =>
-                      patch(
-                        "generation",
-                        e.target.value as Options["generation"],
-                      )
-                    }
-                  >
-                    <option value="off">Off · listening only</option>
-                    <option value="prompt">Prompt</option>
-                    <option value="listening">Sound from this listening</option>
-                    <option value="memory">Sound from all Memory</option>
-                    <option
-                      value="audio"
-                      disabled={
-                        options.memory === "record" ||
-                        options.source.kind === "cosmic"
-                      }
-                    >
-                      Variation of captured sound
-                    </option>
-                  </select>
-                </label>
-              </div>
-              <fieldset
-                className="control-reasoning-context"
-                disabled={!options.reasoning}
-              >
-                <legend>Reasoning context</legend>
-                <div className="situated-contexts">
-                  <Toggle
-                    label="Sound evidence"
-                    checked={options.reasoning_sound ?? true}
-                    onChange={(value) => patch("reasoning_sound", value)}
-                  />
-                  <Toggle
-                    label="Memory context"
-                    checked={options.reasoning_context.includes("memory")}
-                    onChange={(value) =>
-                      patch(
-                        "reasoning_context",
-                        value
-                          ? options.reasoning_context.includes("web")
-                            ? "memory_web"
-                            : "memory"
-                          : options.reasoning_context.includes("web")
-                            ? "web"
-                            : "record",
-                      )
-                    }
-                  />
-                  <Toggle
-                    label="Web search"
-                    checked={options.reasoning_context.includes("web")}
-                    onChange={(value) =>
-                      patch(
-                        "reasoning_context",
-                        value
-                          ? options.reasoning_context.includes("memory")
-                            ? "memory_web"
-                            : "web"
-                          : options.reasoning_context.includes("memory")
-                            ? "memory"
-                            : "record",
-                      )
-                    }
-                  />
-                </div>
-                {options.reasoning &&
-                  options.provider_id === "local_structured" && (
-                    <small>
-                      Local inspection records the event without LLM decisions.
-                      Choose an enabled provider under Models &amp; run details
-                      for situated listening.
-                    </small>
-                  )}
-              </fieldset>
-              {options.generation !== "off" && (
-                <label className="control-direction">
-                  Generation direction
-                  <textarea
-                    rows={2}
-                    value={options.direction}
-                    onChange={(e) => patch("direction", e.target.value)}
-                    maxLength={10000}
-                    placeholder="Optional: textures, musical direction, transformation…"
-                  />
-                </label>
-              )}
-              <details className="control-details">
-                <summary>Models &amp; run details</summary>
-                <div className="control-grid">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!options.source.allow_external_audio}
-                      onChange={(e) =>
-                        sourcePatch({ allow_external_audio: e.target.checked })
-                      }
-                    />
-                    Permit cloud audio for this source and its re-listenings
-                  </label>
-                  <label>
-                    Listening model
-                    <select
-                      value={selectedListeningModel?.id || ""}
-                      disabled={options.source.kind === "cosmic"}
-                      onChange={(e) =>
-                        sourcePatch(
-                          listeningModelPatch(
-                            models.find((m) => m.id === e.target.value),
-                          ),
-                        )
-                      }
-                    >
-                      <option value="">Choose model</option>
-                      {models.map((m) => {
-                        const statusLabel = catalogueState(m);
-                        return (
-                          <option
-                            key={m.id}
-                            value={m.id}
-                            disabled={!m.available}
-                            title={m.unavailable_reason}
-                          >
-                            {m.name} · {statusLabel}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
-                  {options.source.kind !== "cosmic" && (
-                    <ListeningWindow
-                      source={options.source}
-                      onChange={sourcePatch}
-                    />
+                      <small>
+                        Cosmic signals use the observation route; no audio model
+                        or clip.
+                      </small>
+                    </label>
                   )}
                   <label>
-                    Clip start (seconds)
-                    <input
-                      type="number"
-                      min={0}
-                      max={86400}
-                      step={0.1}
-                      value={options.source.start_seconds}
-                      disabled={
-                        !["file", "library", "simulated"].includes(
-                          options.source.kind,
-                        )
-                      }
-                      onChange={(e) =>
-                        sourcePatch({ start_seconds: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Listening modality
+                    Listening route
                     <select
-                      value={options.source.listening_mode || ""}
+                      value={options.source.route_preset}
                       disabled={options.source.kind === "cosmic"}
                       onChange={(e) =>
-                        sourcePatch({ listening_mode: e.target.value || null })
+                        sourcePatch({ route_preset: e.target.value })
                       }
                     >
-                      <option value="">Use the route’s modalities</option>
-                      {modalities.map((m) => (
-                        <option key={m} value={m}>
-                          {m.replaceAll("_", " ")}
+                      {routes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
                         </option>
                       ))}
                     </select>
                   </label>
-                  {options.reasoning && (
-                    <>
-                      <label>
-                        Reasoning provider
-                        <select
-                          value={options.provider_id}
-                          onChange={(e) =>
-                            setOptions((o) => ({
-                              ...o,
-                              provider_id: e.target.value,
-                              model_id: null,
-                            }))
-                          }
-                        >
-                          {providers
-                            .filter((p) => p.enabled)
-                            .map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
+                  <label>
+                    Retention policy
+                    <select
+                      value={
+                        options.retention_mode ||
+                        (options.memory === "record_audio"
+                          ? "preserve"
+                          : "do_not_preserve")
+                      }
+                      onChange={(e) => {
+                        const mode = e.target.value as RetentionMode;
+                        setOptions((o) => ({
+                          ...o,
+                          retention_mode: mode,
+                          memory:
+                            mode === "do_not_preserve"
+                              ? "record"
+                              : "record_audio",
+                          generation:
+                            mode === "do_not_preserve" &&
+                            o.generation === "audio" &&
+                            !o.generation_audio_keys.length
+                              ? "listening"
+                              : o.generation,
+                        }));
+                      }}
+                    >
+                      <option value="preserve">
+                        Preserve audio (Auditum & Library)
+                      </option>
+                      <option value="temp_buffer">
+                        Temporary buffer (TTL:{" "}
+                        {Math.max(60, Math.round(2 * (options.duration || 10)))}
+                        s)
+                      </option>
+                      <option value="do_not_preserve">
+                        Do not preserve (Auditum metadata only)
+                      </option>
+                    </select>
+                  </label>
+                  <Toggle
+                    label="Reasoning"
+                    shared
+                    checked={options.reasoning}
+                    onChange={(value) => patch("reasoning", value)}
+                  />
+                  <label>
+                    Generation strategy
+                    <select
+                      value={options.generation}
+                      onChange={(e) =>
+                        patch(
+                          "generation",
+                          e.target.value as Options["generation"],
+                        )
+                      }
+                    >
+                      <option value="off">Off · listening only</option>
+                      <option value="prompt">Prompt</option>
+                      <option value="listening">
+                        Sound from this listening
+                      </option>
+                      <option value="memory">Sound from all Memory</option>
+                      <option
+                        value="audio"
+                        disabled={
+                          options.memory === "record" ||
+                          options.source.kind === "cosmic"
+                        }
+                      >
+                        Variation of captured sound
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <fieldset
+                  className="control-reasoning-context"
+                  disabled={!options.reasoning}
+                >
+                  <legend>Reasoning context</legend>
+                  <div className="situated-contexts">
+                    <Toggle
+                      label="Sound evidence"
+                      checked={options.reasoning_sound ?? true}
+                      onChange={(value) => patch("reasoning_sound", value)}
+                    />
+                    <Toggle
+                      label="Memory context"
+                      checked={options.reasoning_context.includes("memory")}
+                      onChange={(value) =>
+                        patch(
+                          "reasoning_context",
+                          value
+                            ? options.reasoning_context.includes("web")
+                              ? "memory_web"
+                              : "memory"
+                            : options.reasoning_context.includes("web")
+                              ? "web"
+                              : "record",
+                        )
+                      }
+                    />
+                    <Toggle
+                      label="Web search"
+                      checked={options.reasoning_context.includes("web")}
+                      onChange={(value) =>
+                        patch(
+                          "reasoning_context",
+                          value
+                            ? options.reasoning_context.includes("memory")
+                              ? "memory_web"
+                              : "web"
+                            : options.reasoning_context.includes("memory")
+                              ? "memory"
+                              : "record",
+                        )
+                      }
+                    />
+                  </div>
+                  {options.reasoning &&
+                    options.provider_id === "local_structured" && (
+                      <small>
+                        Local inspection records the event without LLM
+                        decisions. Choose an enabled provider under Models &amp;
+                        run details for situated listening.
+                      </small>
+                    )}
+                </fieldset>
+                {options.generation !== "off" && (
+                  <label className="control-direction">
+                    Generation direction
+                    <textarea
+                      rows={2}
+                      value={options.direction}
+                      onChange={(e) => patch("direction", e.target.value)}
+                      maxLength={10000}
+                      placeholder="Optional: textures, musical direction, transformation…"
+                    />
+                  </label>
+                )}
+                <details className="control-details">
+                  <summary>Models &amp; run details</summary>
+                  <div className="control-grid">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!options.source.allow_external_audio}
+                        onChange={(e) =>
+                          sourcePatch({
+                            allow_external_audio: e.target.checked,
+                          })
+                        }
+                      />
+                      Permit cloud audio for this source and its re-listenings
+                    </label>
+                    <label>
+                      Listening model
+                      <select
+                        value={selectedListeningModel?.id || ""}
+                        disabled={options.source.kind === "cosmic"}
+                        onChange={(e) =>
+                          sourcePatch(
+                            listeningModelPatch(
+                              models.find((m) => m.id === e.target.value),
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Choose model</option>
+                        {models.map((m) => {
+                          const statusLabel = catalogueState(m);
+                          return (
+                            <option
+                              key={m.id}
+                              value={m.id}
+                              disabled={!m.available}
+                              title={m.unavailable_reason}
+                            >
+                              {m.name} · {statusLabel}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                    {options.source.kind !== "cosmic" && (
+                      <ListeningWindow
+                        source={options.source}
+                        onChange={sourcePatch}
+                      />
+                    )}
+                    <label>
+                      Clip start (seconds)
+                      <input
+                        type="number"
+                        min={0}
+                        max={86400}
+                        step={0.1}
+                        value={options.source.start_seconds}
+                        disabled={
+                          !["file", "library", "simulated"].includes(
+                            options.source.kind,
+                          )
+                        }
+                        onChange={(e) =>
+                          sourcePatch({ start_seconds: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Listening modality
+                      <select
+                        value={options.source.listening_mode || ""}
+                        disabled={options.source.kind === "cosmic"}
+                        onChange={(e) =>
+                          sourcePatch({
+                            listening_mode: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Use the route’s modalities</option>
+                        {modalities.map((m) => (
+                          <option key={m} value={m}>
+                            {m.replaceAll("_", " ")}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {options.reasoning && (
+                      <>
+                        <label>
+                          Reasoning provider
+                          <select
+                            value={options.provider_id}
+                            onChange={(e) =>
+                              setOptions((o) => ({
+                                ...o,
+                                provider_id: e.target.value,
+                                model_id: null,
+                              }))
+                            }
+                          >
+                            {providers
+                              .filter((p) => p.enabled)
+                              .map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Reasoning model
+                          <select
+                            value={options.model_id || ""}
+                            onChange={(e) =>
+                              patch("model_id", e.target.value || null)
+                            }
+                          >
+                            <option value="">Provider default</option>
+                            {reasoningModels.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
                               </option>
                             ))}
-                        </select>
-                      </label>
-                      <label>
-                        Reasoning model
-                        <select
-                          value={options.model_id || ""}
-                          onChange={(e) =>
-                            patch("model_id", e.target.value || null)
-                          }
-                        >
-                          <option value="">Provider default</option>
-                          {reasoningModels.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
-                        <small>
-                          Saved rules and attention apply ·{" "}
-                          <a href="/stack/reasoning">edit in Reasoning</a>
-                        </small>
-                      </label>
-                    </>
-                  )}
-                  {options.generation !== "off" && (
-                    <>
-                      <label>
-                        Generation model
-                        <select
-                          value={options.generation_model}
-                          onChange={(e) =>
-                            setOptions((o) =>
-                              selectGenerator(
-                                o,
-                                e.target.value as GenerationModel,
-                                catalog.generators?.find(
-                                  (g) => g.id === e.target.value,
-                                ),
-                              ),
-                            )
-                          }
-                        >
-                          <GenerationModels />
-                        </select>
-                      </label>
-                      <label>
-                        Sound duration (seconds)
-                        <input
-                          type="number"
-                          min={minimumDuration(
-                            options.generation_model,
-                            generatorRange,
-                          )}
-                          max={maximumDuration(
-                            options.generation_model,
-                            generatorRange,
-                          )}
-                          step={0.1}
-                          value={options.duration}
-                          onChange={(e) =>
-                            patch(
-                              "duration",
-                              clampDuration(
-                                options.generation_model,
-                                Number(e.target.value),
-                                generatorRange,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
-                      {options.generation === "audio" && (
+                          </select>
+                          <small>
+                            Saved rules and attention apply ·{" "}
+                            <a href="/stack/reasoning">edit in Reasoning</a>
+                          </small>
+                        </label>
+                      </>
+                    )}
+                    {options.generation !== "off" && (
+                      <>
                         <label>
-                          Mutation · {Math.round(options.mutation * 100)}%
-                          <input
-                            type="range"
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            value={options.mutation}
+                          Generation model
+                          <select
+                            value={options.generation_model}
                             onChange={(e) =>
-                              patch("mutation", Number(e.target.value))
+                              setOptions((o) =>
+                                selectGenerator(
+                                  o,
+                                  e.target.value as GenerationModel,
+                                  catalog.generators?.find(
+                                    (g) => g.id === e.target.value,
+                                  ),
+                                ),
+                              )
+                            }
+                          >
+                            <GenerationModels />
+                          </select>
+                        </label>
+                        <label>
+                          Sound duration (seconds)
+                          <input
+                            type="number"
+                            min={minimumDuration(
+                              options.generation_model,
+                              generatorRange,
+                            )}
+                            max={maximumDuration(
+                              options.generation_model,
+                              generatorRange,
+                            )}
+                            step={0.1}
+                            value={options.duration}
+                            onChange={(e) =>
+                              patch(
+                                "duration",
+                                clampDuration(
+                                  options.generation_model,
+                                  Number(e.target.value),
+                                  generatorRange,
+                                ),
+                              )
                             }
                           />
                         </label>
-                      )}
-                    </>
-                  )}
-                </div>
-              </details>
-            </fieldset>
-            <EcologyControls value={options} onChange={setOptions} />
-            <div className="control-actions">
-              <button
-                disabled={
-                  busy || !listeningReady || !options.source.ref || missing
-                }
-                onClick={program.send}
-              >
-                Send to chain
-              </button>
-              {running && (
-                <button
-                  disabled={running.status === "stopping"}
-                  onClick={() =>
-                    stopRun(
-                      running.id,
-                      "Stopping after the current owner action finishes.",
-                    )
-                  }
-                >
-                  Stop after current step
-                </button>
-              )}
-              <span>
-                {options.source.kind === "cosmic"
-                  ? "One live observation"
-                  : `${options.source.seconds ?? 10}-second listening`}{" "}
-                · saved in Akousmata
-                {options.generation !== "off"
-                  ? ` · ${options.duration}s generated sound`
-                  : ""}
-              </span>
-            </div>
-            {(catalog.error || library.error) && (
+                        {options.generation === "audio" && (
+                          <label>
+                            Mutation · {Math.round(options.mutation * 100)}%
+                            <input
+                              type="range"
+                              min={0}
+                              max={1}
+                              step={0.05}
+                              value={options.mutation}
+                              onChange={(e) =>
+                                patch("mutation", Number(e.target.value))
+                              }
+                            />
+                          </label>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </details>
+              </fieldset>
+              <EcologyControls value={options} onChange={setOptions} />
               <div className="control-actions">
-                <p role="status">{catalog.error || library.error}</p>
                 <button
-                  onClick={() => {
-                    catalog.refresh();
-                    library.refresh();
-                  }}
-                >
-                  Reload options
-                </button>
-              </div>
-            )}
-            <details
-              className="compact-run-results"
-              onToggle={(e) => setResultsOpen(e.currentTarget.open)}
-            >
-              <summary>
-                <span>Run results</span>
-                {run && (
-                  <span className="run-summary">
-                    {statusOf(run)}
-                    <span>{run.options.source.label}</span>
-                    <time dateTime={run.created_at}>
-                      {new Date(run.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </time>
-                  </span>
-                )}
-              </summary>
-              <section
-                className="control-results"
-                aria-labelledby="run-results-title"
-              >
-                <SectionHeading
-                  id="run-results-title"
-                  title="Run results"
-                  level={3}
-                  actions={
-                    runs.length > 0 ? (
-                      <label>
-                        Saved run
-                        <select
-                          value={run?.id || ""}
-                          onChange={(e) => setSelectedRun(e.target.value)}
-                        >
-                          {runs.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {new Date(r.created_at).toLocaleString()} ·{" "}
-                              {r.options.source.label} ·{" "}
-                              {r.status.replaceAll("_", " ")}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : undefined
+                  disabled={
+                    busy || !listeningReady || !options.source.ref || missing
                   }
-                />
-                {!run ? (
-                  <p className="source-detail">
-                    The listening summary, related reasoning and generated sound
-                    appear here.
-                  </p>
-                ) : (
-                  <>
-                    <ol className="control-sequence" aria-label="Run progress">
-                      {[
-                        "source",
-                        "listening",
-                        "memory",
-                        ...(run.options.reasoning ||
-                        run.options.decision?.enabled
-                          ? ["reasoning"]
-                          : []),
-                        ...(run.options.generation !== "off"
-                          ? ["generation"]
-                          : []),
-                      ].map((stage) => (
-                        <li
-                          key={stage}
-                          data-state={
-                            run.steps.some((s) => s.stage === stage)
-                              ? "done"
-                              : run.stage === stage
-                                ? "current"
-                                : "waiting"
-                          }
-                        >
-                          {run.steps.some((s) => s.stage === stage) ? "✓ " : ""}
-                          {stage}
-                        </li>
-                      ))}
-                    </ol>
-                    <p role="status">
-                      {run.status.replaceAll("_", " ")}
-                      {active(run) ? ` · ${run.stage}` : ""} ·{" "}
-                      {run.options.source.label}
+                  onClick={program.send}
+                >
+                  Send to chain
+                </button>
+                {running && (
+                  <button
+                    disabled={running.status === "stopping"}
+                    onClick={() =>
+                      stopRun(
+                        running.id,
+                        "Stopping after the current owner action finishes.",
+                      )
+                    }
+                  >
+                    Stop after current step
+                  </button>
+                )}
+                <span>
+                  {options.source.kind === "cosmic"
+                    ? "One live observation"
+                    : `${options.source.seconds ?? 10}-second listening`}{" "}
+                  · saved in Akousmata
+                  {options.generation !== "off"
+                    ? ` · ${options.duration}s generated sound`
+                    : ""}
+                </span>
+              </div>
+              {(catalog.error || library.error) && (
+                <div className="control-actions">
+                  <p role="status">{catalog.error || library.error}</p>
+                  <button
+                    onClick={() => {
+                      catalog.refresh();
+                      library.refresh();
+                    }}
+                  >
+                    Reload options
+                  </button>
+                </div>
+              )}
+              <details
+                className="compact-run-results"
+                onToggle={(e) => setResultsOpen(e.currentTarget.open)}
+              >
+                <summary>
+                  <span>Run results</span>
+                  {run && (
+                    <span className="run-summary">
+                      {statusOf(run)}
+                      <span>{run.options.source.label}</span>
+                      <time dateTime={run.created_at}>
+                        {new Date(run.created_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                    </span>
+                  )}
+                </summary>
+                <section
+                  className="control-results"
+                  aria-labelledby="run-results-title"
+                >
+                  <SectionHeading
+                    id="run-results-title"
+                    title="Run results"
+                    level={3}
+                    actions={
+                      runs.length > 0 ? (
+                        <label>
+                          Saved run
+                          <select
+                            value={run?.id || ""}
+                            onChange={(e) => setSelectedRun(e.target.value)}
+                          >
+                            {runs.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {new Date(r.created_at).toLocaleString()} ·{" "}
+                                {r.options.source.label} ·{" "}
+                                {r.status.replaceAll("_", " ")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : undefined
+                    }
+                  />
+                  {!run ? (
+                    <p className="source-detail">
+                      The listening summary, related reasoning and generated
+                      sound appear here.
                     </p>
-                    {run.error && <p role="alert">{run.error}</p>}
-                    {!active(run) &&
-                    run.results.generation_jobs?.length &&
-                    run.status !== "complete" ? (
-                      <button
-                        onClick={async () => {
-                          try {
-                            const value = await api(
-                              `/api/owner/control/runs/${run.id}/reconcile`,
-                              {
-                                body: {},
-                              },
-                            );
-                            setRunDetail(value);
-                            refreshKhipuFeed();
-                            setError("");
-                          } catch (e) {
-                            setError((e as Error).message);
-                          }
-                        }}
+                  ) : (
+                    <>
+                      <ol
+                        className="control-sequence"
+                        aria-label="Run progress"
                       >
-                        Refresh generated results
-                      </button>
-                    ) : null}
-                    {run.cleanup_note && <p role="alert">{run.cleanup_note}</p>}
-                    <div className="control-result-grid">
-                      {run.results.record_id && (
-                        <article>
-                          <h3>Listening memory</h3>
-                          <p>{run.results.summary || "Auditum saved."}</p>
-                          <a href="/stack/memory">Open Memory ↗</a>
-                          <small className="break mono">
-                            {run.results.record_id}
-                          </small>
-                        </article>
-                      )}
-                      {run.results.reasoning_answer && (
-                        <article>
-                          <h3>Reasoning</h3>
-                          <p>{run.results.reasoning_answer}</p>
-                          <small>
-                            {run.results.reasoner?.provider_id} ·{" "}
-                            {run.results.reasoner?.model_id}
-                          </small>
-                          <a
-                            href={
-                              "/history?execution=run:" +
-                              encodeURIComponent(run.id)
+                        {[
+                          "source",
+                          "listening",
+                          "memory",
+                          ...(run.options.reasoning ||
+                          run.options.decision?.enabled
+                            ? ["reasoning"]
+                            : []),
+                          ...(run.options.generation !== "off"
+                            ? ["generation"]
+                            : []),
+                        ].map((stage) => (
+                          <li
+                            key={stage}
+                            data-state={
+                              run.steps.some((s) => s.stage === stage)
+                                ? "done"
+                                : run.stage === stage
+                                  ? "current"
+                                  : "waiting"
                             }
                           >
-                            View this run’s reasoning path ↗
-                          </a>
-                        </article>
+                            {run.steps.some((s) => s.stage === stage)
+                              ? "✓ "
+                              : ""}
+                            {stage}
+                          </li>
+                        ))}
+                      </ol>
+                      <p role="status">
+                        {run.status.replaceAll("_", " ")}
+                        {active(run) ? ` · ${run.stage}` : ""} ·{" "}
+                        {run.options.source.label}
+                      </p>
+                      {run.error && <p role="alert">{run.error}</p>}
+                      {!active(run) &&
+                      run.results.generation_jobs?.length &&
+                      run.status !== "complete" ? (
+                        <button
+                          onClick={async () => {
+                            try {
+                              const value = await api(
+                                `/api/owner/control/runs/${run.id}/reconcile`,
+                                {
+                                  body: {},
+                                },
+                              );
+                              setRunDetail(value);
+                              refreshKhipuFeed();
+                              setError("");
+                            } catch (e) {
+                              setError((e as Error).message);
+                            }
+                          }}
+                        >
+                          Refresh generated results
+                        </button>
+                      ) : null}
+                      {run.cleanup_note && (
+                        <p role="alert">{run.cleanup_note}</p>
                       )}
-                      {run.results.sounds?.map((s) => (
-                        <article key={s.key}>
-                          <h3>Generated sound</h3>
-                          <p>{s.title}</p>
-                          <audio
-                            controls
-                            preload="none"
-                            src={"/api/owner/generation/audio/" + s.key}
-                            aria-label={"Play " + s.title}
-                          />
-                          <p className="source-detail">
-                            {s.model} · {s.duration}s · {s.parents.length} audio
-                            parents · {s.memory_influences.length} memory
-                            influences
-                          </p>
-                          <a href="/stack/generation">
-                            Trace lineage in Stack ↗
-                          </a>
-                        </article>
-                      ))}
-                    </div>
-                    {run.results.reasoning_chain && (
-                      <ReasoningPath chain={run.results.reasoning_chain} />
-                    )}
-                    <details>
-                      <summary>Run configuration &amp; receipts</summary>
-                      <pre>{JSON.stringify(run, null, 2)}</pre>
-                    </details>
-                    <button
-                      onClick={() => {
-                        setOptions(run.options);
-                        setPreset("");
-                        setNotice(
-                          "Configuration loaded. Press Run to start a new sequence.",
-                        );
-                      }}
-                    >
-                      Use this configuration
-                    </button>
-                  </>
-                )}
-              </section>
-            </details>
+                      <div className="control-result-grid">
+                        {run.results.record_id && (
+                          <article>
+                            <h3>Listening memory</h3>
+                            <p>{run.results.summary || "Auditum saved."}</p>
+                            <a href="/stack/memory">Open Memory ↗</a>
+                            <small className="break mono">
+                              {run.results.record_id}
+                            </small>
+                          </article>
+                        )}
+                        {run.results.reasoning_answer && (
+                          <article>
+                            <h3>Reasoning</h3>
+                            <p>{run.results.reasoning_answer}</p>
+                            <small>
+                              {run.results.reasoner?.provider_id} ·{" "}
+                              {run.results.reasoner?.model_id}
+                            </small>
+                            <a
+                              href={
+                                "/history?execution=run:" +
+                                encodeURIComponent(run.id)
+                              }
+                            >
+                              View this run’s reasoning path ↗
+                            </a>
+                          </article>
+                        )}
+                        {run.results.sounds?.map((s) => (
+                          <article key={s.key}>
+                            <h3>Generated sound</h3>
+                            <p>{s.title}</p>
+                            <audio
+                              controls
+                              preload="none"
+                              src={"/api/owner/generation/audio/" + s.key}
+                              aria-label={"Play " + s.title}
+                            />
+                            <p className="source-detail">
+                              {s.model} · {s.duration}s · {s.parents.length}{" "}
+                              audio parents · {s.memory_influences.length}{" "}
+                              memory influences
+                            </p>
+                            <a href="/stack/generation">
+                              Trace lineage in Stack ↗
+                            </a>
+                          </article>
+                        ))}
+                      </div>
+                      {run.results.reasoning_chain && (
+                        <ReasoningPath chain={run.results.reasoning_chain} />
+                      )}
+                      <details>
+                        <summary>Run configuration &amp; receipts</summary>
+                        <pre>{JSON.stringify(run, null, 2)}</pre>
+                      </details>
+                      <button
+                        onClick={() => {
+                          setOptions(run.options);
+                          setPreset("");
+                          setNotice(
+                            "Configuration loaded. Press Run to start a new sequence.",
+                          );
+                        }}
+                      >
+                        Use this configuration
+                      </button>
+                    </>
+                  )}
+                </section>
+              </details>
+            </PanelActivity.Provider>
           </section>
           {modelRoutingUI && (
             <section
@@ -1248,19 +1276,23 @@ export default function RunWorkspace({
               className="control-run"
               aria-labelledby="models-title"
             >
-              <SectionHeading
-                id="models-title"
-                title="Models"
-                status={
-                  <StatusChip
-                    active
-                  >{`${catalog.models.length + catalog.providers.length + catalog.generators.length} selections`}</StatusChip>
-                }
-              />
-              <ModelsPanel
-                agents={program.agents}
-                running={!!running || !!program.running}
-              />
+              <PanelActivity.Provider
+                value={dashboardActive && section === "models"}
+              >
+                <SectionHeading
+                  id="models-title"
+                  title="Models"
+                  status={
+                    <StatusChip
+                      active
+                    >{`${catalog.models.length + catalog.providers.length + catalog.generators.length} selections`}</StatusChip>
+                  }
+                />
+                <ModelsPanel
+                  agents={program.agents}
+                  running={!!running || !!program.running}
+                />
+              </PanelActivity.Provider>
             </section>
           )}
           <section
@@ -1269,52 +1301,56 @@ export default function RunWorkspace({
             className="control-run"
             aria-labelledby="discovery-title"
           >
-            <SectionHeading
-              id="discovery-title"
-              title="Discovery"
-              status={
-                target === "discovery" ? (
-                  <StatusChip active>Run target</StatusChip>
-                ) : undefined
-              }
-            />
-            <DiscoveryPanel
-              library={library}
-              listening={{
-                model_id: options.source.model_id,
-                route_preset: options.source.route_preset,
-                listening_mode: options.source.listening_mode,
-              }}
-              onMemoryChange={onMemoryChange}
-              onLibrarySelect={(key) => {
-                setSourceMode(4);
-                setOptions((o) => ({
-                  ...o,
-                  source: {
-                    ...o.source,
-                    kind: "library",
-                    ref: key,
-                    label:
-                      library.items.find((s) => s.key === key)?.title ||
-                      "Discovered sound",
-                    start_seconds: 0,
-                  },
-                }));
-                openStackSection("signals");
-              }}
-              registerDraft={(value, apply) => {
-                discoveryDraft.current = { value, apply };
-              }}
-              registerRun={(run) => {
-                discoveryRun.current = run;
-              }}
-              onSendToSwarm={(value) => {
-                program.addDiscovery(value);
-                setSourceMode(5);
-                setMode("run");
-                openStackSection("signals");
-              }}
-            />
+            <PanelActivity.Provider
+              value={dashboardActive && section === "discovery"}
+            >
+              <SectionHeading
+                id="discovery-title"
+                title="Discovery"
+                status={
+                  target === "discovery" ? (
+                    <StatusChip active>Run target</StatusChip>
+                  ) : undefined
+                }
+              />
+              <DiscoveryPanel
+                library={library}
+                listening={{
+                  model_id: options.source.model_id,
+                  route_preset: options.source.route_preset,
+                  listening_mode: options.source.listening_mode,
+                }}
+                onMemoryChange={onMemoryChange}
+                onLibrarySelect={(key) => {
+                  setSourceMode(4);
+                  setOptions((o) => ({
+                    ...o,
+                    source: {
+                      ...o.source,
+                      kind: "library",
+                      ref: key,
+                      label:
+                        library.items.find((s) => s.key === key)?.title ||
+                        "Discovered sound",
+                      start_seconds: 0,
+                    },
+                  }));
+                  openStackSection("signals");
+                }}
+                registerDraft={(value, apply) => {
+                  discoveryDraft.current = { value, apply };
+                }}
+                registerRun={(run) => {
+                  discoveryRun.current = run;
+                }}
+                onSendToSwarm={(value) => {
+                  program.addDiscovery(value);
+                  setSourceMode(5);
+                  setMode("run");
+                  openStackSection("signals");
+                }}
+              />
+            </PanelActivity.Provider>
           </section>
           <section
             id="chain"
@@ -1322,16 +1358,20 @@ export default function RunWorkspace({
             className="control-run"
             aria-labelledby="chain-title"
           >
-            <SectionHeading
-              id="chain-title"
-              title="Chain"
-              status={
-                target === "chain" ? (
-                  <StatusChip active>Run target</StatusChip>
-                ) : undefined
-              }
-            />
-            {program.chainSection}
+            <PanelActivity.Provider
+              value={dashboardActive && section === "chain"}
+            >
+              <SectionHeading
+                id="chain-title"
+                title="Chain"
+                status={
+                  target === "chain" ? (
+                    <StatusChip active>Run target</StatusChip>
+                  ) : undefined
+                }
+              />
+              {program.chainSection}
+            </PanelActivity.Provider>
           </section>
           <section
             id="loop"
@@ -1339,16 +1379,20 @@ export default function RunWorkspace({
             className="control-run"
             aria-labelledby="loop-title"
           >
-            <SectionHeading
-              id="loop-title"
-              title="Loop"
-              status={
-                target === "loop" ? (
-                  <StatusChip active>Run target</StatusChip>
-                ) : undefined
-              }
-            />
-            {program.loopSection}
+            <PanelActivity.Provider
+              value={dashboardActive && section === "loop"}
+            >
+              <SectionHeading
+                id="loop-title"
+                title="Loop"
+                status={
+                  target === "loop" ? (
+                    <StatusChip active>Run target</StatusChip>
+                  ) : undefined
+                }
+              />
+              {program.loopSection}
+            </PanelActivity.Provider>
           </section>
           <section
             id="modulation"
@@ -1356,40 +1400,44 @@ export default function RunWorkspace({
             className="control-run"
             aria-labelledby="modulation-title"
           >
-            <SectionHeading
-              id="modulation-title"
-              title="Modulation"
-              status={
-                <>
-                  <StatusChip>
-                    {modulationTarget === "loop"
-                      ? "Applies to: Loop"
-                      : `Applies to: Swarm · agent ${Number(modulationTarget) + 1}`}
-                  </StatusChip>
-                  <StatusChip active={boundModulation.value.enabled}>
-                    {boundModulation.value.enabled
-                      ? `Armed · ${boundModulation.value.routes.length} route${boundModulation.value.routes.length === 1 ? "" : "s"}`
-                      : "Off"}
-                  </StatusChip>
-                </>
-              }
-            />
-            <ModulationPanel
-              modulation={boundModulation.value}
-              onChange={boundModulation.set}
-              catalog={catalog.modulation}
-              baseOptions={boundModulation.baseOptions}
-              permissions={boundModulation.permissions}
-              live={
-                (
-                  feed.data as {
-                    modulation?: Record<string, EngineSnapshot>;
-                  } | null
-                )?.modulation ?? null
-              }
-              bound={modulationTarget}
-              busy={program.busy}
-            />
+            <PanelActivity.Provider
+              value={dashboardActive && section === "modulation"}
+            >
+              <SectionHeading
+                id="modulation-title"
+                title="Modulation"
+                status={
+                  <>
+                    <StatusChip>
+                      {modulationTarget === "loop"
+                        ? "Applies to: Loop"
+                        : `Applies to: Swarm · agent ${Number(modulationTarget) + 1}`}
+                    </StatusChip>
+                    <StatusChip active={boundModulation.value.enabled}>
+                      {boundModulation.value.enabled
+                        ? `Armed · ${boundModulation.value.routes.length} route${boundModulation.value.routes.length === 1 ? "" : "s"}`
+                        : "Off"}
+                    </StatusChip>
+                  </>
+                }
+              />
+              <ModulationPanel
+                modulation={boundModulation.value}
+                onChange={boundModulation.set}
+                catalog={catalog.modulation}
+                baseOptions={boundModulation.baseOptions}
+                permissions={boundModulation.permissions}
+                live={
+                  (
+                    feed.data as {
+                      modulation?: Record<string, EngineSnapshot>;
+                    } | null
+                  )?.modulation ?? null
+                }
+                bound={modulationTarget}
+                busy={program.busy}
+              />
+            </PanelActivity.Provider>
           </section>
           {children(program.swarmSection)}
         </div>
@@ -1433,7 +1481,7 @@ export default function RunWorkspace({
           const savedOptions = value.options as Partial<Options>;
           if (
             !savedOptions?.source ||
-            !kinds.includes(savedOptions.source.kind)
+            ![...kinds, "simulated"].includes(savedOptions.source.kind)
           )
             throw Error(
               "This snapshot needs compatible shared source options.",
@@ -1477,6 +1525,7 @@ export default function RunWorkspace({
             className="control-run-button"
             disabled={runDisabled}
             onClick={async () => {
+              setBusy(true);
               try {
                 await api("/api/owner/transport/resume", { body: {} });
                 await flushReasoning();
@@ -1489,6 +1538,8 @@ export default function RunWorkspace({
                       : program.start(mode));
               } catch (e) {
                 setError((e as Error).message);
+              } finally {
+                setBusy(false);
               }
             }}
           >

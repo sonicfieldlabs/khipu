@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { scoped } from "./api";
+import { usePanelActive } from "./PanelActivity";
 import { canPreviewPlan, type Options } from "./khipuSettings";
 
 const api = scoped(
@@ -117,11 +118,13 @@ export function EffectivePlanPreview({
   options: Options;
   flushedRevision?: number;
 }) {
+  const panelActive = usePanelActive();
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!panelActive) return;
     if (!canPreviewPlan(options)) {
       setPreview(null);
       setLoading(false);
@@ -129,18 +132,20 @@ export function EffectivePlanPreview({
       return;
     }
     let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       setError(null);
       try {
         const res = (await api("/plan/preview", {
           body: options,
+          signal: controller.signal,
         })) as PlanPreview;
         if (active) {
           setPreview(res);
         }
       } catch (err) {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setError((err as Error).message);
         }
       } finally {
@@ -152,9 +157,10 @@ export function EffectivePlanPreview({
 
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [options, flushedRevision]);
+  }, [options, flushedRevision, panelActive]);
 
   if (!preview && !loading && !error) return null;
 

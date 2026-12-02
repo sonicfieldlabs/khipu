@@ -482,9 +482,16 @@ class Supervisor:
         roots = [c["operator_root"], c["trial_root"], tempfile.gettempdir()]
         if c.get("arrivals_root"):
             roots.append(c["arrivals_root"])
+        else:
+            roots.append(str(Path(c["operator_root"]) / "arrivals"))
+        if env_arrivals := os.environ.get("KHIPU_ARRIVALS_ROOT", "").strip():
+            roots.append(env_arrivals)
         roots += [
             r for r in os.environ.get("KHIPU_FOLDER_ROOTS", "").split(os.pathsep) if r.strip()
         ]
+        default_audio = Path.home() / "Documents" / "oida" / "audio"
+        if default_audio.is_dir():
+            roots.append(str(default_audio))
         return [str(Path(r).resolve()) for r in dict.fromkeys(roots)]
 
     def ffmpeg_library(self) -> str | None:
@@ -1210,8 +1217,12 @@ class Supervisor:
                 self._start(slug, generation)
                 self.registry.publish_active(slug, generation=generation)
             except Exception:
-                # Keep the pending failure and restore the last verified workspace when possible.
+                # Keep the failure visible and restore the last verified workspace cleanly.
                 if previous:
+                    try:
+                        self._stop()
+                    except Exception:
+                        pass
                     try:
                         self._start(str(previous["slug"]), str(previous["generation"]))
                     except Exception:

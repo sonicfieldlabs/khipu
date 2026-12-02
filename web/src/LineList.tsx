@@ -61,7 +61,7 @@ export function LineList({
               </span>
               {actions && (
                 <span className="line-actions">
-                  {!item.next && index > 0 && (
+                  {!item.next && (index > 0 || line.yielded.length > 0) && (
                     <button
                       type="button"
                       onClick={() => void act(item, "next")}

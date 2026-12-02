@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 import { useStackVisible } from "./useKhipuFeed";
 import type { ModulationCatalog } from "./modulation";
@@ -401,27 +401,33 @@ export function useCatalog(): Catalog {
       clearTimeout(timer);
     };
   }, [visible, revision, refreshDevices]);
-  const radios = [
-    ...state.radios,
-    ...state.radioSources
-      .filter(
-        (source) =>
-          source.id.startsWith("radio_") &&
-          !state.radios.some((radio) => radio.id === source.id),
-      )
-      .map((source) => ({
-        id: source.id,
-        name: "Registered stream · " + source.id.slice(-8),
-        location: "Temporary capture only",
-        country: "Registered",
-        region: "Registered sources",
-        url: "",
-        playback_url: "",
-        website: "",
-        check_status: "unchecked" as const,
-        notes: "Registered directly with Oída.",
-        oida_source: source,
-      })),
-  ];
-  return { ...state, radios, refresh, refreshDevices, setProviders };
+  const radios = useMemo(
+    () => [
+      ...state.radios,
+      ...state.radioSources
+        .filter(
+          (source) =>
+            source.id.startsWith("radio_") &&
+            !state.radios.some((radio) => radio.id === source.id),
+        )
+        .map((source) => ({
+          id: source.id,
+          name: "Registered stream · " + source.id.slice(-8),
+          location: "Temporary capture only",
+          country: "Registered",
+          region: "Registered sources",
+          url: "",
+          playback_url: "",
+          website: "",
+          check_status: "unchecked" as const,
+          notes: "Registered directly with Oída.",
+          oida_source: source,
+        })),
+    ],
+    [state.radios, state.radioSources],
+  );
+  return useMemo(
+    () => ({ ...state, radios, refresh, refreshDevices, setProviders }),
+    [state, radios, refresh, refreshDevices, setProviders],
+  );
 }

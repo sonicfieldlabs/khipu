@@ -348,6 +348,24 @@ def create_app(
         app.include_router(sessions.decisions)
         app.include_router(sessions.direction)
         app.state.sessions = sessions.get_service
+
+        from contextlib import asynccontextmanager
+
+        previous_sessions_lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def _sessions_lifespan(application):
+            async with previous_sessions_lifespan(application):
+                from .state_paths import station_root
+
+                if station_root() is not None:
+                    try:
+                        sessions.get_service()
+                    except HTTPException:
+                        pass
+                yield
+
+        app.router.lifespan_context = _sessions_lifespan
         from .listening_queue import build_router as queue_router
         from .monitoring_brief import build_router as brief_router
 
@@ -368,6 +386,7 @@ def create_app(
                 control.get_service,
                 programs.get_service,
                 workspace=workspace_context,
+                workspace_registry=workspace_registry,
             )  # fmt: skip
         )
         app.include_router(
@@ -761,6 +780,7 @@ def main():
         for name, value in (
             ("KHIPU_STATION_ROOT", str(workspace_context.paths["station"])),
             ("KHIPU_WORKSPACE_ID", workspace_context.id),
+            ("KHIPU_WORKSPACE_SLUG", workspace_context.slug),
             ("KHIPU_WORKSPACE_GENERATION", workspace_context.generation),
         ):
             os.environ[name] = value

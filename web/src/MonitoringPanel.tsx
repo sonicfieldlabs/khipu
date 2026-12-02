@@ -290,6 +290,7 @@ export function MonitoringPanel() {
                 disabled={
                   transportBusy ||
                   !transportState ||
+                  transportState.admission === "paused" ||
                   transportState.admission === "stopped"
                 }
                 onClick={() => void transportAction("pause")}
@@ -657,7 +658,12 @@ export function MonitoringPanel() {
                           ? new Date(entry.created_at).toLocaleTimeString()
                           : "Unavailable"}
                       </td>
-                      <td>{entry.kind}</td>
+                      <td>
+                        {entry.kind}
+                        {entry.reference ? (
+                          <small> · {entry.reference}</small>
+                        ) : null}
+                      </td>
                       <td>
                         {entry.owner} {entry.model || ""}
                       </td>
@@ -668,12 +674,7 @@ export function MonitoringPanel() {
                           : `${(entry.latency_ms / 1000).toFixed(2)}s`}
                       </td>
                       <td>
-                        <details>
-                          <summary>
-                            {entry.error ? "Inspect error" : "Receipt"}
-                          </summary>
-                          <pre>{JSON.stringify(entry, null, 2)}</pre>
-                        </details>
+                        <OperationReceiptDetails entry={entry} />
                       </td>
                     </tr>
                   ))}
@@ -807,5 +808,15 @@ export function MonitoringPanel() {
         )}
       </div>
     </Inspected>
+  );
+}
+
+function OperationReceiptDetails({ entry }: { entry: any }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{entry.error ? "Inspect error" : "Receipt"}</summary>
+      {open && <pre>{JSON.stringify(entry, null, 2)}</pre>}
+    </details>
   );
 }

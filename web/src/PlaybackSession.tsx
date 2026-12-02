@@ -66,9 +66,20 @@ export function PlaybackSession({
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!enabled) return setUntil(0);
-    setUntil(Date.now() + 900000);
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const started = Date.now();
+    setNow(started);
+    setUntil(started + 900000);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") setNow(Date.now());
+    }, 1000);
+    const onVis = () => {
+      if (document.visibilityState !== "hidden") setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [enabled]);
   useEffect(() => {
     if (!open) return;

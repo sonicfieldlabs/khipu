@@ -11,6 +11,7 @@ type Item = {
   /** A page path, or for Stack's sections the anchor that the scroll position marks. */
   page?: string;
   section?: string;
+  target?: string;
 };
 type Group = { label: string; items: Item[] };
 
@@ -53,6 +54,8 @@ export function railGroups(controls: boolean): Group[] {
           label: "Swarm",
           href: `${stackPath("listening-run")}?target=swarm`,
           icon: "swarm",
+          section: "listening-run",
+          target: "swarm",
         },
         section("Modulation", "modulation", "modulation"),
       ],
@@ -114,6 +117,10 @@ export function Rail({
 }) {
   const controls = runtime?.owner_controls === true;
   const onStack = isStackPath(path);
+  const queryTarget =
+    typeof location !== "undefined"
+      ? new URLSearchParams(location.search).get("target")
+      : null;
   return (
     <div className="rail-inner">
       <div className="rail-head">
@@ -138,7 +145,15 @@ export function Rail({
               {group.items.map((item) => {
                 const current = item.page
                   ? path === item.page || (item.page === "/now" && path === "")
-                  : onStack && !!item.section && stackSection === item.section;
+                  : onStack &&
+                    !!item.section &&
+                    stackSection === item.section &&
+                    (item.target
+                      ? queryTarget === item.target
+                      : !(
+                          item.section === "listening-run" &&
+                          queryTarget === "swarm"
+                        ));
                 return (
                   <li key={item.label}>
                     <a

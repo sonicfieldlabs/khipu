@@ -248,13 +248,15 @@ export function contentAnswers(
   return answers;
 }
 
+const noopSubscribe = () => () => {};
+
 /** Subscribe a component to a store and request the refs it shows. */
 export function useContent(
   store: ContentStore | null,
   refs: ContentRef[],
 ): ContentStore | null {
   useSyncExternalStore(
-    store?.subscribe ?? (() => () => {}),
+    store?.subscribe ?? noopSubscribe,
     () => store?.version ?? 0,
     () => 0,
   );

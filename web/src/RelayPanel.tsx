@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { request } from "./api";
 
 type Settings = {
@@ -57,23 +57,32 @@ export function RelayPanel() {
   const id = useId();
   const [state, setState] = useState<State | null>(null);
   const [address, setAddress] = useState("");
+  const lastServerAddress = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
+  const load = useCallback(async (syncAddress = false) => {
     try {
       const value = await request<State>("/api/owner/relay", {
         fallback: "The relay is unavailable",
       });
       if (value?.contract !== "khipu/relay-state/v1")
         throw new Error("The relay is unavailable from this Khipu");
+      const nextAddress = value.settings.address ?? "";
       setState(value);
-      setAddress((a) => a || value.settings.address || "");
+      setAddress((current) =>
+        syncAddress ||
+        lastServerAddress.current === null ||
+        current === lastServerAddress.current
+          ? nextAddress
+          : current,
+      );
+      lastServerAddress.current = nextAddress;
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
   async function save(changes: Record<string, unknown>) {
     if (!state) return;
@@ -88,20 +97,27 @@ export function RelayPanel() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      await load("address" in changes);
       setBusy(false);
-      await load();
     }
   }
   async function hand(session: string) {
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
-      await request(`/api/owner/relay/sessions/${session}/hand`, {
-        method: "POST",
-      });
+      await request(
+        `/api/owner/relay/sessions/${encodeURIComponent(session)}/hand`,
+        {
+          method: "POST",
+        },
+      );
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      await load();
+      setBusy(false);
     }
-    await load();
   }
   if (!state)
     return <p role={error ? "alert" : undefined}>{error || "Reading…"}</p>;
@@ -223,7 +239,11 @@ export function RelayPanel() {
                   : ""}
               </span>
               {h.state === "failed" && (
-                <button type="button" onClick={() => void hand(h.session)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void hand(h.session)}
+                >
                   Hand it again
                 </button>
               )}

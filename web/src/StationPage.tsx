@@ -286,6 +286,8 @@ function SignalSwitches({
   );
 }
 
+const noopSubscribe = () => () => {};
+
 export function StationView({
   view,
   cursor,
@@ -312,7 +314,7 @@ export function StationView({
 }) {
   const [muted, setMuted] = useState<Set<string>>(() => new Set());
   const contentVersion = useSyncExternalStore(
-    content?.subscribe ?? (() => () => {}),
+    content?.subscribe ?? noopSubscribe,
     () => content?.version ?? 0,
     () => 0,
   );
@@ -692,6 +694,7 @@ function PackageMode({ modes }: { modes: ReactNode }) {
     const controller = new AbortController();
     listPackages(undefined, controller.signal)
       .then((value) => {
+        if (controller.signal.aborted) return;
         setRows(value);
         setNameState((current) => current || value[0]?.name || "");
         if (!value.length)
@@ -825,11 +828,25 @@ function LiveMode({
   useEffect(() => {
     const off = feed.subscribe(setLive);
     feed.start();
-    const clock = setInterval(() => setNow(Date.now()), 5000);
+    const tick = () => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        setNow(Date.now());
+    };
+    const clock = setInterval(tick, 5000);
+    const onVis = () => {
+      if (document.visibilityState !== "hidden") setNow(Date.now());
+    };
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", onVis);
     return () => {
       off();
       feed.stop();
       clearInterval(clock);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", onVis);
     };
   }, [feed]);
   const total = live.events.length;
@@ -937,6 +954,11 @@ function setLinkParams(values: Record<string, string | null>) {
 
 function Station() {
   const [mode, setModeState] = useState<Mode>(() => modeOf(linkParam("mode")));
+  useEffect(() => {
+    const onPopState = () => setModeState(modeOf(linkParam("mode")));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const setMode = (next: Mode) => {
     setLinkParams({
       mode: next,
@@ -982,7 +1004,7 @@ function InscriptionMode({ modes }: { modes: ReactNode }) {
   });
   const action = usePrivateAction();
   return (
-    <main id="main" className="inscription-station">
+    <section className="inscription-station" aria-label="Station inscriptions">
       <h1>Station</h1>
       {modes}
       <p>
@@ -1011,7 +1033,7 @@ function InscriptionMode({ modes }: { modes: ReactNode }) {
           Share inscriptions with local Station readers
         </label>
       )}
-      <a href="/settings">Inspect Station's general sharing settings</a>
+      <a href="/connections">Inspect Station's general sharing settings</a>
       {sharing.value?.enabled && (
         <InscriptionHistory station selected={linkParam("inscription") ?? ""} />
       )}
@@ -1022,7 +1044,7 @@ function InscriptionMode({ modes }: { modes: ReactNode }) {
             {message}
           </p>
         ))}
-    </main>
+    </section>
   );
 }
 

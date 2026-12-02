@@ -4,7 +4,11 @@ import { request as read } from "./api";
 import { PRIVATE_LEASE_MS } from "./privateRead";
 import { usePanelActive } from "./PanelActivity";
 import { visibleRoute } from "./visibility";
-import { CHANGE_CONTRACT, monitoringEvents } from "./monitoringEvents";
+import {
+  CHANGE_CONTRACT,
+  monitoringEvents,
+  StreamUnavailableError,
+} from "./monitoringEvents";
 export const stackVisible = () =>
   visibleRoute(location.pathname, document.visibilityState, "feed");
 let snapshot: { data: any; error: string; expiresAt: number } = {
@@ -73,9 +77,13 @@ async function startEvents() {
       hintedRefresh();
     });
     eventFailures = 0;
-  } catch {
+  } catch (err) {
     if (events !== controller || controller.signal.aborted) return;
     cursor = null;
+    if (err instanceof StreamUnavailableError) {
+      eventFailures = err.permanent ? 3 : eventFailures + 1;
+      return;
+    }
     eventFailures += 1;
     invalidateTelemetry();
     hintedRefresh();

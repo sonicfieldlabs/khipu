@@ -1,6 +1,7 @@
 import { configurationValue } from "./draftStorage";
 import { useEffect, useState, type ReactNode } from "react";
 import { scoped } from "./api";
+import { usePanelActive } from "./PanelActivity";
 
 const api = scoped("/api/owner/transport/", "Transport unavailable");
 /** The run bar's dot (DESIGN.md §6): ink when running, caution when held, failure on error. */
@@ -34,6 +35,7 @@ export function TransportToolbar({
   /** What the Stack's State box used to say; the bar is its live region. */
   status?: ReactNode;
 }) {
+  const panelActive = usePanelActive();
   const [state, setState] = useState<any>(null);
   const [snapshots, setSnapshots] = useState<any[]>([]);
   const [entries, setEntries] = useState<any[]>([]);
@@ -59,9 +61,10 @@ export function TransportToolbar({
     setEntries(agenda.entries);
   }
   useEffect(() => {
+    if (!panelActive) return;
     let closed = false;
     const read = () => {
-      // A hidden tab reads nothing, and reads again as soon as it is shown.
+      // A hidden tab or inactive Stack view reads nothing, and reads again as soon as shown.
       if (document.visibilityState === "hidden") return;
       void api("state")
         .then((v) => {
@@ -79,7 +82,7 @@ export function TransportToolbar({
       document.removeEventListener("visibilitychange", read);
       clearInterval(timer);
     };
-  }, []);
+  }, [panelActive]);
   async function act(work: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -98,7 +101,12 @@ export function TransportToolbar({
       <div className="transport-actions">
         {children}
         <button
-          disabled={busy || !state || state.admission === "stopped"}
+          disabled={
+            busy ||
+            !state ||
+            state.admission === "stopped" ||
+            state.admission === "paused"
+          }
           onClick={() =>
             act(async () => {
               await api("pause", { body: {} });

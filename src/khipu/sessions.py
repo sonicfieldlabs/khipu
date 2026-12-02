@@ -18,12 +18,12 @@ A stop takes effect at the next boundary. A restart leaves a session that was li
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import math
 import random
 import shutil
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -34,6 +34,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -187,6 +188,7 @@ class Recursion(_Strict):
     context: Literal["session", "workspace"] | OtherSession = "session"
     decider: str = Field(default="akouo", max_length=120)
     rules: dict | None = None
+    lease_seconds: int | None = Field(default=None, ge=30, le=900)
 
     @model_validator(mode="after")
     def known(self):
@@ -298,21 +300,40 @@ class SessionService:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, updated TEXT, payload TEXT)"
             )
+            db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated)")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS session_presets (id TEXT PRIMARY KEY, payload TEXT)"
             )
             db.execute(
                 "CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, session TEXT, payload TEXT)"
             )
+            db.execute("CREATE INDEX IF NOT EXISTS idx_reports_session ON reports(session)")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS decisions "
                 "(id TEXT PRIMARY KEY, session TEXT, step INTEGER, payload TEXT, context TEXT)"
             )
+            db.execute("CREATE INDEX IF NOT EXISTS idx_decisions_session ON decisions(session, step)")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS session_files "
                 "(session TEXT, position INTEGER, payload TEXT, PRIMARY KEY (session, position))"
             )
-            for identifier, raw in db.execute("SELECT id, payload FROM sessions").fetchall():
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS session_records "
+                "(session TEXT NOT NULL, seq INTEGER NOT NULL, record TEXT, source TEXT NOT NULL, "
+                "status TEXT NOT NULL, PRIMARY KEY (session, seq))"
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_session_records_source "
+                "ON session_records(session, source)"
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_session_records_record "
+                "ON session_records(session, record)"
+            )
+            for identifier, raw in db.execute(
+                "SELECT id, payload FROM sessions "
+                "WHERE json_extract(payload, '$.state') IN ('listening', 'yielded', 'resting', 'waiting')"
+            ).fetchall():
                 value = json.loads(raw)
                 if value["state"] in {"listening", "yielded", "resting", "waiting"}:
                     value.update(
@@ -327,13 +348,11 @@ class SessionService:
                     )
 
     @contextmanager
-    def db(self):
-        db = sqlite3.connect(self.root / "sessions.sqlite3", timeout=15)
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+    def db(self, *, immediate: bool = True):
+        from .sqlite_util import transaction
+
+        with transaction(self.root / "sessions.sqlite3", timeout=15, immediate=immediate) as db:
+            yield db
 
     # -- the transport participant ------------------------------------------------------
 
@@ -360,13 +379,16 @@ class SessionService:
                         id=identifier,
                         background=bool(live.get("background")),
                         yielding=live["yield"].is_set(),
+                        resting=bool(live.get("resting")),
                     )
         return None
 
     def yielded(self):
         """Sessions that gave way at a boundary and wait to resume, oldest first."""
-        with self.db() as db:
-            rows = db.execute("SELECT payload FROM sessions").fetchall()
+        with self.db(immediate=False) as db:
+            rows = db.execute(
+                "SELECT payload FROM sessions WHERE json_extract(payload, '$.state') = 'yielded'"
+            ).fetchall()
         found = [json.loads(r[0]) for r in rows]
         found = [v for v in found if v["state"] == "yielded"]
         found.sort(key=lambda v: v.get("yielded_epoch") or 0)
@@ -393,13 +415,114 @@ class SessionService:
             if running is None:
                 return None
             identifier, live = running
-            live["skip"] = True
             run = live.get("run")
+            if run:
+                live["skip"] = True
+            else:
+                live["wake"].set()
         if run:
             event = self.control.events.get(run)
             if event:
                 event.set()
         return dict(session=identifier, run=run)
+
+    # -- complete per-session move index (unbounded past MAX_MOVES=500) -------------------
+
+    def _record_move(self, session_id: str, move: dict) -> None:
+        with self.db() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO session_records VALUES (?,?,?,?,?)",
+                (
+                    session_id,
+                    int(move["move"]),
+                    move.get("record"),
+                    str(move.get("source") or ""),
+                    str(move.get("status") or ""),
+                ),
+            )
+
+    def _heard_sources(self, value: dict, *, db=None) -> set[str]:
+        heard = {m["source"] for m in value.get("moves") or [] if m.get("status") == "complete"}
+        sid = value.get("id")
+        if sid:
+            if db is not None:
+                rows = db.execute(
+                    "SELECT DISTINCT source FROM session_records WHERE session=? AND status='complete'",
+                    (sid,),
+                ).fetchall()
+            else:
+                with self.db(immediate=False) as conn:
+                    rows = conn.execute(
+                        "SELECT DISTINCT source FROM session_records WHERE session=? AND status='complete'",
+                        (sid,),
+                    ).fetchall()
+            heard.update(r[0] for r in rows if r[0])
+        return heard
+
+    def _record_to_source(self, value: dict) -> dict[str, str]:
+        mapping: dict[str, str] = {}
+        sid = value.get("id")
+        if sid:
+            with self.db(immediate=False) as db:
+                rows = db.execute(
+                    "SELECT record, source FROM session_records WHERE session=? AND record IS NOT NULL",
+                    (sid,),
+                ).fetchall()
+            for rec, src in rows:
+                if rec:
+                    mapping[rec] = src
+        for m in value.get("moves") or []:
+            if m.get("record"):
+                mapping[m["record"]] = m.get("source")
+        return mapping
+
+    def _all_records(self, value: dict) -> set[str]:
+        records = {m.get("record") for m in value.get("moves") or [] if m.get("record")}
+        sid = value.get("id")
+        if sid:
+            with self.db(immediate=False) as db:
+                rows = db.execute(
+                    "SELECT record FROM session_records WHERE session=? AND record IS NOT NULL",
+                    (sid,),
+                ).fetchall()
+            records.update(r[0] for r in rows if r[0])
+        return records
+
+    def _recent_records(self, value: dict, *, exclude: str | None = None, limit: int = 8) -> list[str]:
+        sid = value.get("id")
+        if sid:
+            with self.db(immediate=False) as db:
+                rows = db.execute(
+                    "SELECT record FROM session_records "
+                    "WHERE session=? AND record IS NOT NULL ORDER BY seq DESC LIMIT ?",
+                    (sid, limit + (1 if exclude else 0)),
+                ).fetchall()
+            if rows:
+                found = [r[0] for r in reversed(rows) if r[0] and r[0] != exclude]
+                return found[-limit:]
+        mine = [
+            m["record"]
+            for m in (value.get("moves") or [])
+            if m.get("record") and m["record"] != exclude
+        ]
+        return mine[-limit:]
+
+    def _by_source_counts(self, value: dict) -> dict[str, int]:
+        sid = value.get("id")
+        if sid:
+            with self.db(immediate=False) as db:
+                rows = db.execute(
+                    "SELECT source, COUNT(*) FROM session_records "
+                    "WHERE session=? AND status='complete' GROUP BY source",
+                    (sid,),
+                ).fetchall()
+            if rows:
+                return {src: int(cnt) for src, cnt in rows if src}
+        by_source: dict[str, int] = {}
+        for move in value.get("moves") or []:
+            if move.get("status") == "complete":
+                by_source[move["source"]] = by_source.get(move["source"], 0) + 1
+        return by_source
 
     # -- storage --------------------------------------------------------------------------
 
@@ -412,7 +535,7 @@ class SessionService:
             )
 
     def get(self, identifier):
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             row = db.execute("SELECT payload FROM sessions WHERE id=?", (identifier,)).fetchone()
         if row is None:
             raise SessionError(404, "No session has that id")
@@ -427,14 +550,14 @@ class SessionService:
         return out
 
     def list(self, *, limit=50):
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             rows = db.execute(
                 "SELECT payload FROM sessions ORDER BY updated DESC LIMIT ?", (limit,)
             ).fetchall()
         return [self.view(json.loads(r[0])) for r in rows]
 
     def _files(self, identifier):
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             return [
                 json.loads(raw)
                 for (raw,) in db.execute(
@@ -742,12 +865,28 @@ class SessionService:
                 message="This session would leave less free disk than the floor",
                 disk_bytes=disk, free_bytes=free, floor_bytes=floor,
             ))  # fmt: skip
-        will_not = [
-            "Each window is one listening with its account: no reasoning, routing, circuit or "
-            "generation, whatever the preset holds (those come with recursion)."
-        ]
+        if order.recursion.enabled:
+            from . import recursion as rc
+
+            provider = rc.provider_of(order.recursion.decider)
+            decider_preview = dict(
+                kind="router" if provider == "akouo" else "rules" if provider == "rules" else "reasoner",
+                provider=provider,
+            )
+            will_not = [
+                "Each window is one listening with its account; recursion decides the next move "
+                "between windows, with generation off."
+            ]
+        else:
+            decider_preview = dict(kind="fixed")
+            will_not = [
+                "Each window is one listening with its account: no reasoning, routing, circuit or "
+                "generation, whatever the preset holds (fixed rotation)."
+            ]
         if order.background:
-            will_not.append("The background takes effect when sessions enter the line.")
+            will_not.append(
+                "A background session yields at a boundary whenever another item enters the line."
+            )
         return dict(
             contract=PREVIEW,
             digest=digest(order),
@@ -775,7 +914,7 @@ class SessionService:
             if own_word is not None
             else dict(hours=ceilings["session_hours"], applies="session"),
             will_not=will_not,
-            decider=dict(kind="fixed"),
+            decider=decider_preview,
         ), (order, base, stations, files, inputs)
 
     def _workspace(self):
@@ -893,7 +1032,7 @@ class SessionService:
 
         live = dict(
             stop=threading.Event(), wake=threading.Event(), reason=None, thread=None,
-            background=bool(value["order"].get("background")), run=None, skip=False,
+            background=bool(value["order"].get("background")), run=None, skip=False, resting=False,
         )  # fmt: skip
         live["yield"] = threading.Event()
         live["thread"] = threading.Thread(
@@ -992,11 +1131,13 @@ class SessionService:
             for m in (value.get("moves") or [])
             if m["move"] > since
         ][-20:]
-        by_source = {}
-        for move in value.get("moves") or []:
-            if move.get("status") == "complete":
-                by_source[move["source"]] = by_source.get(move["source"], 0) + 1
-        elapsed = (value.get("ended_epoch") or self.clock()) - value["started_epoch"]
+        by_source = self._by_source_counts(value)
+        elapsed = max(
+            0.0,
+            (value.get("ended_epoch") or self.clock())
+            - value["started_epoch"]
+            - float(value.get("yielded_seconds") or 0.0),
+        )
         order = value["order"]
         hours = order["timing"].get("hours")
         remaining_seconds = None
@@ -1047,10 +1188,10 @@ class SessionService:
         """Wait between pulses; a stop or a yield ends the wait."""
         if self.wait is not None:
             self.wait(seconds)
-            return live["stop"].is_set()
+            return live["stop"].is_set() or live["yield"].is_set()
         live["wake"].wait(max(0.0, seconds))
         live["wake"].clear()
-        return live["stop"].is_set()
+        return live["stop"].is_set() or live["yield"].is_set()
 
     def _at_boundary(self, value):
         """Whether the session may give way now: between windows of a station or an input,
@@ -1087,6 +1228,9 @@ class SessionService:
             if forced and value.get("last") and value["last"].get("ref") == forced["ref"]:
                 # The same window again, through another listening mode (a decider's relisten).
                 again = dict(value["last"], listening_mode=forced["listening_mode"], relisten=True)
+                if forced.get("lease_id") and forced.get("lease_sha256"):
+                    again["lease_id"] = forced["lease_id"]
+                    again["lease_sha256"] = forced["lease_sha256"]
                 return slot, again
             if slot["kind"] == "radio":
                 if cursor["stay_started"] is None:
@@ -1187,26 +1331,45 @@ class SessionService:
         record = (run.get("results") or {}).get("record_id")
         source = _source_of(selection)
         move = "relisten" if selection.get("relisten") else "listen"
+        heard_mode = selection.get("listening_mode") or (
+            ((value.get("plan") or {}).get("base") or {}).get("source") or {}
+        ).get("listening_mode")
         value["memory"] = rc.fold(value.get("memory") or rc.empty_memory(), source, move=move,
-                                  mode=selection.get("listening_mode"))  # fmt: skip
+                                  mode=heard_mode)  # fmt: skip
         pending = value.pop("pending_decision", None)
         if pending:
             self._outcome(pending, dict(record=record, source=source))
+        clean_last = {
+            k: v
+            for k, v in selection.items()
+            if k not in {"relisten", "listening_mode", "lease_id", "lease_sha256"}
+        }
         if slot["kind"] != "files" or selection.get("relisten"):
-            value["last"] = {
-                k: v for k, v in selection.items() if k not in {"relisten", "listening_mode"}
-            }
+            value["last"] = clean_last
         elif value["cursor"]["window"] != 0:
-            value["last"] = {
-                k: v for k, v in selection.items() if k not in {"relisten", "listening_mode"}
-            }
+            value["last"] = clean_last
             return  # inside a file heard whole: no decision until its end
         else:
-            value["last"] = {
-                k: v for k, v in selection.items() if k not in {"relisten", "listening_mode"}
-            }
+            value["last"] = clean_last
         if record:
-            self._decide(value, slot, files, record, selection, live)
+            self._decide(value, slot, files, record, selection, live, run=run)
+
+    def _preferred_modes(self, run) -> list[str]:
+        """Listening modes prioritized by Jev's audio_route and AKOÚŌ's route."""
+        results = (run or {}).get("results") or {}
+        ordered: list[str] = []
+        audio_route = results.get("audio_route")
+        if isinstance(audio_route, dict):
+            ear = audio_route.get("primary_ear")
+            if isinstance(ear, str) and ear and ear not in ordered:
+                ordered.append(ear)
+        route = results.get("route")
+        if isinstance(route, dict):
+            for key in ("primary", "corrective", "secondary"):
+                ear = route.get(key)
+                if isinstance(ear, str) and ear and ear not in ordered:
+                    ordered.append(ear)
+        return ordered
 
     def _modes(self, live):
         if "modes" not in live:
@@ -1250,9 +1413,7 @@ class SessionService:
             for r in found.get("results") or [] if str(r.get("asset_id") or "").startswith("record:")
         ]  # fmt: skip
         records = [r for r in records if r and r != record]
-        by_record = {
-            m.get("record"): m.get("source") for m in value.get("moves") or [] if m.get("record")
-        }
+        by_record = self._record_to_source(value)
         refs = []
         for r in records:
             ref = by_record.get(r)
@@ -1271,7 +1432,7 @@ class SessionService:
                 other = self.get(context["session"])
             except SessionError:
                 return []
-            return [m["record"] for m in (other.get("moves") or []) if m.get("record")][-8:]
+            return self._recent_records(other, limit=8)
         if context == "workspace":
             chosen = []
             allowed = self._persons_allowed()
@@ -1287,14 +1448,9 @@ class SessionService:
                         continue
                 chosen.append(r)
             return chosen
-        mine = [
-            m["record"]
-            for m in (value.get("moves") or [])
-            if m.get("record") and m["record"] != record
-        ]
-        return mine[-8:]
+        return self._recent_records(value, exclude=record, limit=8)
 
-    def _decide(self, value, slot, files, record, selection, live):
+    def _decide(self, value, slot, files, record, selection, live, *, run=None):
         from . import recursion as rc
         from .circuit import circuit_context
         from .operations import safe_error
@@ -1309,10 +1465,22 @@ class SessionService:
             except SessionError:
                 pass
         related_refs, related_records = (
-            self._related(value, record) if slot["kind"] == "files" else ([], [])
+            self._related(value, record)
+            if (slot["kind"] == "files" or context == "workspace")
+            else ([], [])
         )
-        offered, not_offered = rc.candidates(value, slot, files, rules=rules, memory=memory,
-                                             modes=self._modes(live), related=related_refs)  # fmt: skip
+        offered, not_offered = rc.candidates(
+            value,
+            slot,
+            files,
+            rules=rules,
+            memory=memory,
+            modes=self._modes(live),
+            related=related_refs,
+            preferred_modes=self._preferred_modes(run),
+            lease=value.get("lease"),
+            heard_sources=self._heard_sources(value) if slot["kind"] == "files" else None,
+        )
         if not offered:
             return
         source = _source_of(dict(selection, relisten=False))
@@ -1347,11 +1515,16 @@ class SessionService:
         before = (value["cursor"]["slot"], value["cursor"].get("file"))
         if chosen is not None:
             rc.apply(value, chosen, files)
-            provider = (result or {}).get("provider_id") or tried and "akouo" or wanted
+            provider = (result or {}).get("provider_id") or ("akouo" if tried else wanted)
+            fallback_from = (
+                tried[0]["provider"]
+                if tried
+                else (wanted if provider != wanted else None)
+            )
             decider = dict(
                 kind="router" if provider == "akouo" else "rules" if provider == "rules" else "reasoner",
                 provider=provider, model=((result or {}).get("proposal") or {}).get("actual_model"),
-                fallback_from=tried[0]["provider"] if tried else None,
+                fallback_from=fallback_from,
             )  # fmt: skip
         else:
             decider = dict(kind="fixed", provider=None, model=None, fallback_from=wanted)
@@ -1425,7 +1598,7 @@ class SessionService:
 
     def decisions(self, session):
         self.get(session)
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             rows = db.execute(
                 "SELECT payload FROM decisions WHERE session=? ORDER BY step", (session,)
             ).fetchall()
@@ -1549,7 +1722,7 @@ class SessionService:
     def reports(self, session, *, agent=None):
         """A session's reports: every final one, and drafts to their authors and the owner."""
         self.get(session)
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             rows = db.execute(
                 "SELECT payload FROM reports WHERE session=? ORDER BY id", (session,)
             ).fetchall()
@@ -1616,7 +1789,7 @@ class SessionService:
             )
         if not any(_same_author(a, writer) for a in authors):
             raise SessionError(403, "A report is written only by one of its authors")
-        records = {m.get("record") for m in value.get("moves") or [] if m.get("record")}
+        records = self._all_records(value)
         cites = body.get("cites") or []
         if not isinstance(cites, list) or len(cites) > 200 or any(c not in records for c in cites):
             raise SessionError(422, "cites: records this session made")
@@ -1643,7 +1816,7 @@ class SessionService:
             base = (value.get("plan") or {}).get("base") or {}
             source = base.get("source") or {}
             basis = dict(
-                sources=sorted({m["source"] for m in value.get("moves") or [] if m.get("status") == "complete"}),
+                sources=sorted(self._heard_sources(value, db=db)),
                 windows=value.get("windows", 0),
                 preset=order["listening"]["preset"],
                 route_preset=source.get("route_preset"),
@@ -1670,7 +1843,7 @@ class SessionService:
     # -- saved orders -----------------------------------------------------------------------
 
     def presets(self):
-        with self.db() as db:
+        with self.db(immediate=False) as db:
             rows = db.execute("SELECT payload FROM session_presets ORDER BY id").fetchall()
         return [json.loads(r[0]) for r in rows]
 
@@ -1767,7 +1940,13 @@ class SessionService:
             "window_bounds",
         ):
             source.pop(key, None)
-        source.update({k: v for k, v in selection.items() if k != "relisten"})
+        source.update(
+            {
+                k: v
+                for k, v in selection.items()
+                if k not in {"relisten", "lease_id", "lease_sha256"}
+            }
+        )
         options.update(
             reasoning=False, decision=None, circuit=None, generation="off",
             acoustic_retrieval="off", review_generation=False,
@@ -1776,6 +1955,39 @@ class SessionService:
             else "operator_manual",
         )  # fmt: skip
         return RunOptions.model_validate(options)
+
+    def _release_lease(self, value, reason: str) -> None:
+        """Release any Oída held-window lease owned by this session."""
+        lease = value.pop("lease", None)
+        if not isinstance(lease, dict) or lease.get("status") != "leased" or not lease.get("id"):
+            return
+        try:
+            receipt = self.control.call(
+                "oida",
+                "/sources/window-leases/"
+                + quote(str(lease["id"]), safe="")
+                + "?reason="
+                + quote(reason[:200], safe=""),
+                method="DELETE",
+                timeout=15,
+            )
+            kept = (
+                {
+                    k: receipt.get(k)
+                    for k in ("id", "sha256", "status", "deleted_at", "audio_deleted", "reason")
+                }
+                if isinstance(receipt, dict)
+                else {"id": lease["id"], "status": "released", "reason": reason[:200]}
+            )
+        except Exception as exc:
+            kept = {
+                "id": lease["id"],
+                "sha256": lease.get("sha256"),
+                "status": "release_unconfirmed",
+                "reason": str(exc)[:200],
+            }
+        value.setdefault("lease_receipts", []).append(kept)
+        del value["lease_receipts"][:-32]
 
     def _listen(self, value, live, selection):
         """One window as one run of Control; waits for it to settle. Returns the run."""
@@ -1798,10 +2010,31 @@ class SessionService:
         }
         origin.setdefault("ingress", "loopback")
         origin["session"] = value["id"]
+        rec = (value.get("order") or {}).get("recursion") or {}
+        window_lease = None
+        if selection.get("relisten") and selection.get("lease_id") and selection.get("lease_sha256"):
+            window_lease = {
+                "id": selection["lease_id"],
+                "sha256": selection["lease_sha256"],
+            }
+        elif (
+            selection["kind"] == "radio"
+            and rec.get("enabled")
+            and rec.get("lease_seconds")
+        ):
+            window_lease = {"seconds": float(rec["lease_seconds"])}
+        start_kwargs = dict(
+            owner=value["id"],
+            guard=guard,
+            policy={},
+            request_origin=origin,
+        )
+        if window_lease is not None:
+            start_kwargs["window_lease"] = window_lease
         self.control.start(
             Start(request_id=run_id, options=options, initiator_class=options.initiator_class),
-            owner=value["id"], guard=guard, policy={}, request_origin=origin,
-        )  # fmt: skip
+            **start_kwargs,
+        )
         with self.lock:
             live["run"] = run_id
         try:
@@ -1822,7 +2055,12 @@ class SessionService:
         order = value["order"]
         timing = order["timing"]
         ceilings = self.ceilings()
-        elapsed = self.clock() - value["started_epoch"]
+        elapsed = max(
+            0.0,
+            self.clock()
+            - value["started_epoch"]
+            - float(value.get("yielded_seconds") or 0.0),
+        )
         if live["stop"].is_set():
             said = {
                 "stopped": "Stopped by its owner",
@@ -1855,7 +2093,13 @@ class SessionService:
         for given in (value["order"]["timing"].get("hours"), value.get("agent_ceiling_hours")):
             if given:
                 hours.append(given)
-        return min(hours) * 3600 - (self.clock() - value["started_epoch"])
+        elapsed = max(
+            0.0,
+            self.clock()
+            - value["started_epoch"]
+            - float(value.get("yielded_seconds") or 0.0),
+        )
+        return min(hours) * 3600 - elapsed
 
     def _memory(self, value, live):
         """Read memory once an hour; rest while it is critical, end if it stays so."""
@@ -1869,20 +2113,27 @@ class SessionService:
         give_up = self.ceilings()["memory_give_up_minutes"] * 60
         began = self.clock()
         value.update(state="resting", rest_reason="The computer's memory is critical")
+        with self.lock:
+            live["resting"] = True
         self.save(value)
-        while self.clock() - began < give_up:
-            if self._sleep(live, 30):
-                return None
-            if self.pressure() != "critical":
-                value.update(state="listening", rest_reason=None)
-                return None
+        try:
+            while self.clock() - began < give_up:
+                if self._sleep(live, 30):
+                    return None
+                if self.pressure() != "critical":
+                    value.update(state="listening", rest_reason=None)
+                    return None
+        finally:
+            with self.lock:
+                live["resting"] = False
         return "memory", "The computer's memory stayed critical"
 
     def work(self, value):
         live = self.live[value["id"]]
         files = self._files(value["id"])
         held = None  # the arrival this session holds while it hears it whole
-        last_pulse = None
+        last_pulse = value.get("last_pulse_epoch")
+        yielded_from_rest = False
         mark_at = self.clock()
         try:
             while True:
@@ -1890,7 +2141,10 @@ class SessionService:
                 if ended:
                     self._end(value, *ended)
                     break
-                if live["yield"].is_set() and self._at_boundary(value):
+                if live["yield"].is_set() and (self._at_boundary(value) or yielded_from_rest):
+                    self._release_lease(value, "session yielded")
+                    with self.lock:
+                        live["skip"] = False
                     moment = self.clock()
                     value.update(
                         state="yielded", current=None, yielded_epoch=moment,
@@ -1898,6 +2152,7 @@ class SessionService:
                     )  # fmt: skip
                     self._mark(value, "yielded")
                     break
+                yielded_from_rest = False
                 pulse = value["order"]["timing"].get("pulse")
                 if pulse and last_pulse is not None:
                     # A rest never outlasts the session: it ends with the session's own time.
@@ -1906,24 +2161,55 @@ class SessionService:
                     )
                     if pause > 0:
                         value.update(state="resting", current=None)
+                        with self.lock:
+                            live["resting"] = True
                         self.save(value)
-                        self._sleep(live, pause)
+                        try:
+                            self._sleep(live, pause)
+                        finally:
+                            with self.lock:
+                                live["resting"] = False
                         value["state"] = "listening"
+                        if live["yield"].is_set():
+                            yielded_from_rest = True
                         # The bounds are read again after every rest, never skipped.
                         continue
                 chosen = self._next(value, files)
                 if chosen is None:
-                    if value["dropped"].get("files") == "Every file was heard" and len(
-                        value["dropped"]
-                    ) == len(value["plan"]["slots"]):
+                    if (
+                        value["dropped"].get("files") == "Every file was heard"
+                        and len(value["dropped"]) == len(value["plan"]["slots"])
+                        and value.get("windows", 0) > 0
+                    ):
                         self._end(value, "heard_all", "Every file was heard")
                     else:
                         self._end(value, "sources_failed", "No source is left to hear")
                     break
                 slot, selection = chosen
-                value["current"] = dict(source=_source_of(selection), label=selection["label"],
-                                        window=value["cursor"]["window"] + 1 if slot["kind"] == "files" else None,
-                                        of=_windows(files[value["cursor"]["file"]]["duration"], value["plan"]["window"], value["order"]["hearing"]["file"]) if slot["kind"] == "files" else None)  # fmt: skip
+                if not selection.get("relisten") and value.get("lease"):
+                    self._release_lease(value, "moved to next window")
+                current_file = None
+                if slot["kind"] == "files":
+                    if selection.get("relisten"):
+                        current_file = next(
+                            (f for f in files if f["ref"] == selection["ref"]), None
+                        )
+                    elif value["cursor"]["file"] < len(files):
+                        current_file = files[value["cursor"]["file"]]
+                value["current"] = dict(
+                    source=_source_of(selection),
+                    label=selection["label"],
+                    window=(value["cursor"]["window"] + 1) if slot["kind"] == "files" else None,
+                    of=(
+                        _windows(
+                            current_file["duration"],
+                            value["plan"]["window"],
+                            value["order"]["hearing"]["file"],
+                        )
+                        if current_file is not None
+                        else None
+                    ),
+                )
                 value["state"] = "listening"
                 self.save(value)
                 if held and held != selection["ref"]:
@@ -1934,6 +2220,7 @@ class SessionService:
                     held = selection["ref"]
                 began = self.clock()
                 last_pulse = began
+                value["last_pulse_epoch"] = began
                 try:
                     run = self._listen(value, live, selection)
                 except HTTPException as exc:
@@ -1955,6 +2242,7 @@ class SessionService:
                 )  # fmt: skip
                 value["moves"].append(move)
                 value["moves"] = value["moves"][-MAX_MOVES:]
+                self._record_move(value["id"], move)
                 if skipped:
                     value["skipped"] = value.get("skipped", 0) + 1
                 elif ok:
@@ -1963,6 +2251,41 @@ class SessionService:
                         value["listened_seconds"] + selection["seconds"], 3
                     )
                     value["failures"].pop(_slot_key(slot), None)
+                    if selection.get("relisten") and selection.get("lease_id"):
+                        active_lease = value.get("lease")
+                        if (
+                            isinstance(active_lease, dict)
+                            and active_lease.get("id") == selection["lease_id"]
+                        ):
+                            heard_mode = selection.get("listening_mode")
+                            if heard_mode:
+                                active_lease.setdefault("modes_heard", []).append(heard_mode)
+                    else:
+                        wl = (run.get("results") or {}).get("window_lease")
+                        if (
+                            isinstance(wl, dict)
+                            and wl.get("status") == "leased"
+                            and wl.get("id")
+                            and wl.get("sha256")
+                        ):
+                            initial_mode = selection.get("listening_mode") or (
+                                ((value.get("plan") or {}).get("base") or {}).get("source") or {}
+                            ).get("listening_mode")
+                            value["lease"] = dict(
+                                status="leased",
+                                id=wl["id"],
+                                sha256=wl["sha256"],
+                                expires_at=wl.get("expires_at"),
+                                source_key=_source_of(selection),
+                                ref=selection["ref"],
+                                modes_heard=[initial_mode] if initial_mode else [],
+                            )
+                        elif isinstance(wl, dict) and wl.get("reason"):
+                            value["lease"] = dict(
+                                status=wl.get("status") or "not_leased",
+                                reason=str(wl.get("reason"))[:300],
+                                ref=selection["ref"],
+                            )
                 else:
                     value["failed"] += 1
                     key = _slot_key(slot)
@@ -1989,12 +2312,16 @@ class SessionService:
 
             self._end(value, "failed", safe_error(exc))
         finally:
+            if value.get("lease"):
+                self._release_lease(value, "session " + str(value.get("state") or "ended"))
             if held:
                 self._hold(value, dict(kind="file", ref=held), False)
             if value["state"] not in {"ended", "yielded"}:
                 self._end(value, "failed", "The session ended without a said reason")
             self.save(value)
             with self.lock, self.control.lock:
+                live["skip"] = False
+                live["resting"] = False
                 self.live.pop(value["id"], None)
                 if self.control.reserved_by == value["id"]:
                     self.control.reserved_by = None
@@ -2123,8 +2450,14 @@ def build_router(get_control) -> APIRouter:
         if agent_of(request):
             raise HTTPException(403, "Saved session orders are the owner's to keep")
         value = await body(request)
-        return refusing(get_service().save_preset, identifier, value.get("name"), value.get("order"),
-                        value.get("expected_revision"))  # fmt: skip
+        return await asyncio.to_thread(
+            refusing,
+            get_service().save_preset,
+            identifier,
+            value.get("name"),
+            value.get("order"),
+            value.get("expected_revision"),
+        )
 
     @router.delete("/presets/{identifier}")
     def delete_preset(identifier: str, request: Request):
@@ -2138,8 +2471,6 @@ def build_router(get_control) -> APIRouter:
     @direction_router.post("")
     async def direction(request: Request):
         """A sentence read by the local planner as a session order. Nothing starts."""
-        import asyncio
-
         from .direction import direct
 
         if agent_of(request):
@@ -2161,8 +2492,11 @@ def build_router(get_control) -> APIRouter:
         if agent_of(request):
             raise HTTPException(403, "The session ceilings are the owner's to set")
         value = await body(request, 4096)
-        return refusing(
-            get_service().set_ceilings, value.get("changes"), value.get("expected_revision")
+        return await asyncio.to_thread(
+            refusing,
+            get_service().set_ceilings,
+            value.get("changes"),
+            value.get("expected_revision"),
         )
 
     @router.post("/preview")
@@ -2170,8 +2504,9 @@ def build_router(get_control) -> APIRouter:
         value = await body(request)
         agent = agent_of(request)
         approved = bool(agent and value.get("approved_by_owner") is True)
-        return refusing(
-            lambda: get_service().prepare(value.get("order"), agent=agent, approved=approved)[0]
+        return await asyncio.to_thread(
+            refusing,
+            lambda: get_service().prepare(value.get("order"), agent=agent, approved=approved)[0],
         )
 
     @router.post("/start")
@@ -2183,10 +2518,15 @@ def build_router(get_control) -> APIRouter:
         if label and 0 < len(label) <= 80:
             origin["device_label"] = label
         approved = bool(agent and value.get("approved_by_owner") is True)
-        return refusing(
-            get_service().start, value.get("order"), value.get("digest"), origin=origin, agent=agent,
+        return await asyncio.to_thread(
+            refusing,
+            get_service().start,
+            value.get("order"),
+            value.get("digest"),
+            origin=origin,
+            agent=agent,
             approved=approved,
-        )  # fmt: skip
+        )
 
     @router.get("/{identifier}")
     def detail(identifier: str):
@@ -2204,8 +2544,13 @@ def build_router(get_control) -> APIRouter:
     @router.put("/{identifier}/reports/{report}")
     async def write_report(identifier: str, report: str, request: Request):
         value = await body(request, 80 * 1024)
-        return refusing(
-            get_service().write_report, identifier, report, value, agent=agent_of(request)
+        return await asyncio.to_thread(
+            refusing,
+            get_service().write_report,
+            identifier,
+            report,
+            value,
+            agent=agent_of(request),
         )
 
     @router.get("/{identifier}/decisions")
@@ -2225,7 +2570,9 @@ def build_router(get_control) -> APIRouter:
     async def admit_planner(request: Request):
         owner_only(request, "Admitting a decider")
         value = await body(request, 4096)
-        return refusing(get_service().admit_planner, value.get("result_sha256"))
+        return await asyncio.to_thread(
+            refusing, get_service().admit_planner, value.get("result_sha256")
+        )
 
     @decisions_router.get("/admissions")
     def admissions():
@@ -2241,10 +2588,14 @@ def build_router(get_control) -> APIRouter:
         answers, provider = value.get("answers"), value.get("provider")
         if not isinstance(answers, dict) or not isinstance(provider, str) or not provider:
             raise HTTPException(422, "Send the raw answers and the provider they came from")
-        result = grade(answers, provider=provider, model=value.get("model"))
-        result["answers"] = answers
-        store_result(get_service().root, result)
-        return result
+
+        def _store():
+            result = grade(answers, provider=provider, model=value.get("model"))
+            result["answers"] = answers
+            store_result(get_service().root, result)
+            return result
+
+        return await asyncio.to_thread(_store)
 
     @decisions_router.post("/export")
     async def export(request: Request):
@@ -2253,14 +2604,24 @@ def build_router(get_control) -> APIRouter:
         session = value.get("session")
         if session is not None and not __import__("re").fullmatch(SESSION_ID, str(session)):
             raise HTTPException(422, "session: a session id")
-        return refusing(get_service().export_decisions, session=session,
-                        with_accounts=bool(value.get("with_accounts")))  # fmt: skip
+        return await asyncio.to_thread(
+            refusing,
+            get_service().export_decisions,
+            session=session,
+            with_accounts=bool(value.get("with_accounts")),
+        )
 
     @decisions_router.put("/{identifier}/mark")
     async def mark(identifier: str, request: Request):
         owner_only(request, "Marking a decision")
         value = await body(request, 4096)
-        return refusing(get_service().mark, identifier, value.get("mark"), value.get("candidate"))
+        return await asyncio.to_thread(
+            refusing,
+            get_service().mark,
+            identifier,
+            value.get("mark"),
+            value.get("candidate"),
+        )
 
     @router.get("/{identifier}/brief")
     def brief(identifier: str, since_mark: int = Query(0, ge=0, le=100000)):

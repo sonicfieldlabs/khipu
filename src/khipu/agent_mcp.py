@@ -52,11 +52,12 @@ from .preparation import (
 from .preparation import canonical as canonical
 from .preparation import envelope_problems as envelope_problems
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 PROTOCOL = "2025-06-18"
 AGENT = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 PROPOSAL = "khipu/agent-listening-proposal/v1"
 MAX_OUTPUT = 60_000
+MAX_LINE = 2 * 1024 * 1024
 
 #: Each tool's only routes: (method, path template). A test checks them against the real app.
 ROUTES = {
@@ -570,7 +571,32 @@ class KhipuAgentServer:
         )
 
     def t_station(self, _a):
-        return self.get("/api/owner/station/preview")
+        value = self.get("/api/owner/station/preview")
+        if (
+            isinstance(value, dict)
+            and isinstance(value.get("content"), list)
+            and not self.persons_notes()
+        ):
+            filtered = []
+            for item in value["content"]:
+                if isinstance(item, dict) and (
+                    item.get("account") == "person"
+                    or any(
+                        isinstance(author, dict) and author.get("kind") == "person"
+                        for author in (item.get("authors") or [])
+                    )
+                ):
+                    filtered.append(
+                        dict(
+                            ref=item.get("ref"),
+                            state="not_shared",
+                            reason="A person's own account or report is not shared with agents",
+                        )
+                    )
+                else:
+                    filtered.append(item)
+            value = {**value, "content": filtered}
+        return value
 
     def t_inscriptions(self, a):
         params = {"limit": _int(a.get("limit"), "limit", 1, 200, 50)}
@@ -1222,7 +1248,16 @@ class KhipuAgentServer:
         """One JSON-RPC message in, one response (or None for a notification) out."""
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
             return _error(None, -32600, "Invalid request")
-        rid, method, params = message.get("id"), message.get("method"), message.get("params") or {}
+        rid = message.get("id")
+        if isinstance(rid, bool) or (rid is not None and not isinstance(rid, (str, int))):
+            return _error(None, -32600, "Invalid request id")
+        method = message.get("method")
+        if not isinstance(method, str) or not method:
+            return _error(rid, -32600, "Invalid method") if rid is not None else None
+        raw_params = message.get("params")
+        if raw_params is not None and not isinstance(raw_params, dict):
+            return _error(rid, -32602, "Invalid params") if rid is not None else None
+        params = raw_params or {}
         if rid is None:
             return None
         if method == "initialize":
@@ -1248,6 +1283,10 @@ class KhipuAgentServer:
                 ),
             )
         if method == "tools/call":
+            if not isinstance(params.get("name"), str) or (
+                params.get("arguments") is not None and not isinstance(params.get("arguments"), dict)
+            ):
+                return _error(rid, -32602, "Invalid tool call params")
             try:
                 value = self.call_tool(params.get("name"), params.get("arguments") or {})
                 # Read after the tool, and only when the answer names a person's account, so a
@@ -1521,15 +1560,25 @@ SCHEMAS = {
 
 def serve(server, stdin=None, stdout=None):
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
-    for line in stdin:
-        if not line.strip():
-            continue
-        try:
-            message = json.loads(line)
-        except ValueError:
-            response = _error(None, -32700, "Parse error")
+    while True:
+        line = stdin.readline(MAX_LINE + 1)
+        if not line:
+            break
+        if len(line) > MAX_LINE and not line.endswith("\n"):
+            while True:
+                discard = stdin.readline(65536)
+                if not discard or discard.endswith("\n"):
+                    break
+            response = _error(None, -32600, "Request too large")
         else:
-            response = server.handle(message)
+            if not line.strip():
+                continue
+            try:
+                message = json.loads(line)
+            except ValueError:
+                response = _error(None, -32700, "Parse error")
+            else:
+                response = server.handle(message)
         if response is not None:
             stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
             stdout.flush()

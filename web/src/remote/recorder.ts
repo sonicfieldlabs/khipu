@@ -358,10 +358,17 @@ export async function record({
   const seconds = () => (performance.now() - startedAt) / 1000;
   let cut: string | null = null;
   let finish: (() => void) | null = null;
+  let released = false;
   let wake: { release: () => Promise<void> } | null = null;
   const awake = async () => {
     try {
-      wake = (await (navigator as any).wakeLock?.request("screen")) ?? null;
+      const lock =
+        (await (navigator as any).wakeLock?.request("screen")) ?? null;
+      if (released) {
+        void lock?.release().catch(() => {});
+        return;
+      }
+      wake = lock;
     } catch {
       wake = null; // The screen may sleep; the take says so if it is cut.
     }
@@ -385,9 +392,13 @@ export async function record({
   track?.addEventListener("mute", () => onMuted?.(true));
   track?.addEventListener("unmute", () => onMuted?.(false));
   const release = () => {
+    if (released) return;
+    released = true;
     document.removeEventListener("visibilitychange", hidden);
     for (const t of stream.getTracks()) t.stop();
-    void wake?.release().catch(() => {});
+    const currentWake = wake;
+    wake = null;
+    void currentWake?.release().catch(() => {});
     void context.close().catch(() => {});
   };
 
@@ -487,6 +498,12 @@ export async function record({
     release();
     throw new Error(
       `The recorder could not load in this browser (${error instanceof Error ? error.message : "worklet refused"}); choose AAC or send a file.`,
+    );
+  }
+  if (released || document.visibilityState === "hidden") {
+    release();
+    throw new Error(
+      "The page was hidden or the screen locked while opening the recorder",
     );
   }
   const node = new AudioWorkletNode(context, "khipu-recorder", {

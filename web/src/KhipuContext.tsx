@@ -349,6 +349,23 @@ function useKhipuState() {
       revision.current = value._revision;
     dispatch({ type: "hydrate", value });
   }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<SituatedSettings>("/api/owner/reasoning/config", {
+      signal: controller.signal,
+    })
+      .then((value) => {
+        if (
+          !controller.signal.aborted &&
+          !current.current.details &&
+          value?.rules &&
+          value?.context
+        )
+          hydrateReasoning(value);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [hydrateReasoning]);
   const choose = useCallback(
     (kind: Source["kind"], value: Partial<Choice>) =>
       dispatch({ type: "choice", kind, value }),

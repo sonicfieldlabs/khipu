@@ -25,9 +25,17 @@ const workspaceIdentity = () => {
 
 // Tab-local only. Keys identify the complete request (filters, revisions and workspace).
 // No grants or payloads are retained after the last active subscriber leaves.
+type SubscriberOptions = {
+  load: (signal: AbortSignal) => Promise<unknown>;
+  interval: number | ((value: unknown) => number);
+  poll: boolean;
+};
 type SharedRead = {
   reader: PrivateRead<unknown>;
-  listeners: Map<(state: PrivateReadState<unknown>) => void, boolean>;
+  listeners: Map<
+    (state: PrivateReadState<unknown>) => void,
+    { current: SubscriberOptions }
+  >;
 };
 const sharedReads = new Map<string, SharedRead>();
 
@@ -85,7 +93,9 @@ export function usePrivateRead<T>({
         entry.reader.stop(false);
         sharedReads.delete(sharedKey);
       } else
-        entry.reader.setPolling([...entry.listeners.values()].some(Boolean));
+        entry.reader.setPolling(
+          [...entry.listeners.values()].some((opt) => opt.current.poll),
+        );
       entry = undefined;
       reader.current = null;
       updatePolling.current = null;
@@ -102,13 +112,19 @@ export function usePrivateRead<T>({
       if (!entry) {
         const listeners = new Map<
           (state: PrivateReadState<unknown>) => void,
-          boolean
+          { current: SubscriberOptions }
         >();
+        const activeOptions = () => {
+          const first = listeners.values().next().value;
+          return first ? first.current : options.current;
+        };
         const current = new PrivateRead<unknown>({
-          load: (signal) => options.current.load(signal),
+          load: (signal) => activeOptions().load(signal),
           interval: (value) => {
-            const i = options.current.interval;
-            return typeof i === "function" ? i(value as T | null) : i;
+            const i = activeOptions().interval;
+            return typeof i === "function"
+              ? (i as (v: unknown) => number)(value)
+              : i;
           },
           change: (value) => {
             for (const listener of listeners.keys()) listener(value);
@@ -118,15 +134,20 @@ export function usePrivateRead<T>({
         current.suspend();
         sharedReads.set(sharedKey, entry);
       }
+      const optRef = options as { current: SubscriberOptions };
       updatePolling.current = () => {
         if (!entry) return;
-        entry.listeners.set(change, options.current.poll);
-        entry.reader.setPolling([...entry.listeners.values()].some(Boolean));
+        entry.listeners.set(change, optRef);
+        entry.reader.setPolling(
+          [...entry.listeners.values()].some((opt) => opt.current.poll),
+        );
       };
-      entry.listeners.set(change, options.current.poll);
+      entry.listeners.set(change, optRef);
       reader.current = entry.reader as PrivateRead<T>;
       change(entry.reader.state);
-      entry.reader.setPolling([...entry.listeners.values()].some(Boolean));
+      entry.reader.setPolling(
+        [...entry.listeners.values()].some((opt) => opt.current.poll),
+      );
       if (created) entry.reader.resume();
     };
     const workspaceChanged = () => {

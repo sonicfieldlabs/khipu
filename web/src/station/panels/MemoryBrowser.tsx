@@ -195,7 +195,7 @@ export function MemoryBrowser({
       <header className="browser-head">
         <div>
           <h2 id="browser-title">
-            <span className="panel-number">{compact ? "4." : "5."}</span>{" "}
+            <span className="panel-number">{compact ? "3." : "5."}</span>{" "}
             {compact ? "Auditum Browser" : "Listening memory browser"}
           </h2>
           <p>

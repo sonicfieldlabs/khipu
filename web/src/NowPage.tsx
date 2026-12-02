@@ -25,6 +25,7 @@ export function useNow(every = 3000) {
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       const value = await readLine(signal);
+      if (signal?.aborted) return;
       setLine(value);
       setError("");
       if (value.current?.kind === "session") {
@@ -32,6 +33,7 @@ export function useNow(every = 3000) {
           readSession(value.current.id, signal),
           readBrief(value.current.id, signal),
         ]);
+        if (signal?.aborted) return;
         setSession(s);
         setBrief(b);
       } else {
@@ -43,18 +45,31 @@ export function useNow(every = 3000) {
     }
   }, []);
   useEffect(() => {
-    const controller = new AbortController();
-    // A hidden tab reads nothing, and reads again as soon as it is shown.
+    let closed = false;
+    let active: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!closed && document.visibilityState !== "hidden")
+        timer = setTimeout(read, every);
+    };
     const read = () => {
-      if (document.visibilityState !== "hidden")
-        void refresh(controller.signal);
+      clearTimeout(timer);
+      if (closed || document.visibilityState === "hidden") return;
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      void refresh(controller.signal).finally(() => {
+        if (active === controller) active = null;
+        schedule();
+      });
     };
     read();
-    const timer = window.setInterval(read, every);
     document.addEventListener("visibilitychange", read);
     return () => {
-      controller.abort();
-      window.clearInterval(timer);
+      closed = true;
+      clearTimeout(timer);
+      active?.abort();
       document.removeEventListener("visibilitychange", read);
     };
   }, [refresh, every]);
@@ -66,10 +81,12 @@ export function Listening({
   line,
   session,
   onChanged,
+  sessionsHref = "/sessions",
 }: {
   line: Line;
   session: SessionView | null;
   onChanged: () => void;
+  sessionsHref?: string;
 }) {
   const [asking, setAsking] = useState<"skip" | "stop" | null>(null);
   const [said, setSaid] = useState("");
@@ -92,8 +109,8 @@ export function Listening({
   if (!current)
     return (
       <p className="meta">
-        Nothing is heard now. <a href="/sessions">Order a session</a>, or put a
-        sound in the line.
+        Nothing is heard now. <a href={sessionsHref}>Order a session</a>, or put
+        a sound in the line.
       </p>
     );
   const label =
@@ -122,9 +139,13 @@ export function Listening({
             : "a program"}
       </p>
       <div className="now-actions">
-        <button type="button" onClick={() => setAsking("skip")}>
-          Skip this audio
-        </button>
+        {current.kind !== "program" ? (
+          <button type="button" onClick={() => setAsking("skip")}>
+            Skip this audio
+          </button>
+        ) : (
+          <a href="/monitor">Manage program in Monitor</a>
+        )}
         {session && (
           <button type="button" onClick={() => setAsking("stop")}>
             Stop session
@@ -141,7 +162,9 @@ export function Listening({
         >
           <p>
             {asking === "skip"
-              ? "The window being heard ends now; the session goes on with the next sound."
+              ? current.kind === "session"
+                ? "The window being heard ends now; the session goes on with the next sound."
+                : "The listening ends now; the line moves on."
               : "It stops at its next boundary, never inside a window, and says so."}
           </p>
         </ConfirmDialog>
@@ -153,12 +176,18 @@ export function Listening({
 export default function NowPage() {
   const { line, session, brief, error, refresh } = useNow();
   const [last, setLast] = useState<SessionView | null>(null);
+  const idle = !!line && !line.current;
   useEffect(() => {
-    if (line && !line.current)
-      readSessions()
-        .then((all) => setLast(all.find((s) => s.state === "ended") ?? null))
-        .catch(() => {});
-  }, [line]);
+    if (!idle) return;
+    const controller = new AbortController();
+    readSessions(controller.signal)
+      .then((all) => {
+        if (!controller.signal.aborted)
+          setLast(all.find((s) => s.state === "ended") ?? null);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [idle]);
   const lastMove = brief?.moves[brief.moves.length - 1];
   return (
     <main id="main" className="now-page">

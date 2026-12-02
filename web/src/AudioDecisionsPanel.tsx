@@ -55,8 +55,8 @@ export function AudioDecisionsPanel() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
       await load();
+      setBusy(false);
     }
   }
   if (!state)

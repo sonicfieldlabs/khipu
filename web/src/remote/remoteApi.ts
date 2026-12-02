@@ -129,7 +129,7 @@ export const decideArrival = (
   id: string,
   action: "dismiss" | "restore" | "link-note",
 ) =>
-  request<Arrival>(`/api/owner/arrivals/${id}/${action}`, {
+  request<Arrival>(`/api/owner/arrivals/${encodeURIComponent(id)}/${action}`, {
     method: "POST",
     // Linking asks Oída to keep the note as a human account.
     ...(action === "link-note" ? { timeout: 45000 } : {}),
@@ -246,8 +246,12 @@ export function sendArrival(
   } = {},
 ): Promise<Arrival> {
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
     const generation = workspaceRequestSignal();
+    if (signal?.aborted || generation.aborted) {
+      reject(new DOMException("The delivery was cancelled", "AbortError"));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
     const stop = () => xhr.abort();
     const cleanup = () => {
       signal?.removeEventListener("abort", stop);

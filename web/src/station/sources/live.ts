@@ -49,6 +49,9 @@ export class LiveFeed {
   private failures = 0;
   private reconciledAt = -Infinity;
   private revision = "";
+  private onVisibility = () => {
+    if (!this.stopped && this.options.visible()) void this.poll();
+  };
   private readonly options: Required<Omit<LiveOptions, "fetchImpl">> & {
     fetchImpl?: Fetch;
   };
@@ -79,11 +82,15 @@ export class LiveFeed {
 
   start() {
     this.stopped = false;
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", this.onVisibility);
     void this.poll();
   }
 
   stop() {
     this.stopped = true;
+    if (typeof document !== "undefined")
+      document.removeEventListener("visibilitychange", this.onVisibility);
     this.options.cancel(this.timer);
     this.controller?.abort();
   }
@@ -92,8 +99,10 @@ export class LiveFeed {
   async poll(): Promise<void> {
     if (this.stopped) return;
     if (!this.options.visible()) {
-      this.publish({ hello: null });
-      return this.next(this.options.intervalMs);
+      if (this.state.hello !== null) this.publish({ hello: null });
+      if (typeof document === "undefined")
+        return this.next(this.options.intervalMs);
+      return;
     }
     this.controller?.abort();
     const controller = new AbortController();

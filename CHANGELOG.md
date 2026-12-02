@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.15.0, 2 December 2026: held live-window leases, backend hardening, and interface reliability
+
+Needs Oída 0.19.0 or later for the full routing/residency alignment; bundled local contracts updated
+to `akousma` 0.11.1, `akouo-contract` 0.13.2, and `akousmata` 0.10.2.
+
+- **Held live-window leases for recursive radio sessions.** Recursive sessions over radio stations
+  can now set `recursion.lease_seconds` (Off / 60 s / 120 s / 300 s) so a live station window stays
+  held across moves without dropping or leaking its handle on pause, yield, or close. Session
+  records beyond `MAX_MOVES` (500) now spill cleanly into a dedicated `session_records` child table.
+- **Backend security, queue, and SQLite hardening.** Enforced loopback-only SSE (`change_stream`),
+  tightened agent-access/MCP boundaries, fixed queue/line ordering and `request_id` filtering,
+  hardened relay/arrivals/memory/owner-binding paths, added shared SQLite WAL/busy-timeout helpers,
+  and offloaded blocking work off the FastAPI event loop.
+- **Desk, Station, and Khipu Remote reliability.** Fixed Tailscale SSE retry loops without clearing
+  live telemetry, preserved `/remote` across transient `/runtime.json` reconnects while keeping
+  desktop fail-closed, added `Continue`/`Close`, `SessionCeilingsPanel`, lazy `SessionDecisions`,
+  comma-decimal parsing, and saved-order management in Sessions, paused hidden-tab polling across
+  Station and Benchmark views, added modal focus trapping in the Station memory map, and hardened
+  Khipu Remote recording/upload cleanup, hash routing, and `DESIGN.md` token/manifest alignment.
+
 ## 0.14.0, 1 December 2026: lighter, faster, and audio decisions
 
 Needs Oída 0.18.0 or later for audio decisions; everything else works with Oída 0.16.0 or later.

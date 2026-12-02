@@ -14,7 +14,6 @@ never heard in the workspace that is open.
 from __future__ import annotations
 
 import json
-import sqlite3
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import ValidationError
@@ -52,13 +51,27 @@ def line_item(item: dict, place: int | None = None, ahead: list[str] | None = No
 
 
 def build_router(
-    queue_router, get_sessions, get_transport, get_control, get_programs, workspace=None
+    queue_router,
+    get_sessions,
+    get_transport,
+    get_control,
+    get_programs,
+    workspace=None,
+    workspace_registry=None,
 ):
-    from .listening_queue import EXPIRES_SECONDS, QueueError, release_arrivals
+    from .listening_queue import EXPIRES_SECONDS, REQUEST_ID, QueueError, release_arrivals
     from .operation_policy import agent_of, ingress
     from .sessions import SessionError, SessionOrder, digest
+    from .sqlite_util import readonly
 
     router = APIRouter(prefix="/api/owner/line")
+
+    def _registry():
+        if workspace_registry is not None:
+            return workspace_registry
+        from .workspace import WorkspaceRegistry
+
+        return WorkspaceRegistry()
 
     def current():
         """What is being heard now: a session's window, a run, or a program."""
@@ -95,9 +108,7 @@ def build_router(
     def elsewhere():
         """Orders waiting in the lines of workspaces that are not open."""
         try:
-            from .workspace import WorkspaceRegistry
-
-            registry = WorkspaceRegistry()
+            registry = _registry()
             here = getattr(workspace, "id", None)
             found = []
             for value in registry.list():
@@ -112,13 +123,10 @@ def build_router(
                 )
                 if not path.is_file():
                     continue
-                db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2)
-                try:
+                with readonly(path, timeout=2) as db:
                     count = db.execute(
                         "SELECT count(*) FROM items WHERE status='queued'"
                     ).fetchone()[0]
-                finally:
-                    db.close()
                 if count:
                     found.append(dict(workspace=value["slug"], waiting=count))
             return found
@@ -126,7 +134,7 @@ def build_router(
             return []
 
     @router.get("")
-    def listing():
+    def listing(request_id: str | None = None):
         transport = get_transport()
         waiting, done, expired = transport.queue.items()
         release_arrivals(expired)
@@ -136,7 +144,7 @@ def build_router(
         for index, item in enumerate(waiting):
             items.append(line_item(item, index + 1, list(ahead)))
             ahead.append(item["id"])
-        return dict(
+        result = dict(
             contract=CONTRACT,
             transport=transport.mode,
             current=current(),
@@ -147,6 +155,12 @@ def build_router(
             settled=[line_item(item) for item in done[:10]],
             elsewhere=elsewhere(),
         )
+        if request_id is not None:
+            if not REQUEST_ID.fullmatch(request_id):
+                raise HTTPException(422, "Invalid request id")
+            found_item = transport.queue.by_request(request_id)
+            result["requested"] = line_item(found_item) if found_item else None
+        return result
 
     def place_session(body: dict, entered: str, agent: str | None):
         raw = body.get("order")
@@ -171,9 +185,8 @@ def build_router(
         if target and here and target not in here:
             # Held in that workspace's own line; it waits there and is never heard here.
             from .listening_queue import ListeningQueue
-            from .workspace import WorkspaceRegistry
 
-            registry = WorkspaceRegistry()
+            registry = _registry()
             match = next(
                 (
                     v

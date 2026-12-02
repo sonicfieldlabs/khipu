@@ -113,12 +113,16 @@ const ROWS: Row[] = [
  */
 export function AgentAccessPanel() {
   const [value, setValue] = useState<AgentAccess | null>(null);
+  const [hoursDraft, setHoursDraft] = useState("0");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     loadAgentAccess(controller.signal)
-      .then(setValue)
+      .then((next) => {
+        setValue(next);
+        setHoursDraft(String(next.sessions.own_word_hours));
+      })
       .catch((e) => {
         if (!controller.signal.aborted) setError((e as Error).message);
       });
@@ -129,11 +133,15 @@ export function AgentAccessPanel() {
     setBusy(true);
     setError("");
     try {
-      setValue(await saveAgentAccess(changes, value.revision));
+      const next = await saveAgentAccess(changes, value.revision);
+      setValue(next);
+      setHoursDraft(String(next.sessions.own_word_hours));
     } catch (e) {
       setError((e as Error).message);
       try {
-        setValue(await loadAgentAccess());
+        const current = await loadAgentAccess();
+        setValue(current);
+        setHoursDraft(String(current.sessions.own_word_hours));
       } catch {
         /* the error above is what the owner needs to read */
       }
@@ -141,8 +149,24 @@ export function AgentAccessPanel() {
       setBusy(false);
     }
   }
+  function commitHours() {
+    if (!value) return;
+    const parsed = Number(hoursDraft);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(24, Math.round(parsed)))
+      : value.sessions.own_word_hours;
+    setHoursDraft(String(clamped));
+    if (clamped !== value.sessions.own_word_hours)
+      void save({ sessions: { own_word_hours: clamped } });
+  }
   if (!value)
     return <p role={error ? "alert" : undefined}>{error || "Reading…"}</p>;
+  const parsedDraft = Number(hoursDraft);
+  const hoursDirty =
+    hoursDraft.trim() !== "" &&
+    Number.isFinite(parsedDraft) &&
+    Math.max(0, Math.min(24, Math.round(parsedDraft))) !==
+      value.sessions.own_word_hours;
   return (
     <fieldset disabled={busy}>
       <legend>What agents may reach in this workspace</legend>
@@ -163,20 +187,27 @@ export function AgentAccessPanel() {
           type="number"
           min={0}
           max={24}
-          value={value.sessions.own_word_hours}
+          step={1}
+          value={hoursDraft}
           aria-label="Hours an agent listens on its own word"
-          onChange={(e) =>
-            void save({
-              sessions: {
-                own_word_hours: Math.max(
-                  0,
-                  Math.min(24, Number(e.target.value) || 0),
-                ),
-              },
-            })
-          }
+          onChange={(e) => setHoursDraft(e.target.value)}
+          onBlur={commitHours}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitHours();
+            }
+          }}
         />{" "}
         hours
+        {hoursDirty && (
+          <>
+            {" "}
+            <button type="button" onClick={commitHours}>
+              Save
+            </button>
+          </>
+        )}
       </label>
       <small>
         Longer sessions need your approval for that one order, given through the

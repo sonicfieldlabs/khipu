@@ -71,11 +71,24 @@ export default function Retrospective({ dataset }: { dataset: Dataset }) {
       }
     };
     void load();
-    const t = setInterval(() => void load(), 12000);
+    const t = setInterval(() => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        void load();
+    }, 12000);
+    const onVis = () => {
+      if (document.visibilityState !== "hidden") void load();
+    };
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", onVis);
     return () => {
       current?.abort();
       clearInterval(t);
       clearTimeout(lease);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", onVis);
     };
   }, [offset, receipt]);
   useEffect(() => {

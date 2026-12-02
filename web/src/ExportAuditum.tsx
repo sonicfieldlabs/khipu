@@ -8,10 +8,19 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
   const [open, setOpen] = useState(false),
     [selected, setSelected] = useState<string[]>([]);
   const [page, setPage] = useState(0),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    if (!query) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedQuery(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
   const action = usePrivateAction();
   const listing = usePrivateRead<{ records: Row[]; has_more: boolean }>({
-    key: `export:${page}:${query}`,
+    key: `export:${page}:${debouncedQuery}`,
     enabled: open,
     load: async (signal) => {
       const value = await request(
@@ -19,7 +28,7 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
           new URLSearchParams({
             limit: "25",
             offset: String(page * 25),
-            text: query,
+            text: debouncedQuery,
           }),
         { signal, limit: 2 * 1024 * 1024, fallback: "Memory is unavailable" },
       );

@@ -5,7 +5,6 @@ import json
 import os
 import random
 import re
-import sqlite3
 import stat
 import subprocess
 import tempfile
@@ -47,12 +46,13 @@ def checked(path):
 
 @contextmanager
 def database():
+    from .sqlite_util import connect
     from .state_paths import station_path
 
     path = station_path("signals.sqlite3")
     if path is None:
         raise HTTPException(503, "Configure local storage for folder indexing")
-    db = sqlite3.connect(path, timeout=10)
+    db = connect(path, timeout=10, isolation_level="")
     db.execute("CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, folder TEXT, payload TEXT)")
     try:
         with db:
@@ -81,21 +81,24 @@ def open_checked(path):
 
 def inspect(path, deadline, budget):
     path = checked(path)
-    with tempfile.TemporaryDirectory(prefix="centaur-index-") as temp:
-        frozen_path = Path(temp) / path.name
-        with open_checked(path) as stream, frozen_path.open("wb") as output:
-            info = os.fstat(stream.fileno())
-            if not 0 < info.st_size <= min(MAX_BYTES, budget[0]):
-                raise ValueError("Sound must be no larger than 96 MiB")
-            digest = hashlib.sha256()
-            size = 0
-            while chunk := stream.read(min(1024 * 1024, max(1, budget[0] + 1))):
-                budget[0] -= len(chunk)
-                size += len(chunk)
-                if time.monotonic() > deadline or size > MAX_BYTES or budget[0] < 0:
-                    raise ValueError("Folder scan exceeded its byte or time limit")
-                digest.update(chunk)
-                output.write(chunk)
+    with open_checked(path) as stream:
+        info = os.fstat(stream.fileno())
+        if not 0 < info.st_size <= min(MAX_BYTES, budget[0]):
+            raise ValueError("Sound must be no larger than 96 MiB")
+        identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+        digest = hashlib.sha256()
+        size = 0
+        while chunk := stream.read(min(1024 * 1024, max(1, budget[0] + 1))):
+            budget[0] -= len(chunk)
+            size += len(chunk)
+            if time.monotonic() > deadline or size > MAX_BYTES or budget[0] < 0:
+                raise ValueError("Folder scan exceeded its byte or time limit")
+            digest.update(chunk)
+        after = os.fstat(stream.fileno())
+        if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) != identity:
+            raise ValueError("Sound changed during folder scan")
+        # Probe directly without copying up to 96 MiB to a temporary file; re-verify
+        # path identity after ffprobe so a concurrent swap cannot attach stale metadata.
         result = subprocess.run(
             [
                 "ffprobe",
@@ -109,12 +112,15 @@ def inspect(path, deadline, budget):
                 "stream=sample_rate:format=duration",
                 "-of",
                 "json",
-                str(frozen_path),
+                str(path),
             ],
             capture_output=True,
             timeout=max(0.1, min(5, deadline - time.monotonic())),
             check=True,
         )
+        post = os.stat(path, follow_symlinks=False)
+        if (post.st_dev, post.st_ino, post.st_size, post.st_mtime_ns) != identity:
+            raise ValueError("Sound changed during folder scan")
         metadata = json.loads(result.stdout)
     duration = float(metadata["format"]["duration"])
     sample_rate = int(metadata["streams"][0]["sample_rate"])

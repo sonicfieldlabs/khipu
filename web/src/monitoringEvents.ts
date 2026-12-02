@@ -5,6 +5,14 @@ import {
 } from "./workspaceContext";
 
 export const CHANGE_CONTRACT = "khipu/monitoring-change-stream/v1";
+export class StreamUnavailableError extends Error {
+  readonly permanent: boolean;
+  constructor(message: string, permanent = false) {
+    super(message);
+    this.name = "StreamUnavailableError";
+    this.permanent = permanent;
+  }
+}
 export type ChangeHint = {
   contract: typeof CHANGE_CONTRACT;
   kind: "snapshot" | "change" | "gap" | "heartbeat" | "fallback";
@@ -62,7 +70,10 @@ export async function monitoringEvents(
         "text/event-stream" ||
       !response.body
     )
-      throw new Error("Monitoring events unavailable; polling remains active");
+      throw new StreamUnavailableError(
+        "Monitoring events unavailable; polling remains active",
+        response.status === 403,
+      );
   } catch (error) {
     await response.body?.cancel().catch(() => {});
     throw error;
@@ -80,6 +91,7 @@ export async function monitoringEvents(
       // Owner heartbeats are at most five seconds apart. A stalled body cannot
       // occupy this tab's one connection until the overall timeout.
       const read = reader.read();
+      read.catch(() => {});
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stalled = new Promise<never>((_, reject) => {
         timer = setTimeout(

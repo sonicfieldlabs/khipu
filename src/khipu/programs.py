@@ -1320,6 +1320,11 @@ def build_router(get_control):
 
         origin = {"ingress": ingress(request)}
         if agent := agent_of(request):
+            from .agent_access import check_run_options
+
+            for step in value.plan.steps:
+                if refusal := check_run_options(step):
+                    raise HTTPException(403, refusal)
             origin["agent"] = agent
         return await asyncio.to_thread(service().start, value, request_origin=origin)
 
@@ -1377,7 +1382,9 @@ def build_router(get_control):
                 or any(type(v) is not bool for v in attention.values())
             ):
                 raise ValueError()
-            return service().intervention(identifier, value["action"], attention)
+            return await asyncio.to_thread(
+                service().intervention, identifier, value["action"], attention
+            )
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(400, "Choose a valid execution intervention") from exc
 

@@ -51,26 +51,35 @@ async def checked(value, scope, origins):
 class OwnerJSONResponse(JSONResponse):
     def __init__(self, content, **kwargs):
         self._content = content
-        super().__init__(content, **kwargs)
+        self._rendered = False
+        # Defer JSON serialization until __call__ so owner routes checked by
+        # disclosure serialize once instead of twice.
+        super().__init__(None, **kwargs)
+
+    def _serialize(self, value, *, limit: int | None = None) -> None:
+        self.body = self.render(value)
+        if limit is not None and len(self.body) > limit:
+            raise HTTPException(413, "Owner JSON response exceeds its declared size bound")
+        self.headers["content-length"] = str(len(self.body))
+        self._rendered = True
 
     async def __call__(self, scope, receive, send):
         value, self._content = self._content, None
         if is_owner_json(scope, self.status_code):
             try:
-                if len(self.body) > response_limit(scope["path"]):
-                    raise HTTPException(413, "Owner JSON response exceeds its declared size bound")
+                limit = response_limit(scope["path"])
                 origins = getattr(scope["app"].state, "disclosure_origins", {})
                 if origins:
-                    projected = await checked(value, scope, origins)
-                    if projected is not value:
-                        self.body = self.render(projected)
-                        self.headers["content-length"] = str(len(self.body))
+                    value = await checked(value, scope, origins)
+                self._serialize(value, limit=limit)
                 scope.setdefault("state", {})["response_disclosure_done"] = True
             except HTTPException as exc:
                 scope.setdefault("state", {})["response_disclosure_done"] = True
                 return await JSONResponse({"detail": exc.detail}, status_code=exc.status_code)(
                     scope, receive, send
                 )
+        elif not self._rendered:
+            self._serialize(value)
         return await super().__call__(scope, receive, send)
 
 

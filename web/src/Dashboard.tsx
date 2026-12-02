@@ -1,4 +1,4 @@
-import { PanelActivity } from "./PanelActivity";
+import { PanelActivity, usePanelActive } from "./PanelActivity";
 import { AcousticsPanel } from "./AcousticsPanel";
 import { useCallback, useEffect, useState } from "react";
 import { ExportAuditum } from "./ExportAuditum";
@@ -52,6 +52,7 @@ function useStackSection() {
   return section;
 }
 function DashboardContent() {
+  const dashboardActive = usePanelActive();
   const section = useStackSection();
   const { options, setOptions, catalog } = useKhipu();
   const owners = catalog.owners;
@@ -83,7 +84,7 @@ function DashboardContent() {
               tabIndex={-1}
               hidden={section !== id}
             >
-              <PanelActivity.Provider value={section === id}>
+              <PanelActivity.Provider value={dashboardActive && section === id}>
                 {panel === "Signals" && (
                   <span id="sources" aria-hidden="true" />
                 )}

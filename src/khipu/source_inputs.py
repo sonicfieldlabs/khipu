@@ -1,8 +1,10 @@
 """Fixed acquisition routes for Sources. No route invokes inference."""
 
 import asyncio
+import http.client
 import json
 import logging
+import queue
 import re
 import threading
 import time
@@ -16,6 +18,84 @@ from fastapi.responses import Response, StreamingResponse
 
 from .owners import NoRedirect, checked_origin
 from .public_fetch import PublicFetcher
+
+_DEFAULT_BUILD_OPENER = build_opener
+_POOL_LOCK = threading.Lock()
+_POOLS: dict[tuple[str, int], queue.LifoQueue] = {}
+_POOL_MAX_PER_ORIGIN = 8
+
+
+def _pool_for(host: str, port: int) -> queue.LifoQueue:
+    key = (host, port)
+    with _POOL_LOCK:
+        pool = _POOLS.get(key)
+        if pool is None:
+            pool = queue.LifoQueue(maxsize=_POOL_MAX_PER_ORIGIN)
+            _POOLS[key] = pool
+        return pool
+
+
+def _pooled_http_request(
+    origin: str,
+    path: str,
+    method: str,
+    headers: dict[str, str],
+    data: bytes | None,
+    timeout: float,
+    limit: int,
+) -> tuple[int, bytes]:
+    parsed = urlsplit(origin)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    pool = _pool_for(host, port)
+    idempotent = method.upper() in {"GET", "HEAD"}
+    attempts = 2 if idempotent else 1
+    for attempt in range(attempts):
+        conn = None
+        reused = False
+        try:
+            conn = pool.get_nowait()
+            reused = True
+        except queue.Empty:
+            conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        try:
+            conn.timeout = timeout
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
+            req_headers = {"Connection": "keep-alive", **headers}
+            conn.request(method, path, body=data, headers=req_headers)
+            resp = conn.getresponse()
+            raw = resp.read(limit + 1)
+            status = resp.status
+            keep_alive = (
+                len(raw) <= limit
+                and resp.version == 11
+                and (resp.getheader("connection") or "").lower() != "close"
+            )
+            if keep_alive:
+                try:
+                    pool.put_nowait(conn)
+                    conn = None
+                except queue.Full:
+                    pass
+            return status, raw
+        except (http.client.HTTPException, OSError):
+            if conn is not None:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                conn = None
+            if reused and attempt + 1 < attempts:
+                continue
+            raise
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+    raise OSError("Loopback connection pool exhausted")
 
 
 def _conditions(source):
@@ -188,15 +268,59 @@ def _send_owner_request(
     response_limit,
     method,
 ):
+    actual_method = method or ("POST" if data is not None else "GET")
+    headers = {"Content-Type": content_type, **binding_headers}
+    limit = response_limit or (16 * 1024 * 1024 if binary else 2 * 1024 * 1024)
+    if build_opener is _DEFAULT_BUILD_OPENER and origin.startswith("http://"):
+        try:
+            status, raw = _pooled_http_request(
+                origin, path, actual_method, headers, data, timeout, limit
+            )
+        except (http.client.HTTPException, OSError, ValueError) as exc:
+            logging.getLogger(__name__).warning(
+                "Owner call failed: %s %s %s (%s)", actual_method, origin, path, type(exc).__name__
+            )
+            raise HTTPException(
+                503, "Source service unavailable or returned an invalid response"
+            ) from exc
+        if 300 <= status < 400:
+            raise HTTPException(502, "Source service redirected unexpectedly")
+        if status >= 400:
+            code = status if status in {400, 403, 404, 405, 409, 413, 422, 423, 429} else 502
+            detail = "Source service refused the request"
+            try:
+                value = json.loads(raw[:4096]).get("detail")
+                if isinstance(value, dict):
+                    value = value.get("detail")
+                if isinstance(value, str):
+                    detail = value[:512]
+            except (ValueError, AttributeError):
+                pass
+            raise HTTPException(code, detail)
+        if len(raw) > limit:
+            raise HTTPException(
+                502,
+                "Owner response exceeded its size limit; the operation may have completed. Check Memory before retrying.",
+            )
+        if binary:
+            return raw
+        try:
+            return json.loads(raw)
+        except ValueError as exc:
+            logging.getLogger(__name__).warning(
+                "Owner call failed: %s %s %s (%s)", actual_method, origin, path, type(exc).__name__
+            )
+            raise HTTPException(
+                503, "Source service unavailable or returned an invalid response"
+            ) from exc
     req = URLRequest(
         origin + path,
         data=data,
-        headers={"Content-Type": content_type, **binding_headers},
-        method=method or ("POST" if data is not None else "GET"),
+        headers=headers,
+        method=actual_method,
     )
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=timeout) as response:
-            limit = response_limit or (16 * 1024 * 1024 if binary else 2 * 1024 * 1024)
             raw = response.read(limit + 1)
             if len(raw) > limit:
                 raise HTTPException(
