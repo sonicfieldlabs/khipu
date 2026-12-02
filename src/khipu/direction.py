@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from importlib.resources import files
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 CONTRACT = "khipu/direction/v1"
 
@@ -70,8 +73,8 @@ def catalog(service) -> dict:
                 id=pool["id"], name=pool.get("name"),
                 folders=[dict(id=f["id"], name=Path(f["path"]).name) for f in pool.get("folders") or [] if f.get("enabled")],
             ))  # fmt: skip
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("direction catalog: failed to list pools (%s)", type(exc).__name__)
     try:
         rows = service.control.circuit_stations().get("stations") or []
         found["stations"] = [
@@ -79,15 +82,15 @@ def catalog(service) -> dict:
             for r in rows
             if r.get("analysis") and r.get("capture") is not False
         ][:64]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("direction catalog: failed to list stations (%s)", type(exc).__name__)
     try:
         devices = service.control.call("oida", "/inputs/devices").get("devices") or []
         found["inputs"] = [dict(id="default", label="The computer's default input")] + [
             dict(id=d["id"], label=d.get("label") or d.get("name") or d["id"]) for d in devices[:8]
         ]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("direction catalog: failed to list input devices (%s)", type(exc).__name__)
     with service.control.db() as db:
         presets = [json.loads(r[0]) for r in db.execute("SELECT payload FROM presets").fetchall()]
     found["presets"] = [

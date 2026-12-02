@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import re
 import sqlite3
 import threading
@@ -360,8 +361,10 @@ class RunService:
                 cloud_budget_remaining_usd = b.get(
                     "remaining_usd", b.get("balance", {}).get("remaining_usd")
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug(
+                    "control: cloud budget lookup unavailable (%s)", type(exc).__name__
+                )
 
         preview = project_preview(
             options,
@@ -882,7 +885,14 @@ class RunService:
             if isinstance(audio_route, dict):
                 run["results"]["audio_route"] = {
                     k: audio_route[k]
-                    for k in ("kind", "confidence", "preset", "primary_ear", "model", "evidence_status")
+                    for k in (
+                        "kind",
+                        "confidence",
+                        "preset",
+                        "primary_ear",
+                        "model",
+                        "evidence_status",
+                    )
                     if k in audio_route
                 }
             features = event.get("features")
