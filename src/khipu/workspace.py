@@ -514,7 +514,9 @@ class WorkspaceRegistry:
                 if wal.exists() and wal.stat().st_size:
                     states[label] = "wal_pending"
                     continue
-                db = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True, timeout=0.2)
+                db = sqlite3.connect(
+                    path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True, timeout=0.2
+                )
                 try:
                     tables = [
                         r[0]

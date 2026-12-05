@@ -146,7 +146,8 @@ def build_router(
                     )
         is_loopback = ingress(request) == "loopback" or (
             getattr(request.state, "ingress", None) is None
-            and ((request.client.host if request.client else "") or "") in {"127.0.0.1", "::1", "localhost", "testclient"}
+            and ((request.client.host if request.client else "") or "")
+            in {"127.0.0.1", "::1", "localhost", "testclient"}
         )
         result = dict(
             change_stream=dict(

@@ -3,7 +3,7 @@
 import hashlib
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -158,14 +158,14 @@ class ScheduleStore:
         self.clock = clock
         # Forward-only additive migration; the pre-migration database remains restorable.
         if self.path.exists():
-            with sqlite3.connect(self.path) as source:
+            with closing(sqlite3.connect(self.path, timeout=15)) as source:
                 exists = source.execute(
                     "SELECT 1 FROM sqlite_master WHERE name='station_schema'"
                 ).fetchone()
                 if not exists:
                     backup = self.path.with_suffix(".pre-phase6.sqlite3")
                     if not backup.exists():
-                        with sqlite3.connect(backup) as target:
+                        with closing(sqlite3.connect(backup, timeout=15)) as target:
                             source.backup(target)
         with self.db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS station_schema (version INTEGER PRIMARY KEY)")
@@ -210,7 +210,7 @@ class ScheduleStore:
         if not self.path.is_file():
             raise HTTPException(404, "Khipu schedule storage is missing")
         try:
-            db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=5)
+            db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
             yield db
         except sqlite3.OperationalError as exc:
             status = 423 if "locked" in str(exc).lower() else 409

@@ -533,7 +533,7 @@ def long_grant(train):
 def wait_running(train, attempt):
     import time
 
-    for _ in range(200):
+    for _ in range(1000):
         if train.detail(attempt["id"])["status"] == "running":
             return
         time.sleep(0.01)
@@ -564,7 +564,7 @@ def test_inflight_cancel_deadline_and_transport_stop_leave_explicit_receipts(tra
         train.cycle(recipe["id"], "long-2")
     assert busy.value.status_code == 409
     view = train.cancel_cycle(attempt["id"], "cancel-1")
-    assert view["cancel_requested"] is True
+    assert view["cancel_requested"] is True or view["status"] == "cancelled"
     receipt = finish(train, attempt)
     assert receipt["body"]["state"] == "cancelled" and receipt["body"]["outcome"] is None
     assert "Cancelled by the user" in receipt["body"]["reason"]

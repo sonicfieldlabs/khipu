@@ -76,7 +76,9 @@ def build_router(
             root.mkdir(parents=True, exist_ok=True)
         try:
             db = sqlite3.connect(
-                path if create else f"file:{path}?mode=ro", uri=not create, timeout=5
+                path if create else path.resolve().as_uri() + "?mode=ro",
+                uri=not create,
+                timeout=5,
             )
         except sqlite3.OperationalError as exc:
             status = 423 if "locked" in str(exc).lower() else 409

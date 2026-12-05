@@ -131,14 +131,14 @@ function AchievedLimit({ limit }: { limit: ApertureLimit }) {
 type OperationEvidence = {
   contract: string;
   identifier: string;
-  source: any;
-  requested_settings: any;
+  source: Record<string, unknown> | null;
+  requested_settings: Record<string, unknown> | null;
   achieved_limits: ApertureLimit[];
   evidence_priority: { canonical: string[]; derived_views: string[] };
-  spectral_views: any[];
+  spectral_views: Record<string, unknown>[];
   spectral_generation?: {
     model: string;
-    synthesis: any;
+    synthesis: Record<string, unknown> | null;
     status: string;
     normalization: string;
     loss_bounds: string;
@@ -187,8 +187,10 @@ export function AcousticsPanel() {
         `/api/owner/acoustics/operation/${encodeURIComponent(id.trim())}`,
       );
       setOperationEvidence(data);
-    } catch (e: any) {
-      setOpError(e.message || "Failed to load operation acoustics");
+    } catch (e: unknown) {
+      setOpError(
+        e instanceof Error ? e.message : "Failed to load operation acoustics",
+      );
       setOperationEvidence(null);
     } finally {
       setOpLoading(false);

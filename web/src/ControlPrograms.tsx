@@ -13,6 +13,7 @@ import {
   BudgetSummary,
   defaultAttention,
   defaultBoundaries,
+  type Boundaries,
 } from "./AttentionControls";
 import { useSwarmSetup } from "./SwarmSetup";
 import { Toggle } from "./Toggle";
@@ -20,8 +21,48 @@ import { scoped } from "./api";
 import { Help, StatusChip } from "./ui";
 import { emptyModulation, sanitizeModulation } from "./modulation";
 import type { ModulationPlan } from "./modulation";
+
 type Node = { id: string; options: Options };
-const active = (p: any) =>
+
+export type ProgramPlan = {
+  kind: string;
+  name: string;
+  steps: Options[];
+  cycles?: number;
+  limits: Boundaries;
+  allow_generation: boolean;
+  window?: WindowMode;
+  modulation?: ModulationPlan | null;
+  parent_id?: string | null;
+};
+
+type ProgramPreset = {
+  id: string;
+  plan: ProgramPlan;
+};
+
+type ProgramRun = {
+  id: string;
+  status: string;
+  cycle?: number;
+  step?: number;
+  waiting_for?: string | null;
+  stopping_reason?: string | null;
+  budget?: { operations_used?: number };
+  plan: ProgramPlan;
+};
+
+export function isProgramPlan(value: unknown): value is ProgramPlan {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    Array.isArray(candidate.steps) &&
+    Boolean(candidate.limits) &&
+    typeof candidate.name === "string"
+  );
+}
+
+const active = (p: Pick<ProgramRun, "status">) =>
   ["running", "paused", "pausing", "stopping"].includes(p.status);
 const api = scoped("/api/owner/programs/", "Chain operation unavailable");
 
@@ -60,8 +101,8 @@ export function useControlPrograms(
       }
     }),
     [name, setName] = useState("Current chain"),
-    [started, setStarted] = useState<any[]>([]),
-    [savedPresets, setSavedPresets] = useState<any[]>([]),
+    [started, setStarted] = useState<ProgramRun[]>([]),
+    [savedPresets, setSavedPresets] = useState<ProgramPreset[]>([]),
     [target, setTarget] = useState("current_chain"),
     [cycles, setCycles] = useState(3),
     [limits, setLimits] = useState(defaultBoundaries),
@@ -108,15 +149,15 @@ export function useControlPrograms(
     }
   }, [modulation]);
   const connectionError = feed.error;
-  const presets = useMemo<any[]>(() => {
-    const listed: any[] = feed.data?.program_state?.presets ?? [];
+  const presets = useMemo<ProgramPreset[]>(() => {
+    const listed: ProgramPreset[] = feed.data?.program_state?.presets ?? [];
     return [
       ...savedPresets.filter((p) => !listed.some((v) => v.id === p.id)),
       ...listed,
     ];
   }, [feed.data, savedPresets]);
-  const programs = useMemo<any[]>(() => {
-    const listed: any[] = feed.data?.program_state?.programs ?? [];
+  const programs = useMemo<ProgramRun[]>(() => {
+    const listed: ProgramRun[] = feed.data?.program_state?.programs ?? [];
     return [
       ...started.filter((p) => !listed.some((v) => v.id === p.id)),
       ...listed,
@@ -230,7 +271,7 @@ export function useControlPrograms(
       setBusy(false);
     }
   }
-  function apply(value: any) {
+  function apply(value: ProgramPlan) {
     setNodes(
       value.steps.map((o: Options) => ({
         id: crypto.randomUUID(),
@@ -576,7 +617,9 @@ export function useControlPrograms(
   return {
     plan,
     apply,
-    restoreLoop: (value: any) => {
+    restoreLoop: (
+      value: Pick<ProgramPlan, "steps" | "cycles" | "window" | "modulation">,
+    ) => {
       setRestoredLoopSteps(value.steps);
       setCycles(Math.max(1, Number(value.cycles) || 1));
       setWindowMode(value.window);

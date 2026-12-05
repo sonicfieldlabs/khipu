@@ -1,0 +1,64 @@
+# Portable PR and main CI checks (Python + frontend lint/tests, no local models or owner stores).
+name: CI
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: true
+      HF_HUB_OFFLINE: "1"
+      OIDA_ALLOW_HF_HUB: "0"
+      UV_PYTHON: "3.13.18"
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.12.1"
+      - name: Install ffprobe/ffmpeg for audio arrival and folder tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Verify local package cohort and manifests
+        run: python3 scripts/check_local_packages.py
+      - name: Check CSS and naming invariants
+        run: |
+          python3 scripts/check_css.py
+          python3 scripts/check_khipu_naming.py
+      - name: Install, lint, build, and test frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npm run build
+          npm test
+      - name: Sync locked Python environment
+        run: uv sync --locked --group dev
+      - name: Lint and format check Python
+        run: |
+          uv run --no-sync ruff check src tests scripts
+          uv run --no-sync ruff format --check src tests scripts
+      - name: Run Python test suite
+        run: uv run --no-sync pytest -q -n auto

@@ -1,26 +1,53 @@
 import { PanelActivity, usePanelActive } from "./PanelActivity";
 import { AcousticsPanel } from "./AcousticsPanel";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { ExportAuditum } from "./ExportAuditum";
-import { SourcesPanel } from "./SourcesPanel";
-import { ListeningDocEditor } from "./ListeningDocEditor";
-import { ListeningProfilesPanel } from "./ListeningProfilesPanel";
-import { InscriptionsPanel } from "./InscriptionsPanel";
-import { ListeningPanel } from "./ListeningPanel";
 import type { ListeningSource } from "./listeningSource";
-import { ReasoningPanel } from "./ReasoningPanel";
-import { ResearchWorkspace } from "./ResearchWorkspace";
-import { RoutingPanel } from "./RoutingPanel";
-import { GenerationPanel } from "./GenerationPanel";
 import { useAudioLibrary } from "./AudioLibrary";
-import { MemoryPanel } from "./MemoryPanel";
-import { RelisteningPanel } from "./RelisteningPanel";
 import RunWorkspace from "./RunWorkspace";
 import { KhipuProvider, useKhipu } from "./KhipuContext";
 import { modelRoutingUI } from "./features";
 import { sectionFromPath } from "./stackSections";
 import type { RetentionMode } from "./khipuSettings";
 import { SectionHeading } from "./ui";
+
+const SourcesPanel = lazy(() =>
+  import("./SourcesPanel").then((m) => ({ default: m.SourcesPanel })),
+);
+const ListeningDocEditor = lazy(() =>
+  import("./ListeningDocEditor").then((m) => ({
+    default: m.ListeningDocEditor,
+  })),
+);
+const ListeningProfilesPanel = lazy(() =>
+  import("./ListeningProfilesPanel").then((m) => ({
+    default: m.ListeningProfilesPanel,
+  })),
+);
+const InscriptionsPanel = lazy(() =>
+  import("./InscriptionsPanel").then((m) => ({ default: m.InscriptionsPanel })),
+);
+const ListeningPanel = lazy(() =>
+  import("./ListeningPanel").then((m) => ({ default: m.ListeningPanel })),
+);
+const ReasoningPanel = lazy(() =>
+  import("./ReasoningPanel").then((m) => ({ default: m.ReasoningPanel })),
+);
+const ResearchWorkspace = lazy(() =>
+  import("./ResearchWorkspace").then((m) => ({ default: m.ResearchWorkspace })),
+);
+const RoutingPanel = lazy(() =>
+  import("./RoutingPanel").then((m) => ({ default: m.RoutingPanel })),
+);
+const GenerationPanel = lazy(() =>
+  import("./GenerationPanel").then((m) => ({ default: m.GenerationPanel })),
+);
+const MemoryPanel = lazy(() =>
+  import("./MemoryPanel").then((m) => ({ default: m.MemoryPanel })),
+);
+const RelisteningPanel = lazy(() =>
+  import("./RelisteningPanel").then((m) => ({ default: m.RelisteningPanel })),
+);
 const panels = [
   "Signals",
   "Inscriptions",
@@ -54,6 +81,12 @@ function useStackSection() {
 function DashboardContent() {
   const dashboardActive = usePanelActive();
   const section = useStackSection();
+  const [visited, setVisited] = useState<Set<string>>(() => new Set([section]));
+  useEffect(() => {
+    setVisited((prev) =>
+      prev.has(section) ? prev : new Set([...prev, section]),
+    );
+  }, [section]);
   const { options, setOptions, catalog } = useKhipu();
   const owners = catalog.owners;
   const [listeningSource, setListeningSource] =
@@ -97,87 +130,99 @@ function DashboardContent() {
                     ) : undefined
                   }
                 />
-                {panel === "Signals" ? (
-                  <SourcesPanel
-                    swarm={swarm}
-                    onSourceChange={setListeningSource}
-                    library={library}
-                  />
-                ) : panel === "Inscriptions" ? (
-                  <InscriptionsPanel />
-                ) : panel === "Listening" ? (
-                  <>
-                    <ListeningPanel
-                      source={listeningSource}
-                      connected={owners.includes("oida")}
-                      onMemoryChange={memoryChanged}
-                    />
-                    <RelisteningPanel />
-                  </>
-                ) : panel === "LISTENING.md" ? (
-                  <>
-                    <ListeningProfilesPanel />
-                    <details className="inscription-legacy">
-                      <summary>
-                        Historical acoustic orientation · 4,000-character
-                        interface
-                      </summary>
-                      <ListeningDocEditor />
-                    </details>
-                  </>
-                ) : panel === "Acoustics" ? (
-                  <AcousticsPanel />
-                ) : panel === "Memory" ? (
-                  <>
-                    <label>
-                      Retention policy
-                      <select
-                        value={
-                          options.retention_mode ||
-                          (options.memory === "record_audio"
-                            ? "preserve"
-                            : "do_not_preserve")
-                        }
-                        onChange={(e) => {
-                          const mode = e.target.value as RetentionMode;
-                          setOptions((o) => ({
-                            ...o,
-                            retention_mode: mode,
-                            memory:
-                              mode === "do_not_preserve"
-                                ? "record"
-                                : "record_audio",
-                          }));
-                        }}
-                      >
-                        <option value="preserve">
-                          Preserve audio (Auditum & Library)
-                        </option>
-                        <option value="temp_buffer">Temporary buffer</option>
-                        <option value="do_not_preserve">Do not preserve</option>
-                      </select>
-                    </label>
-                    <MemoryPanel
-                      connected={owners.includes("akousmata")}
-                      version={memoryVersion}
-                      latestRecord={latestRecord}
-                    />
-                  </>
-                ) : panel === "Routing" ? (
-                  <RoutingPanel connected={owners.includes("oida")} />
-                ) : panel === "Reasoning" ? (
-                  <>
-                    <ReasoningPanel connected={owners.includes("oida")} />
-                    <ResearchWorkspace connected={owners.includes("oida")} />
-                  </>
-                ) : panel === "Generation" ? (
-                  <GenerationPanel
-                    library={library}
-                    connected={owners.includes("germ")}
-                    memoryVersion={memoryVersion}
-                    latestRecord={latestRecord}
-                  />
-                ) : null}
+                {visited.has(id) && (
+                  <Suspense
+                    fallback={<p className="muted">Loading {panel}…</p>}
+                  >
+                    {panel === "Signals" ? (
+                      <SourcesPanel
+                        swarm={swarm}
+                        onSourceChange={setListeningSource}
+                        library={library}
+                      />
+                    ) : panel === "Inscriptions" ? (
+                      <InscriptionsPanel />
+                    ) : panel === "Listening" ? (
+                      <>
+                        <ListeningPanel
+                          source={listeningSource}
+                          connected={owners.includes("oida")}
+                          onMemoryChange={memoryChanged}
+                        />
+                        <RelisteningPanel />
+                      </>
+                    ) : panel === "LISTENING.md" ? (
+                      <>
+                        <ListeningProfilesPanel />
+                        <details className="inscription-legacy">
+                          <summary>
+                            Historical acoustic orientation · 4,000-character
+                            interface
+                          </summary>
+                          <ListeningDocEditor />
+                        </details>
+                      </>
+                    ) : panel === "Acoustics" ? (
+                      <AcousticsPanel />
+                    ) : panel === "Memory" ? (
+                      <>
+                        <label>
+                          Retention policy
+                          <select
+                            value={
+                              options.retention_mode ||
+                              (options.memory === "record_audio"
+                                ? "preserve"
+                                : "do_not_preserve")
+                            }
+                            onChange={(e) => {
+                              const mode = e.target.value as RetentionMode;
+                              setOptions((o) => ({
+                                ...o,
+                                retention_mode: mode,
+                                memory:
+                                  mode === "do_not_preserve"
+                                    ? "record"
+                                    : "record_audio",
+                              }));
+                            }}
+                          >
+                            <option value="preserve">
+                              Preserve audio (Auditum & Library)
+                            </option>
+                            <option value="temp_buffer">
+                              Temporary buffer
+                            </option>
+                            <option value="do_not_preserve">
+                              Do not preserve
+                            </option>
+                          </select>
+                        </label>
+                        <MemoryPanel
+                          connected={owners.includes("akousmata")}
+                          version={memoryVersion}
+                          latestRecord={latestRecord}
+                        />
+                      </>
+                    ) : panel === "Routing" ? (
+                      <RoutingPanel connected={owners.includes("oida")} />
+                    ) : panel === "Reasoning" ? (
+                      <>
+                        <ReasoningPanel connected={owners.includes("oida")} />
+                        <ResearchWorkspace
+                          connected={owners.includes("oida")}
+                        />
+                      </>
+                    ) : panel === "Generation" ? (
+                      <GenerationPanel
+                        library={library}
+                        connected={owners.includes("germ")}
+                        memoryVersion={memoryVersion}
+                        latestRecord={latestRecord}
+                      />
+                    ) : null}
+                  </Suspense>
+                )}
               </PanelActivity.Provider>
             </section>
           );

@@ -296,7 +296,7 @@ class SituatedRunner:
         if readonly:
             if not path.is_file():
                 return None
-            return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=15)
+            return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=15)
         root.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(path, timeout=15)
         db.execute(

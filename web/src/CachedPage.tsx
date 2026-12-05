@@ -72,8 +72,21 @@ export function CachedPage() {
   const [record, setRecord] = useState<Projection | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
+    const tick = () => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        setNow(Date.now());
+    };
+    const timer = setInterval(tick, 30_000);
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
   useEffect(() => {
     const controller = new AbortController();

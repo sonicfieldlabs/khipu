@@ -347,3 +347,84 @@ def test_an_order_for_a_workspace_that_is_not_open_waits_in_that_workspaces_line
     assert held["initiator_class"] == "model_proposed_admitted"
     assert held["origin"]["agent"] == "agent:arpa"
     assert "archived-free" not in unknown.json()["detail"]
+
+
+def test_elsewhere_isolates_corrupt_sibling_and_caches_unchanged_queues(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from khipu import sqlite_util
+    from khipu.line import build_router
+    from khipu.listening_queue import ListeningQueue
+    from khipu.workspace import WorkspaceRegistry
+
+    monkeypatch.setenv("KHIPU_WORKSPACES", str(tmp_path / "operator"))
+    registry = WorkspaceRegistry()
+    home = registry.create(slug="home", name="Home", kind="project")
+    registry.create(slug="broken", name="Broken", kind="project")
+    registry.create(slug="healthy", name="Healthy", kind="project")
+    bad_db = registry.workspaces / "broken" / "station" / "control" / "listening-queue.sqlite3"
+    bad_db.parent.mkdir(parents=True, exist_ok=True)
+    bad_db.write_bytes(b"not a valid sqlite database")
+    healthy_q = ListeningQueue(registry.workspaces / "healthy" / "station" / "control")
+    healthy_q.enqueue(
+        request_id=None,
+        kind="session",
+        body=dict(order=dict(title="Wait")),
+        preset=None,
+        origin=dict(ingress="loopback"),
+        summary=dict(label="Wait"),
+    )
+
+    opens = []
+    real_readonly = sqlite_util.readonly
+
+    def counted_readonly(path, *args, **kwargs):
+        opens.append(str(path))
+        return real_readonly(path, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite_util, "readonly", counted_readonly)
+    here = ListeningQueue(tmp_path / "here")
+    clock = SimpleNamespace(clock=lambda: 1_800_000_000.0)
+    transport = SimpleNamespace(
+        queue=here, mode="running", store=SimpleNamespace(entries=lambda: [], clock=clock.clock)
+    )
+    quiet = SimpleNamespace(running=lambda: None, yielded=lambda: [])
+    control = SimpleNamespace(threads={}, reserved_by=None)
+    programs = SimpleNamespace(live={})
+    queue_router = SimpleNamespace(queue=lambda: here)
+    app = FastAPI()
+    app.include_router(
+        build_router(
+            queue_router,
+            lambda: quiet,
+            lambda: transport,
+            lambda: control,
+            lambda: programs,
+            workspace=SimpleNamespace(id=home["id"], slug="home"),
+        )
+    )
+    http = TestClient(app)
+
+    first = http.get("/api/owner/line").json()
+    assert first["elsewhere"] == [dict(workspace="healthy", waiting=1)]
+    healthy_opens_after_first = sum(1 for p in opens if "healthy" in p)
+    assert healthy_opens_after_first == 1
+
+    # Unchanged healthy DB is served from stat-keyed cache without reopening SQLite.
+    second = http.get("/api/owner/line").json()
+    assert second["elsewhere"] == [dict(workspace="healthy", waiting=1)]
+    assert sum(1 for p in opens if "healthy" in p) == 1
+
+    # Updating healthy sibling queue immediately invalidates the stat fingerprint.
+    healthy_q.enqueue(
+        request_id=None,
+        kind="session",
+        body=dict(order=dict(title="Wait 2")),
+        preset=None,
+        origin=dict(ingress="loopback"),
+        summary=dict(label="Wait 2"),
+    )
+    third = http.get("/api/owner/line").json()
+    assert third["elsewhere"] == [dict(workspace="healthy", waiting=2)]
+    assert sum(1 for p in opens if "healthy" in p) == 2

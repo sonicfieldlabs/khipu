@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   assembleWav,
+  createMediaRecorder,
   encodeWav,
   PcmWriter,
   wavHeader,
@@ -202,4 +203,31 @@ test("a take rebuilt from its kept parts is the same WAV", async () => {
   );
   assert.deepEqual(rebuilt, whole);
   assert.equal(new DataView(wavHeader(40, 8, 1)).getUint32(4, true), 36 + 40);
+});
+
+test("createMediaRecorder retries without audioBitsPerSecond when the browser rejects bitrate", () => {
+  const seen: MediaRecorderOptions[] = [];
+  class FakeMediaRecorder {
+    readonly options: MediaRecorderOptions;
+    constructor(_stream: MediaStream, options: MediaRecorderOptions = {}) {
+      seen.push(options);
+      if (options.audioBitsPerSecond !== undefined) {
+        throw new Error("NotSupportedError: bitrate unsupported");
+      }
+      this.options = options;
+    }
+  }
+  const rec = createMediaRecorder(
+    {} as MediaStream,
+    "audio/mp4",
+    2,
+    FakeMediaRecorder as unknown as typeof MediaRecorder,
+  ) as unknown as FakeMediaRecorder;
+  assert.equal(seen.length, 2);
+  assert.deepEqual(seen[0], {
+    mimeType: "audio/mp4",
+    audioBitsPerSecond: 384000,
+  });
+  assert.deepEqual(seen[1], { mimeType: "audio/mp4" });
+  assert.deepEqual(rec.options, { mimeType: "audio/mp4" });
 });

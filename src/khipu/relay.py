@@ -342,10 +342,12 @@ class Handoffs:
 
     def all(self, limit=200):
         with self.db() as db:
-            rows = db.execute("SELECT payload FROM handoffs").fetchall()
-        values = [json.loads(r[0]) for r in rows]
-        values.sort(key=lambda v: v.get("closed_at") or "", reverse=True)
-        return values[:limit]
+            rows = db.execute(
+                "SELECT payload FROM handoffs "
+                "ORDER BY coalesce(json_extract(payload, '$.closed_at'), '') DESC LIMIT ?",
+                (max(0, int(limit)),),
+            ).fetchall()
+        return [json.loads(r[0]) for r in rows]
 
     def receiver(self):
         with self.db() as db:
@@ -379,10 +381,13 @@ def _opener():
 
 def keychain_token(name: str) -> str:
     """The bearer token in the Keychain item the owner named; it never touches a file."""
-    answer = subprocess.run(
-        ["security", "find-generic-password", "-s", name, "-w"],
-        capture_output=True, text=True, timeout=10, check=False,
-    )  # fmt: skip
+    try:
+        answer = subprocess.run(
+            ["security", "find-generic-password", "-s", name, "-w"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RelayError(424, "The Keychain item the relay settings name cannot be read") from exc
     token = answer.stdout.strip()
     if answer.returncode != 0 or not token:
         raise RelayError(424, "The Keychain item the relay settings name cannot be read")

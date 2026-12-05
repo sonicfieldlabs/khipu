@@ -426,7 +426,11 @@ class Supervisor:
                             c["jev_checkpoint"],
                             "--port",
                             str(p["jev"]),
-                            *[arg for root in self.jev_roots() for arg in ("--allow-root", root)],
+                            *[
+                                arg
+                                for root in self.jev_roots(slug)
+                                for arg in ("--allow-root", root)
+                            ],
                         ],
                         Path(c["oida_checkout"]),
                         f"http://127.0.0.1:{p['jev']}",
@@ -476,7 +480,7 @@ class Supervisor:
             ("khipu", khipu, Path(c["khipu_checkout"]), f"http://127.0.0.1:{p['khipu']}"),
         ]
 
-    def jev_roots(self) -> list[str]:
+    def jev_roots(self, slug: str | None = None) -> list[str]:
         """The folders the audio decision model may read: where Oída hears from."""
         c = self.config
         roots = [c["operator_root"], c["trial_root"], tempfile.gettempdir()]
@@ -489,6 +493,13 @@ class Supervisor:
         roots += [
             r for r in os.environ.get("KHIPU_FOLDER_ROOTS", "").split(os.pathsep) if r.strip()
         ]
+        if slug:
+            with contextlib.suppress(OSError, ValueError, RuntimeError):
+                manifest = self.registry.load(slug)
+                for ext in manifest.get("external_roots") or []:
+                    raw = ext.get("path") if isinstance(ext, dict) else ext
+                    if isinstance(raw, str) and raw.strip():
+                        roots.append(raw.strip())
         default_audio = Path.home() / "Documents" / "oida" / "audio"
         if default_audio.is_dir():
             roots.append(str(default_audio))
@@ -552,12 +563,10 @@ class Supervisor:
         # unless the configuration opens it. Opening it does not download
         # anything by itself; it only stops the refusal.
         hub = bool(runtime.get("allow_model_downloads", False))
-        # Oída prefers its Keychain store and falls back to these variables.
-        # On this machine the Keychain write reports success and the read comes
-        # back empty, so a provider whose key lives only there reports "not
-        # configured". A [credentials] block is the working path until that is
-        # fixed. The file holding it is private and outside every repository;
-        # the values are never logged and never written into a workspace.
+        # Oída prefers its Keychain store (written via `security -i` with read-back
+        # verification) and falls back to these environment variables when a private
+        # `[credentials]` block is configured outside every repository. Values are
+        # never logged and never written into a workspace.
         credentials = self.config.get("credentials", {})
         # torchcodec decodes audio for the MOSS path, and which FFmpeg it binds depends on
         # the torchcodec in Oída's environment: before 0.17 it links FFmpeg 4-8 and needs a
@@ -745,6 +754,10 @@ class Supervisor:
             },
         }[owner]
         env = {key: value for key, value in env.items() if key in shared | allowed}
+        if owner == "jev":
+            # Jev reads local checkpoints and audio only; keep it offline even when
+            # allow_model_downloads is enabled for Oída or GERM.
+            env["HF_HUB_OFFLINE"] = "1"
         ambient = {
             "oida": {
                 "HF_HOME",
@@ -914,6 +927,34 @@ class Supervisor:
                 notices.append(
                     f"{name} {value} is running; uv.lock pins {locked[name]}: uv sync --locked, then restart."
                 )
+        for service in ("oida", "germ", "akousmata"):
+            py = self.config.get(f"{service}_python")
+            if not py or not Path(py).is_file():
+                continue
+            with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
+                probe = subprocess.check_output(
+                    [
+                        py,
+                        "-c",
+                        "import importlib.metadata as m, json; "
+                        "pkgs = ['akousma', 'akousmata', 'akouo-contract']; "
+                        "out = {}; "
+                        "\nfor p in pkgs:\n"
+                        "  try: out[p] = m.version(p)\n"
+                        "  except m.PackageNotFoundError: pass\n"
+                        "print(json.dumps(out))",
+                    ],
+                    text=True,
+                    timeout=5,
+                    stderr=subprocess.DEVNULL,
+                )
+                installed = json.loads(probe.strip() or "{}")
+                for pkg, found_ver in installed.items():
+                    expected_ver = locked.get(pkg)
+                    if expected_ver and found_ver != expected_ver:
+                        notices.append(
+                            f"{service} venv has {pkg} {found_ver}, but Khipu pins {expected_ver}: sync {service}'s environment."
+                        )
         build = None
         with contextlib.suppress(OSError, ValueError):
             build = json.loads((checkout / "dist/build-info.json").read_text())

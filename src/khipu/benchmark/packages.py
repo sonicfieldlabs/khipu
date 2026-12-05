@@ -6,7 +6,7 @@ import os
 import re
 import sqlite3
 import tempfile
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -217,7 +217,7 @@ class Packages:
             fd, pending = tempfile.mkstemp(dir=self.path(), prefix=".index-")
             os.close(fd)
             try:
-                with sqlite3.connect(pending) as db:
+                with closing(sqlite3.connect(pending)) as db, db:
                     db.execute("CREATE TABLE entries(id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
                     db.executemany(
                         "INSERT INTO entries VALUES (?,?)",

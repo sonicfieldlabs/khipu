@@ -14,10 +14,15 @@ never heard in the workspace that is open.
 from __future__ import annotations
 
 import json
+import logging
+import sqlite3
+import threading
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import ValidationError
 
+LOGGER = logging.getLogger(__name__)
 CONTRACT = "khipu/listening-line/v1"
 SESSION_ORDER_BYTES = 32 * 1024
 
@@ -105,33 +110,69 @@ def build_router(
         upcoming.sort(key=lambda e: e["due"])
         return upcoming[:10]
 
+    elsewhere_cache: dict[str, tuple[tuple[int, int, int, int], int]] = {}
+    elsewhere_lock = threading.Lock()
+
+    def _queue_fingerprint(path: Path) -> tuple[int, int, int, int] | None:
+        try:
+            st = path.stat()
+        except OSError:
+            return None
+        wal = path.with_name(path.name + "-wal")
+        try:
+            wst = wal.stat()
+            wal_sig = (wst.st_mtime_ns, wst.st_size)
+        except OSError:
+            wal_sig = (0, 0)
+        return (st.st_mtime_ns, st.st_size, wal_sig[0], wal_sig[1])
+
     def elsewhere():
         """Orders waiting in the lines of workspaces that are not open."""
         try:
             registry = _registry()
-            here = getattr(workspace, "id", None)
-            found = []
-            for value in registry.list():
-                if value.get("id") == here or value.get("archived"):
-                    continue
-                path = (
-                    registry.workspaces
-                    / value["slug"]
-                    / "station"
-                    / "control"
-                    / "listening-queue.sqlite3"
-                )
-                if not path.is_file():
-                    continue
-                with readonly(path, timeout=2) as db:
-                    count = db.execute(
-                        "SELECT count(*) FROM items WHERE status='queued'"
-                    ).fetchone()[0]
-                if count:
-                    found.append(dict(workspace=value["slug"], waiting=count))
-            return found
+            workspaces = list(registry.list())
         except Exception:
+            LOGGER.warning("Failed to list workspaces for elsewhere line summary", exc_info=True)
             return []
+        here = getattr(workspace, "id", None)
+        found = []
+        active_keys: set[str] = set()
+        for value in workspaces:
+            if value.get("id") == here or value.get("archived"):
+                continue
+            slug = value.get("slug")
+            if not slug:
+                continue
+            path = registry.workspaces / slug / "station" / "control" / "listening-queue.sqlite3"
+            fingerprint = _queue_fingerprint(path)
+            if fingerprint is None:
+                continue
+            key = str(path)
+            active_keys.add(key)
+            with elsewhere_lock:
+                cached = elsewhere_cache.get(key)
+            if cached is not None and cached[0] == fingerprint:
+                count = cached[1]
+            else:
+                try:
+                    with readonly(path, timeout=2) as db:
+                        count = db.execute(
+                            "SELECT count(*) FROM items WHERE status='queued'"
+                        ).fetchone()[0]
+                except (sqlite3.Error, OSError):
+                    LOGGER.warning("Skipping unreadable sibling queue %s", path, exc_info=True)
+                    with elsewhere_lock:
+                        elsewhere_cache[key] = (fingerprint, 0)
+                    continue
+                post_fp = _queue_fingerprint(path) or fingerprint
+                with elsewhere_lock:
+                    elsewhere_cache[key] = (post_fp, count)
+            if count:
+                found.append(dict(workspace=slug, waiting=count))
+        with elsewhere_lock:
+            for stale in [k for k in elsewhere_cache if k not in active_keys]:
+                elsewhere_cache.pop(stale, None)
+        return found
 
     @router.get("")
     def listing(request_id: str | None = None):

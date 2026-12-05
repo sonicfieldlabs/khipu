@@ -32,7 +32,7 @@ import type { AudioLibraryState, Sound } from "./AudioLibrary";
 import { Toggle } from "./Toggle";
 import { ReasoningPath } from "./ReasoningHistory";
 import { DiscoveryPanel } from "./DiscoveryPanel";
-import { useControlPrograms } from "./ControlPrograms";
+import { isProgramPlan, useControlPrograms } from "./ControlPrograms";
 import { useKhipu } from "./KhipuContext";
 import { choiceName, sourceChoices } from "./sourceChoices";
 import { Reason, SectionHeading, StatusChip } from "./ui";
@@ -1491,12 +1491,7 @@ export default function RunWorkspace({
             value.loop,
             ...(Array.isArray(value.swarm) ? value.swarm : []),
           ]) {
-            if (
-              draft &&
-              (!Array.isArray((draft as any).steps) ||
-                !(draft as any).limits ||
-                typeof (draft as any).name !== "string")
-            )
+            if (draft && !isProgramPlan(draft))
               throw Error(
                 "This snapshot contains an incompatible program draft.",
               );
@@ -1513,8 +1508,10 @@ export default function RunWorkspace({
             ...savedOptions,
             source: { ...initial.source, ...savedOptions.source },
           });
-          if (value.chain) program.apply(value.chain);
-          if (value.loop) program.restoreLoop(value.loop);
+          if (value.chain && isProgramPlan(value.chain))
+            program.apply(value.chain);
+          if (value.loop && isProgramPlan(value.loop))
+            program.restoreLoop(value.loop);
           if (Array.isArray(value.swarm)) program.setAgents(value.swarm);
           if (value.discovery) discoveryDraft.current?.apply(value.discovery);
           chooseTarget(value.target as Target);

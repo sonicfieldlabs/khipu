@@ -622,6 +622,21 @@ def test_json_rpc_over_stdio():
     assert responses[2]["error"]["code"] == -32601 and responses[3]["error"]["code"] == -32700
 
 
+def test_initialize_version_sync_and_protocol_validation():
+    import khipu
+
+    srv, _ = server(profile="read", agent="reader")
+    assert m.VERSION == khipu.__version__
+    ok = srv.handle(dict(jsonrpc="2.0", id=1, method="initialize", params={}))
+    assert ok["result"]["protocolVersion"] == m.PROTOCOL
+    assert ok["result"]["serverInfo"]["version"] == khipu.__version__
+    for bad in (123, ["2025-06-18"], {"v": "1"}, "", "   "):
+        err = srv.handle(
+            dict(jsonrpc="2.0", id=2, method="initialize", params=dict(protocolVersion=bad))
+        )
+        assert err["error"]["code"] == -32602
+
+
 def test_reading_follows_the_running_workspace_and_listening_only_arpas_own():
     fake = FakeKhipu()
     reader = m.KhipuAgentServer(

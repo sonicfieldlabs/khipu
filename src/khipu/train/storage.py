@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
-from contextlib import contextmanager, suppress
+from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -363,7 +363,7 @@ class Store:
         path = safe(root, "index.sqlite3")
         for suffix in ("-wal", "-shm", "-journal"):
             safe(root, "index.sqlite3" + suffix)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, kind TEXT, created_at TEXT)"
@@ -379,7 +379,7 @@ class Store:
         root = safe(self.owner_root, "train")
         path = safe(root, "index.sqlite3")
         if path.exists():
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute("DELETE FROM records")
         for row in rows:
             self.index(row)

@@ -258,16 +258,39 @@ def test_mcp_station_redacts_persons_notes_and_jsonrpc_validation():
 
     def fake_transport(method, path, body=None, headers=None, timeout=15):
         if path == "/runtime.json":
-            return {"owner_controls": True, "workspace": {"id": "ws", "generation": "g1"}}, ws_headers
+            return {
+                "owner_controls": True,
+                "workspace": {"id": "ws", "generation": "g1"},
+            }, ws_headers
         if path == "/api/owner/agents/access":
             return {"persons_notes": False}, ws_headers
         if path == "/api/owner/station/preview":
             return {
                 "content": [
-                    {"ref": "a1", "account": "person", "state": "shared", "summary": "Secret diary"},
-                    {"ref": "a2", "account": "machine", "state": "shared", "summary": "Traffic hum"},
-                    {"ref": "r1", "authors": [{"kind": "person"}], "state": "shared", "text": "Private"},
-                    {"ref": "r2", "authors": [{"kind": "agent", "label": "arpa"}], "state": "shared", "text": "Log"},
+                    {
+                        "ref": "a1",
+                        "account": "person",
+                        "state": "shared",
+                        "summary": "Secret diary",
+                    },
+                    {
+                        "ref": "a2",
+                        "account": "machine",
+                        "state": "shared",
+                        "summary": "Traffic hum",
+                    },
+                    {
+                        "ref": "r1",
+                        "authors": [{"kind": "person"}],
+                        "state": "shared",
+                        "text": "Private",
+                    },
+                    {
+                        "ref": "r2",
+                        "authors": [{"kind": "agent", "label": "arpa"}],
+                        "state": "shared",
+                        "text": "Log",
+                    },
                 ],
             }, ws_headers
         raise AssertionError(f"Unexpected path {path}")
@@ -302,7 +325,9 @@ def test_mcp_station_redacts_persons_notes_and_jsonrpc_validation():
     assert reply["error"]["code"] == -32600
 
 
-def test_decision1_live_window_lease_relisten_dynamic_ears_and_release(service, tmp_path, monkeypatch):
+def test_decision1_live_window_lease_relisten_dynamic_ears_and_release(
+    service, tmp_path, monkeypatch
+):
     control, calls, seen, _record = service
     monkeypatch.setenv("KHIPU_STATION_ROOT", str(tmp_path / "station"))
     monkeypatch.setenv("KHIPU_WORKSPACE_ID", "ws_lease")
@@ -340,7 +365,12 @@ def test_decision1_live_window_lease_relisten_dynamic_ears_and_release(service, 
             return base_opts
         if path.startswith("/sources/window-leases/") and kwargs.get("method") == "DELETE":
             released_paths.append(path)
-            return {"id": "lease_1", "sha256": "a" * 64, "status": "released", "audio_deleted": True}
+            return {
+                "id": "lease_1",
+                "sha256": "a" * 64,
+                "status": "released",
+                "audio_deleted": True,
+            }
         if path == "/reasoning/workspace/routing/jobs":
             offered = payload["context"]["candidates"]
             if not any(c["id"] == "relisten_0" for c in offered):
@@ -387,12 +417,18 @@ def test_decision1_live_window_lease_relisten_dynamic_ears_and_release(service, 
     with control.db() as db:
         db.execute(
             "INSERT INTO presets VALUES (?, ?)",
-            ("radio", json.dumps(dict(id="radio", name="Radio", options=preset.model_dump(mode="json")))),
+            (
+                "radio",
+                json.dumps(dict(id="radio", name="Radio", options=preset.model_dump(mode="json"))),
+            ),
         )
 
     clock_val = [1_800_000_000.0]
     svc = sessions.SessionService(
-        control, clock=lambda: clock_val[0], free=lambda _p: 500 * 1024**3, pressure=lambda: "normal"
+        control,
+        clock=lambda: clock_val[0],
+        free=lambda _p: 500 * 1024**3,
+        pressure=lambda: "normal",
     )
     svc.decision_sleep = lambda _s: None
     order = {
@@ -425,7 +461,9 @@ def test_session_last_file_relisten_no_index_error(service, tmp_path, monkeypatc
     monkeypatch.setenv("KHIPU_STATION_ROOT", str(tmp_path / "station"))
     monkeypatch.setenv("KHIPU_WORKSPACE_ID", "ws_solo")
     pool = pools.save_pool(
-        "solo", pools.PoolChanges(name="Solo", folders=[pools.FolderChange(path=str(root / "one"))]), 0
+        "solo",
+        pools.PoolChanges(name="Solo", folders=[pools.FolderChange(path=str(root / "one"))]),
+        0,
     )
     pools.read_folder("solo", pool["folders"][0]["id"])
 
@@ -454,10 +492,16 @@ def test_session_last_file_relisten_no_index_error(service, tmp_path, monkeypatc
     with control.db() as db:
         db.execute(
             "INSERT INTO presets VALUES (?, ?)",
-            ("whole", json.dumps(dict(id="whole", name="Whole", options=preset.model_dump(mode="json")))),
+            (
+                "whole",
+                json.dumps(dict(id="whole", name="Whole", options=preset.model_dump(mode="json"))),
+            ),
         )
     svc = sessions.SessionService(
-        control, clock=lambda: 1_800_000_000.0, free=lambda _p: 500 * 1024**3, pressure=lambda: "normal"
+        control,
+        clock=lambda: 1_800_000_000.0,
+        free=lambda _p: 500 * 1024**3,
+        pressure=lambda: "normal",
     )
     svc.decision_sleep = lambda _s: None
     order = {
@@ -481,7 +525,10 @@ def test_session_records_child_table_preserves_past_500_moves(service, tmp_path,
     control, _calls, _seen, _record = service
     monkeypatch.setenv("KHIPU_STATION_ROOT", str(tmp_path / "station"))
     svc = sessions.SessionService(
-        control, clock=lambda: 1_800_000_000.0, free=lambda _p: 500 * 1024**3, pressure=lambda: "normal"
+        control,
+        clock=lambda: 1_800_000_000.0,
+        free=lambda _p: 500 * 1024**3,
+        pressure=lambda: "normal",
     )
     sid = "ses_" + "1" * 24
     value = {
@@ -523,7 +570,12 @@ def test_session_records_child_table_preserves_past_500_moves(service, tmp_path,
     rep = svc.write_report(
         sid,
         "rep_long-1",
-        {"title": "Summary", "text": "Cites first window.", "cites": ["akm_0001"], "expected_revision": 0},
+        {
+            "title": "Summary",
+            "text": "Cites first window.",
+            "cites": ["akm_0001"],
+            "expected_revision": 0,
+        },
     )
     assert rep["cites"] == ["akm_0001"]
     assert "folder:file-0001.wav" in rep["basis"]["sources"]
@@ -541,7 +593,10 @@ def test_session_workspace_context_on_radio_and_yielded_seconds_and_skip_resting
     svc.decision_sleep = lambda _s: None
 
     val = {
-        "order": {"timing": {"form": "bounded", "hours": 1.0}, "selection": {"mode": "all", "order": "listed"}},
+        "order": {
+            "timing": {"form": "bounded", "hours": 1.0},
+            "selection": {"mode": "all", "order": "listed"},
+        },
         "started_epoch": now_t[0] - 4000.0,
         "yielded_seconds": 1000.0,
         "sounds": 0,
@@ -566,7 +621,10 @@ def test_session_workspace_context_on_radio_and_yielded_seconds_and_skip_resting
                 "status": "complete",
                 "result": {
                     "provider_id": "akouo",
-                    "proposal": {"candidate_id": offered[0]["id"], "arguments": offered[0]["arguments"]},
+                    "proposal": {
+                        "candidate_id": offered[0]["id"],
+                        "arguments": offered[0]["arguments"],
+                    },
                 },
             }
         return previous_call(owner, path, payload, **kwargs)
@@ -668,7 +726,9 @@ def test_line_workspace_registry_and_request_id_and_sources_bern_europe(tmp_path
     fake_transport = SimpleNamespace(
         mode="running",
         queue=q,
-        store=SimpleNamespace(list=lambda: [], upcoming=lambda: [], entries=lambda: [], clock=time.time),
+        store=SimpleNamespace(
+            list=lambda: [], upcoming=lambda: [], entries=lambda: [], clock=time.time
+        ),
     )
     app = FastAPI()
     app.include_router(
@@ -692,7 +752,20 @@ def test_line_workspace_registry_and_request_id_and_sources_bern_europe(tmp_path
 
 def test_station_package_accepts_extended_audio_formats():
     digest = "a" * 64
-    for ext in ("wav", "flac", "mp3", "ogg", "oga", "m4a", "opus", "aiff", "aif", "webm", "aac", "caf"):
+    for ext in (
+        "wav",
+        "flac",
+        "mp3",
+        "ogg",
+        "oga",
+        "m4a",
+        "opus",
+        "aiff",
+        "aif",
+        "webm",
+        "aac",
+        "caf",
+    ):
         manifest = {
             "contract": station_package.CONTRACT,
             "audience": "local",
@@ -717,7 +790,9 @@ def test_security_reasoning_provider_id_memory_tailnet_and_relay_receiver(tmp_pa
     app = FastAPI()
     app.include_router(reasoning.build_router({"oida": "http://127.0.0.1:19991"}))
     client = TestClient(app)
-    assert client.put("/api/owner/reasoning/providers/bad$id/credential", json={}).status_code == 400
+    assert (
+        client.put("/api/owner/reasoning/providers/bad$id/credential", json={}).status_code == 400
+    )
     assert client.delete("/api/owner/reasoning/providers/..evil/credential").status_code == 400
 
     mem_app = FastAPI()

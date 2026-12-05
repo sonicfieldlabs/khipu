@@ -707,7 +707,10 @@ export default function ObservatoryPage() {
   const [zoom, setZoom] = useState(1);
   const evidence = useRef<HTMLElement>(null);
   const { world: rawWorld, error, hidden } = useField(paused);
-  const [evidenceData, setEvidenceData] = useState<any>(null);
+  const [evidenceData, setEvidenceData] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
   const [traceQuery, setTraceQuery] = useState("");
   useEffect(() => {
     if (!rawWorld) {

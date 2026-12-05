@@ -15,13 +15,19 @@ const evidence = scoped("/api/owner/evidence", "Acoustic evidence unavailable");
 const stateOf = (error: unknown) =>
   evidenceAccessState(error instanceof ApiError ? error.status : undefined);
 
+type AttentionPath = {
+  id: string;
+  origin?: string;
+  status: string;
+};
+
 export function EvidenceInspector({
   recordId,
   onEvidence,
   inInspector = false,
 }: {
   recordId: string;
-  onEvidence?: (value: any) => void;
+  onEvidence?: (value: Record<string, unknown> | null) => void;
   /** Inside History's inspector (U6): its title is the inspector's, and the acoustic
    *  evidence, which needs the width, opens in a dialog. */
   inInspector?: boolean;
@@ -77,7 +83,7 @@ export function EvidenceInspector({
   });
   const value = retained.value?.value;
   const acoustic = retained.value?.acoustic;
-  const paths: any[] = retained.value?.paths ?? [];
+  const paths: AttentionPath[] = retained.value?.paths ?? [];
   const pathsAccess = retained.value?.pathsAccess ?? "unavailable";
   const access = value
     ? "retained"

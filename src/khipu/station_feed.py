@@ -650,7 +650,7 @@ class OwnerReads:
 def _open(path: Path):
     """A plain read-only connection. The projector is idempotent, so a row that
     lands between two statements is simply read on the next tick."""
-    return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+    return sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
 
 
 def read_stores(workspace: Path, since: dict, *, limit: int = 2000, operations: int = 300) -> dict:
