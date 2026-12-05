@@ -236,7 +236,9 @@ export default function Campaigns({
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("khipu-workspace-change", workspace);
     void load();
-    const timer = setInterval(() => void load(), 3000);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") void load();
+    }, 3000);
     return () => {
       alive = false;
       request?.abort();

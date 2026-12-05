@@ -150,15 +150,57 @@ function useRemoteHead() {
   }, []);
 }
 
-/** A clock for elapsed times, ticking only while something runs. */
+/** A clock for elapsed times, ticking only while something runs and the page is visible. */
 function useNow(active: boolean) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const tick = () => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        setNow(Date.now());
+    };
+    const timer = setInterval(tick, 1000);
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", tick);
+    };
   }, [active]);
   return now;
+}
+
+/** Leaf component that isolates 1-second elapsed-time ticks from the surrounding mobile view. */
+function LiveRunLine({ run, live }: { run: BriefRun; live: boolean }) {
+  const now = useNow(live && Boolean(run.started_at));
+  return <>{runLine(run, now)}</>;
+}
+
+function LiveProgramLine({
+  program,
+}: {
+  program: NonNullable<Brief["program"]>;
+}) {
+  const now = useNow(Boolean(program.started_at));
+  return (
+    <>
+      {[
+        program.status,
+        program.steps
+          ? `step ${(program.step ?? 0) + 1} of ${program.steps}`
+          : "",
+        program.cycles ? `cycle ${(program.cycle ?? 0) + 1}` : "",
+        program.waiting_for ? `waiting for ${program.waiting_for}` : "",
+        elapsed(program.started_at, now),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </>
+  );
 }
 
 /** A button that asks once more before it acts: a slip of the finger is the phone's real risk. */
@@ -287,7 +329,6 @@ export function NowScreen({
 }) {
   const action = useAction();
   const live = brief.running.length > 0 || brief.program !== null;
-  const now = useNow(live);
   const mode = brief.transport.mode;
   const held = mode !== "running";
   const tone =
@@ -319,7 +360,9 @@ export function NowScreen({
       {brief.running.map((run) => (
         <article key={run.id} className="remote-card">
           <h2 className="remote-card-title">{run.label || run.id}</h2>
-          <p className="remote-line">{runLine(run, now)}</p>
+          <p className="remote-line">
+            <LiveRunLine run={run} live />
+          </p>
           {run.queue_item && <p className="remote-meta">From the queue</p>}
           <div className="remote-actions">
             <button
@@ -350,21 +393,7 @@ export function NowScreen({
             {brief.program.name || brief.program.kind || "Program"}
           </h2>
           <p className="remote-line">
-            {[
-              brief.program.status,
-              brief.program.steps
-                ? `step ${(brief.program.step ?? 0) + 1} of ${brief.program.steps}`
-                : "",
-              brief.program.cycles
-                ? `cycle ${(brief.program.cycle ?? 0) + 1}`
-                : "",
-              brief.program.waiting_for
-                ? `waiting for ${brief.program.waiting_for}`
-                : "",
-              elapsed(brief.program.started_at, now),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            <LiveProgramLine program={brief.program} />
           </p>
           <div className="remote-actions">
             <Confirmed
@@ -2087,7 +2116,7 @@ export function RunsScreen({
   selected: string;
   select: (id: string) => void;
 }) {
-  const now = useNow(brief.running.length > 0);
+  const runningIds = new Set(brief.running.map((run) => run.id));
   if (selected.startsWith("program/"))
     return (
       <ProgramDetail
@@ -2160,7 +2189,7 @@ export function RunsScreen({
                     {run.label || run.id}
                   </span>
                   <span className="remote-meta">
-                    {runLine(run, now)}
+                    <LiveRunLine run={run} live={runningIds.has(run.id)} />
                     {run.has_error ? " · with an error" : ""}
                     {run.ingress === "tailnet" ? " · from the tailnet" : ""}
                   </span>

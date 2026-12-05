@@ -293,6 +293,23 @@ export type TakeStart = {
   granted: Treatment;
 };
 
+/** Construct a MediaRecorder, falling back cleanly if the browser rejects audioBitsPerSecond. */
+export function createMediaRecorder(
+  stream: MediaStream,
+  type: string,
+  channels: number,
+  Ctor: typeof MediaRecorder = MediaRecorder,
+): MediaRecorder {
+  try {
+    return new Ctor(stream, {
+      mimeType: type,
+      audioBitsPerSecond: 192000 * channels,
+    });
+  } catch {
+    return new Ctor(stream, { mimeType: type });
+  }
+}
+
 /**
  * Record from the microphone. `onLevel` receives the peak (0..1) and the seconds so far.
  * The take ends by itself when the track ends, the page is hidden (iOS stops a web page's
@@ -410,21 +427,14 @@ export async function record({
         "This browser cannot record a compressed take; choose WAV.",
       );
     }
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 2048;
-    source.connect(analyser);
-    analyser.connect(sink);
-    const samples = new Float32Array(analyser.fftSize);
-    const meter = setInterval(() => {
-      analyser.getFloatTimeDomainData(samples);
-      let peak = 0;
-      for (const value of samples) peak = Math.max(peak, Math.abs(value));
-      onLevel(peak, seconds());
-    }, 100);
-    const recorder = new MediaRecorder(stream, {
-      mimeType: type,
-      audioBitsPerSecond: 192000 * channels,
-    });
+    let meter: ReturnType<typeof setInterval> | null = null;
+    let recorder: MediaRecorder;
+    try {
+      recorder = createMediaRecorder(stream, type, channels);
+    } catch (error) {
+      release();
+      throw error;
+    }
     const parts: Blob[] = [];
     let size = 0;
     // Kept on the phone in parts of about ten seconds, so a page that is closed mid-take
@@ -445,13 +455,35 @@ export async function record({
       if (size > ARRIVAL_BYTES - 1024 * 1024)
         end("The take reached the 96 MiB an arrival holds");
     };
+    let resolveStopped: (() => void) | null = null;
     const stopped = new Promise<void>((resolve) => {
+      resolveStopped = resolve;
       recorder.onstop = () => resolve();
     });
+    recorder.onerror = () => {
+      end("The browser's recorder stopped unexpectedly; the take ends there");
+      resolveStopped?.();
+    };
     finish = () => {
       if (recorder.state !== "inactive") recorder.stop();
     };
-    recorder.start(1000);
+    try {
+      recorder.start(1000);
+    } catch (error) {
+      release();
+      throw error;
+    }
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 2048;
+    source.connect(analyser);
+    analyser.connect(sink);
+    const samples = new Float32Array(analyser.fftSize);
+    meter = setInterval(() => {
+      analyser.getFloatTimeDomainData(samples);
+      let peak = 0;
+      for (const value of samples) peak = Math.max(peak, Math.abs(value));
+      onLevel(peak, seconds());
+    }, 100);
     onStart?.({
       format: "aac",
       started_at: started.toISOString(),
@@ -464,7 +496,7 @@ export async function record({
     const take = async (): Promise<Take> => {
       finish?.();
       await stopped;
-      clearInterval(meter);
+      if (meter !== null) clearInterval(meter);
       release();
       const blob = size
         ? new Blob(parts, { type: recorder.mimeType || type })
@@ -486,7 +518,7 @@ export async function record({
       stop: take,
       cancel: () => {
         finish?.();
-        clearInterval(meter);
+        if (meter !== null) clearInterval(meter);
         release();
       },
     };
@@ -506,14 +538,20 @@ export async function record({
       "The page was hidden or the screen locked while opening the recorder",
     );
   }
-  const node = new AudioWorkletNode(context, "khipu-recorder", {
-    channelCount: channels,
-    channelCountMode: "explicit",
-    numberOfInputs: 1,
-    // A node with no output is never pulled by the graph: it outputs silence to the sink.
-    numberOfOutputs: 1,
-    outputChannelCount: [1],
-  });
+  let node: AudioWorkletNode;
+  try {
+    node = new AudioWorkletNode(context, "khipu-recorder", {
+      channelCount: channels,
+      channelCountMode: "explicit",
+      numberOfInputs: 1,
+      // A node with no output is never pulled by the graph: it outputs silence to the sink.
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    });
+  } catch (error) {
+    release();
+    throw error;
+  }
   const writer = new PcmWriter(channels, rate, (part, index) =>
     onPart?.(part, index, writer.frames / rate),
   );

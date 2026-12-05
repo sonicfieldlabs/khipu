@@ -148,7 +148,9 @@ export default function Resources({ view }: { view: "exercises" | "data" }) {
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("khipu-workspace-change", workspace);
     void load();
-    const timer = setInterval(() => void load(), 15000);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") void load();
+    }, 15000);
     return () => {
       alive = false;
       request?.abort();

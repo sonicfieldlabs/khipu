@@ -373,11 +373,24 @@ export default function ReviewPage({
         checking = false;
       }
     };
-    const timer = setInterval(() => void check(), 15000);
+    const timer = setInterval(() => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState !== "hidden"
+      )
+        void check();
+    }, 15000);
+    const onVis = () => {
+      if (document.visibilityState !== "hidden") void check();
+    };
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", onVis);
     return () => {
       c.abort();
       clearTimeout(lease);
       clearInterval(timer);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", onVis);
     };
   }, [task]);
 
