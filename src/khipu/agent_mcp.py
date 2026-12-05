@@ -26,6 +26,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
+from . import __version__ as VERSION
 from .agent_access import PERSONS_WORDS
 from .eco_bridge import BridgeError, LoopbackTransport, _encode
 from .preparation import (
@@ -52,7 +53,6 @@ from .preparation import (
 from .preparation import canonical as canonical
 from .preparation import envelope_problems as envelope_problems
 
-VERSION = "0.15.0"
 PROTOCOL = "2025-06-18"
 AGENT = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 PROPOSAL = "khipu/agent-listening-proposal/v1"
@@ -1261,10 +1261,16 @@ class KhipuAgentServer:
         if rid is None:
             return None
         if method == "initialize":
+            raw_protocol = params.get("protocolVersion")
+            if raw_protocol is not None and (
+                not isinstance(raw_protocol, str) or not raw_protocol.strip()
+            ):
+                return _error(rid, -32602, "Invalid protocolVersion")
+            protocol_version = raw_protocol.strip() if isinstance(raw_protocol, str) else PROTOCOL
             return _result(
                 rid,
                 dict(
-                    protocolVersion=params.get("protocolVersion") or PROTOCOL,
+                    protocolVersion=protocol_version,
                     capabilities=dict(tools=dict(listChanged=False)),
                     serverInfo=dict(name=f"khipu-{self.profile}", version=VERSION),
                     instructions=INSTRUCTIONS[self.profile],

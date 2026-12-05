@@ -9,5 +9,4 @@ domain; source and terms are recorded in `docs/public-delivery.md`.
 The current cohort is akousma 0.11.1, Akousmata 0.10.2 and AKOÚŌ contract 0.13.2.
 `compatibility.json` and `SHA256SUMS` pin the active bytes; the generated
 `package-payloads.json` supports installed-file checks. The earlier active
-cohort is preserved in a private rollback package set. Older 0.8.1
-archives retained here are historical inputs and are not selected by uv sources.
+cohort is preserved in a private rollback package set.
