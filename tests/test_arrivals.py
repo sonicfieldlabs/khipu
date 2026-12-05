@@ -1162,7 +1162,10 @@ def test_a_container_oidas_reader_does_not_open_is_heard_as_a_decoded_window(
     (path, payload, heard) = seen[-1]
     assert heard[:4] == b"RIFF" and payload["path"].endswith("-window.wav")
     assert payload["start_seconds"] == 0.0 and abs(payload["seconds"] - 4.0) < 0.01
-    assert heard[20:22] == b"\x03\x00"  # IEEE float: the decoder's own samples
+    # IEEE float (0x0003) or WAVE_FORMAT_EXTENSIBLE (0xFFFE) carrying IEEE float subformat GUID
+    assert heard[20:22] == b"\x03\x00" or (
+        heard[20:22] == b"\xfe\xff" and heard[44:46] == b"\x03\x00"
+    )
     excerpt = result["arrival_receipt"]["decoded"]
     assert excerpt["container"] == "mov" and excerpt["codec"] == "aac"
     assert excerpt["start_seconds"] == 3.0 and abs(excerpt["seconds"] - 4.0) < 0.01
