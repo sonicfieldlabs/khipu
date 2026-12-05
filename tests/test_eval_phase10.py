@@ -2,6 +2,7 @@
 
 import base64
 import io
+import sys
 import wave
 
 import pytest
@@ -329,6 +330,7 @@ def test_dataset_package_rejects_rehashed_score_tamper_and_paths(tmp_path):
             replay_dataset(canonical(package))
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS sandbox qualification")
 def test_real_worker_uses_custom_input_without_curator_metadata(tmp_path):
     from khipu.benchmark.executor import ConformanceExecutor
 
