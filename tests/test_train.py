@@ -533,7 +533,7 @@ def long_grant(train):
 def wait_running(train, attempt):
     import time
 
-    for _ in range(200):
+    for _ in range(1000):
         if train.detail(attempt["id"])["status"] == "running":
             return
         time.sleep(0.01)

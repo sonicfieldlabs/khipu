@@ -193,7 +193,9 @@ def _validate_copy(source: Path, destination: Path, *, logical_sqlite: bool) -> 
     if source.is_file():
         if logical_sqlite and source.suffix in {".sqlite", ".sqlite3", ".db"}:
             try:
-                db = sqlite3.connect(f"file:{destination}?mode=ro&immutable=1", uri=True)
+                db = sqlite3.connect(
+                    destination.resolve().as_uri() + "?mode=ro&immutable=1", uri=True
+                )
                 valid = db.execute("pragma integrity_check(1)").fetchone()[0] == "ok"
                 db.close()
             except sqlite3.Error as exc:
@@ -219,7 +221,7 @@ def _validate_copy(source: Path, destination: Path, *, logical_sqlite: bool) -> 
             raise RuntimeError("staged copy is incomplete")
         if logical_sqlite and path.suffix in {".sqlite", ".sqlite3", ".db"}:
             try:
-                db = sqlite3.connect(f"file:{target}?mode=ro&immutable=1", uri=True)
+                db = sqlite3.connect(target.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
                 valid = db.execute("pragma integrity_check(1)").fetchone()[0] == "ok"
                 db.close()
             except sqlite3.Error as exc:

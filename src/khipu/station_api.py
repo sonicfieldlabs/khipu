@@ -191,7 +191,7 @@ class StationService:
         path = self.workspace / relative
         if not path.is_file():
             return None
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
         try:
             row = conn.execute(
                 f'SELECT payload FROM "{table}" WHERE id=?', (identifier,)
@@ -389,7 +389,7 @@ class StationService:
 
             path = self.workspace / "station/control/programs.sqlite3"
             if path.is_file():
-                conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+                conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
                 try:
                     for (payload,) in conn.execute("SELECT payload FROM programs"):
                         program = json.loads(payload)

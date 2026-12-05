@@ -38,6 +38,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -234,7 +235,7 @@ def _take_snapshot(
             raise
 
         taken_at = datetime.now(UTC).isoformat()
-        with sqlite3.connect(f"{destination.as_uri()}?mode=ro", uri=True) as check:
+        with closing(sqlite3.connect(f"{destination.as_uri()}?mode=ro", uri=True)) as check:
             check.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
             integrity = check.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":

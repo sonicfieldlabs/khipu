@@ -48,6 +48,27 @@ class Receiver:
             or not isinstance(manifest.get("files"), list)
         ):
             raise ValueError("a hand-off names its key, its part and its manifest")
+        files = manifest["files"]
+        for f in files:
+            if not isinstance(f, dict):
+                raise ValueError("invalid manifest file entry")
+            rel = f.get("path")
+            sha = f.get("sha256")
+            if (
+                not isinstance(rel, str)
+                or not rel
+                or "\\" in rel
+                or "\x00" in rel
+                or Path(rel).is_absolute()
+                or not Path(rel).parts
+                or any(part in {"", ".", ".."} for part in Path(rel).parts)
+                or rel in {"request.json", "receipt.json"}
+            ):
+                raise ValueError("unsafe manifest file path")
+            if not isinstance(sha, str) or not BLOB.fullmatch(sha):
+                raise ValueError("invalid manifest blob digest")
+        if part["index"] < 0:
+            raise ValueError("invalid part index")
         place = (
             self.into
             / body["session"]
@@ -63,20 +84,14 @@ class Receiver:
             if receipt.exists():
                 return dict(received=True, receipt=json.loads(receipt.read_text())["receipt"])
             missing = [
-                "sha256:" + f["sha256"]
-                for f in manifest["files"]
-                if isinstance(f, dict) and not (self.blobs / str(f.get("sha256"))).is_file()
+                "sha256:" + f["sha256"] for f in files if not (self.blobs / f["sha256"]).is_file()
             ]
             if missing:
                 return dict(received=True, missing=missing)
             base = place.resolve()
-            for f in manifest["files"]:
-                rel = f.get("path")
-                sha = f.get("sha256")
-                if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
-                    raise ValueError("unsafe manifest file path")
-                if not isinstance(sha, str) or not BLOB.fullmatch(sha):
-                    raise ValueError("invalid manifest blob digest")
+            for f in files:
+                rel = f["path"]
+                sha = f["sha256"]
                 target = (place / rel).resolve()
                 try:
                     target.relative_to(base)
@@ -110,7 +125,10 @@ def handler(receiver: Receiver):
             self.wfile.write(data)
 
         def body(self, limit):
-            size = int(self.headers.get("Content-Length") or 0)
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError as exc:
+                raise ValueError("invalid content length") from exc
             if size < 0 or size > limit:
                 raise ValueError("invalid or too large")
             return self.rfile.read(size)

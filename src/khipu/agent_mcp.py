@@ -1284,7 +1284,8 @@ class KhipuAgentServer:
             )
         if method == "tools/call":
             if not isinstance(params.get("name"), str) or (
-                params.get("arguments") is not None and not isinstance(params.get("arguments"), dict)
+                params.get("arguments") is not None
+                and not isinstance(params.get("arguments"), dict)
             ):
                 return _error(rid, -32602, "Invalid tool call params")
             try:

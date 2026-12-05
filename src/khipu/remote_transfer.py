@@ -16,6 +16,7 @@ import ssl
 import tempfile
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -187,7 +188,7 @@ def transfer(
             raise ValueError("Transfer ledger cannot be a symlink")
         ledger_fd = os.open(ledger, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         os.close(ledger_fd)
-        with sqlite3.connect(ledger) as db:
+        with closing(sqlite3.connect(ledger)) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS peers (binding TEXT PRIMARY KEY, sequence INTEGER, digest TEXT, state TEXT)"
             )

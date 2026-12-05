@@ -9,7 +9,7 @@ import copy
 import math
 import re
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from decimal import Decimal
 
 from .evaluation_store import EvaluationStore
@@ -101,7 +101,7 @@ class OwnerAdapter:
             ),
             "Operation store cannot alias another path",
         )
-        with sqlite3.connect(path, timeout=5) as db:
+        with closing(sqlite3.connect(path, timeout=5)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, request BLOB NOT NULL, state TEXT NOT NULL, reserved REAL NOT NULL, charged REAL, result BLOB)"

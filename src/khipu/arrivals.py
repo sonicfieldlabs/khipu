@@ -370,20 +370,28 @@ class Reception:
         self.store, self.key, self.declared = store, key, declared
         self.expected, self.ingress, self.by = expected, ingress, by
         self.room = store.limit - store.used()
-        self.digest, self.size, self.closed = hashlib.sha256(), 0, False
+        self.digest, self.size, self.reserved, self.closed = hashlib.sha256(), 0, 0, False
         self.path = store.incoming / (uuid4().hex + ".part")
         self.file = os.fdopen(
             os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb", buffering=0
         )
 
     def write(self, chunk: bytes) -> None:
-        self.size += len(chunk)
-        if self.size > MAX_BYTES:
+        delta = len(chunk)
+        if self.size + delta > MAX_BYTES:
             raise ArrivalError(413, "An arrival holds 96 MiB at most")
-        if self.size > self.room:
+        if self.size + delta > self.room:
             raise ArrivalError(507, "The arrival store is full; dismiss arrivals to make room")
+        self.store.reserve_bytes(delta)
+        self.reserved += delta
+        self.size += delta
         self.digest.update(chunk)
         self.file.write(chunk)
+
+    def _release_reserved(self) -> None:
+        if self.reserved:
+            self.store.release_bytes(self.reserved)
+            self.reserved = 0
 
     def abort(self) -> None:
         if self.closed:
@@ -391,6 +399,7 @@ class Reception:
         self.closed = True
         self.file.close()
         self.path.unlink(missing_ok=True)
+        self._release_reserved()
         self.store.release(self.key)
 
     def commit(self) -> tuple[dict, bool]:
@@ -410,6 +419,7 @@ class Reception:
             if not self.file.closed:
                 self.file.close()
             self.path.unlink(missing_ok=True)
+            self._release_reserved()
             self.store.release(self.key)
 
 
@@ -423,6 +433,7 @@ class ArrivalStore:
         self.limit, self.clock = limit, clock
         self.lock = threading.RLock()
         self.receiving: set[str] = set()
+        self.in_flight_bytes = 0
         self.swept = 0.0
         with self.db() as db:
             db.execute(
@@ -693,6 +704,19 @@ class ArrivalStore:
             self.release(key)
             raise
 
+    def reserve_bytes(self, delta: int) -> None:
+        """Cap concurrent staging bytes in incoming/ without blocking legitimate concurrent
+        deduped deliveries whose final quota is decided atomically in admit()."""
+        staging_ceiling = max(self.limit * 2, MAX_BYTES * 2)
+        with self.lock:
+            if self.in_flight_bytes + delta > staging_ceiling:
+                raise ArrivalError(507, "Too many concurrent arrivals in flight; try again")
+            self.in_flight_bytes += delta
+
+    def release_bytes(self, delta: int) -> None:
+        with self.lock:
+            self.in_flight_bytes = max(0, self.in_flight_bytes - delta)
+
     def release(self, key: str) -> None:
         with self.lock:
             self.receiving.discard(key)
@@ -774,9 +798,7 @@ class ArrivalStore:
         with self.reading() as db:
             return self._shown(self._row(db, identifier), retention)
 
-    def list(
-        self, *, limit: int = 100, offset: int = 0, states: set[str] | None = None
-    ) -> dict:
+    def list(self, *, limit: int = 100, offset: int = 0, states: set[str] | None = None) -> dict:
         self.sweep()
         retention = self.retention()
         offset = max(0, int(offset))
