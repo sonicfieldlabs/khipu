@@ -40,20 +40,21 @@ jobs:
           node-version: "26.12.1"
       - name: Verify local package cohort and manifests
         run: python3 scripts/check_local_packages.py
+      - name: Check CSS and naming invariants
+        run: |
+          python3 scripts/check_css.py
+          python3 scripts/check_khipu_naming.py
+      - name: Install, lint, build, and test frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npm run build
+          npm test
       - name: Sync locked Python environment
         run: uv sync --locked --group dev
       - name: Lint and format check Python
         run: |
           uv run --no-sync ruff check src tests scripts
           uv run --no-sync ruff format --check src tests scripts
-      - name: Check CSS and naming invariants
-        run: |
-          python3 scripts/check_css.py
-          python3 scripts/check_khipu_naming.py
-      - name: Install and check frontend
-        run: |
-          npm ci --ignore-scripts
-          npm run lint
-          npm test
       - name: Run Python test suite
         run: uv run --no-sync pytest -q -n auto
