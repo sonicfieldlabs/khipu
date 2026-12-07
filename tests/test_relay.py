@@ -292,6 +292,142 @@ def test_a_credential_is_a_keychain_reference_and_is_sent_as_a_bearer(relay):
     assert "SENTINEL-TOKEN" not in (r["service"].root / "settings.json").read_text()
 
 
+def test_a_receiver_that_could_not_weave_is_shown_handed_not_woven(relay):
+    """Khipu's part is done once the receiver has the bytes; when its weave failed, the answer
+    says so, and the relay keeps it beside the receipt for the owner to read."""
+    r = relay
+    turn_on(r)
+    value = session(11)
+    written = dict(report(value["id"]), text="See https://example.org/notes for the rest.")
+    write_sessions(r["world"]["workspace"], [value], [written])
+    authorize(r, value["id"])
+    real = r["service"].send
+    refused = "AdapterError: not a verified editorial publication"
+
+    def loom(method, url, data, headers):
+        answer = real(method, url, data, headers)
+        if isinstance(answer, dict) and answer.get("receipt"):
+            answer = dict(answer, woven=False, reason=refused)
+        return answer
+
+    r["service"].send = loom
+    (done,) = r["service"].tick()
+    assert done["state"] == "handed" and done["receipt"].startswith("rcpt_")
+    assert done["woven"] is False and done["weave_reason"] == refused
+    (shown,) = r["service"].state()["handoffs"]
+    assert shown["woven"] is False and shown["weave_reason"] == refused
+    # The report travelled as written; what the receiver does with its text is the receiver's.
+    (place,) = packages(r, value["id"])
+    content = json.loads((place / "content.json").read_text())["items"]
+    assert "https://example.org/notes" in json.dumps(content)
+
+
+def test_a_receiver_that_says_nothing_of_weaving_leaves_it_unknown(relay):
+    r = relay
+    turn_on(r)
+    value = session(12)
+    write_sessions(r["world"]["workspace"], [value])
+    authorize(r, value["id"])
+    (done,) = r["service"].tick()
+    assert done["state"] == "handed" and done["woven"] is None and done["weave_reason"] is None
+
+
+def test_the_owners_hand_during_an_attempt_is_not_undone_by_it(relay):
+    r = relay
+    turn_on(r)
+    settings = r["service"].settings
+    settings.update(dict(address="http://127.0.0.1:9/sessions"), settings.read()["revision"])
+    value = session(13)
+    write_sessions(r["world"]["workspace"], [value])
+    authorize(r, value["id"])
+    real = r["service"].send
+
+    def slow_and_absent(method, url, data, headers):
+        # While this attempt waits on a receiver that is not there, the owner points the relay
+        # at the right one and hands the session again.
+        settings.update(dict(address=r["address"]), settings.read()["revision"])
+        r["service"].hand_again(value["id"])
+        r["service"].send = real
+        raise rl.RelayError(503, "The receiver is not there")
+
+    r["service"].send = slow_and_absent
+    (first,) = r["service"].tick()
+    assert first["state"] == "pending" and first["reason"] is None
+    assert first["settings"]["address"] == r["address"] and first["next_epoch"] == r["clock"].now
+    (done,) = r["service"].tick()
+    assert done["state"] == "handed", done["reason"]
+
+
+def test_a_session_closed_within_the_second_the_relay_was_turned_on_is_noticed(relay):
+    """`updated` is compared as a time: "…:00.5Z" is after "…:00Z" though it sorts before it."""
+    r = relay
+    turn_on(r)
+    assert r["service"].settings.read()["enabled_at"] == iso(T0)
+    value = session(14, at=T0 + 0.5)
+    write_sessions(r["world"]["workspace"], [value])
+    authorize(r, value["id"])
+    (done,) = r["service"].tick()
+    assert done["session"] == value["id"] and done["state"] == "handed"
+    # The next notice reads from just before the newest session seen, not from the start.
+    assert r["service"].cursor == (iso(T0), T0)
+    later = session(15, at=T0 + 600)
+    r["clock"].now = T0 + 600
+    write_sessions(r["world"]["workspace"], [later])
+    authorize(r, later["id"])
+    assert [v["session"] for v in r["service"].tick()] == [later["id"]]
+    assert r["service"].cursor == (iso(T0), T0 + 540)
+
+
+def test_a_file_over_the_relays_limit_is_not_sent(relay, monkeypatch):
+    r = relay
+    turn_on(r)
+    monkeypatch.setattr(rl, "BLOB_BYTES", 16)
+    value = session(16)
+    write_sessions(r["world"]["workspace"], [value])
+    authorize(r, value["id"])
+    (first,) = r["service"].tick()
+    assert first["state"] == "pending" and "over the relay's limit" in first["reason"]
+    assert not list((r["received"] / "blobs").iterdir())
+
+
+def test_the_stand_in_asks_again_for_a_short_blob_and_refuses_a_browser(relay):
+    import hashlib
+    import urllib.error
+    import urllib.request
+
+    r = relay
+    turn_on(r)
+    value = session(17)
+    write_sessions(r["world"]["workspace"], [value])
+    authorize(r, value["id"])
+    real, cut = r["service"].send, []
+
+    def interrupted(method, url, data, headers):
+        if method == "PUT" and not cut:
+            # A write cut short leaves a short file under the blob's name.
+            sha = url.rsplit("/", 1)[1]
+            (r["received"] / "blobs" / sha).write_bytes(data[:-1])
+            cut.append(sha)
+            raise rl.RelayError(503, "The receiver is not there")
+        return real(method, url, data, headers)
+
+    r["service"].send = interrupted
+    (first,) = r["service"].tick()
+    assert first["state"] == "pending"
+    r["clock"].now += rl.FIRST_PAUSE
+    (done,) = r["service"].tick()
+    assert done["state"] == "handed", done["reason"]
+    blob = r["received"] / "blobs" / cut[0]
+    assert hashlib.sha256(blob.read_bytes()).hexdigest() == cut[0]
+    assert not list((r["received"] / "blobs").glob(".*.part"))
+    for headers, code in (({"Origin": "https://example.org", "Content-Type": "application/json"}, 403),
+                          ({"Content-Type": "text/plain"}, 415)):  # fmt: skip
+        request = urllib.request.Request(r["address"], data=b"{}", method="POST", headers=headers)
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(request, timeout=10)
+        assert refused.value.code == code
+
+
 def test_the_settings_refuse_what_the_relay_never_does(tmp_path):
     settings = rl.RelaySettings(tmp_path)
     value = settings.read()

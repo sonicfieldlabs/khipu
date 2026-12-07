@@ -6,7 +6,10 @@ It listens on loopback only and knows no site. For each hand-off it keeps the re
 blob it asked for, and the receipt it answered, under ``<folder>/<session>/part-<n>/<key digest>/``.
 It answers as ``khipu/relay/v1`` asks: ``{"received": true, "missing": [...]}`` until every file
 of the manifest is in, then ``{"received": true, "receipt": "..."}``. The same idempotency key
-answers the same receipt. It is a test instrument, not a site's program.
+answers the same receipt. It weaves nothing, so its answer does not say ``woven``. It refuses a
+request that carries an ``Origin`` (a browser's) and a POST that is not JSON. A blob is written to
+a temporary name and renamed, and checked against its digest again when the package is assembled.
+It is a test instrument, not a site's program.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +26,16 @@ from pathlib import Path
 SESSION = re.compile(r"^ses_[a-f0-9]{24}$")
 BLOB = re.compile(r"^[0-9a-f]{64}$")
 MAX_REQUEST = 16 * 1024 * 1024
-MAX_BLOB = 256 * 1024 * 1024
+# The relay contract's limit for one file (``station_package.AUDIO_FILE_BYTES``).
+MAX_BLOB = 64 * 1024 * 1024
+
+
+def _digest(path: Path) -> str:
+    state = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            state.update(chunk)
+    return state.hexdigest()
 
 
 class Receiver:
@@ -83,9 +96,13 @@ class Receiver:
             receipt = place / "receipt.json"
             if receipt.exists():
                 return dict(received=True, receipt=json.loads(receipt.read_text())["receipt"])
-            missing = [
-                "sha256:" + f["sha256"] for f in files if not (self.blobs / f["sha256"]).is_file()
-            ]
+            missing = []
+            for f in files:
+                kept = self.blobs / f["sha256"]
+                if kept.is_file() and _digest(kept) != f["sha256"]:
+                    kept.unlink()  # a write cut short is not the blob: ask for it again
+                if not kept.is_file():
+                    missing.append("sha256:" + f["sha256"])
             if missing:
                 return dict(received=True, missing=missing)
             base = place.resolve()
@@ -104,10 +121,20 @@ class Receiver:
             return dict(received=True, receipt=value)
 
     def blob(self, sha: str, data: bytes):
+        if len(data) > MAX_BLOB:
+            raise ValueError("invalid or too large")
         if hashlib.sha256(data).hexdigest() != sha:
             raise ValueError("the blob does not match its digest")
         with self.lock:
-            (self.blobs / sha).write_bytes(data)
+            partial = self.blobs / f".{sha}.{os.getpid()}.{threading.get_ident()}.part"
+            try:
+                with partial.open("wb") as sink:
+                    sink.write(data)
+                    sink.flush()
+                    os.fsync(sink.fileno())
+                os.replace(partial, self.blobs / sha)
+            finally:
+                partial.unlink(missing_ok=True)
 
 
 def handler(receiver: Receiver):
@@ -133,7 +160,18 @@ def handler(receiver: Receiver):
                 raise ValueError("invalid or too large")
             return self.rfile.read(size)
 
+        def browser(self):
+            if self.headers.get("Origin") is not None:
+                self.answer(403, dict(error="a browser's request is not a hand-off"))
+                return True
+            return False
+
         def do_POST(self):
+            if self.browser():
+                return
+            kind = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if kind != "application/json":
+                return self.answer(415, dict(error="a hand-off is application/json"))
             if self.path != receiver.path:
                 return self.answer(404, dict(error="not here"))
             try:
@@ -144,6 +182,8 @@ def handler(receiver: Receiver):
                 self.answer(422, dict(error=str(exc)[:200]))
 
         def do_PUT(self):
+            if self.browser():
+                return
             prefix = receiver.path + "/blobs/"
             sha = self.path[len(prefix) :] if self.path.startswith(prefix) else ""
             if not BLOB.fullmatch(sha):

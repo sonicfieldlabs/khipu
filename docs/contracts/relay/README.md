@@ -87,7 +87,13 @@ lacks:
 ```
 
 - The receiver answers `{"received": true, "missing": ["sha256:…"]}` and, once every blob is in,
-  `{"received": true, "receipt": "…"}`.
+  `{"received": true, "receipt": "…"}`. A receiver that does more with the package may add
+  `"woven": true`, or `"woven": false` with a `"reason"`, when what it does next failed: the
+  hand-off is still done, and Khipu keeps `woven` and the reason beside the receipt and shows
+  "Handed, not woven". A receiver that does not say leaves `woven` unknown.
+- **One file is at most 64 MiB**, the publication's own limit for a sound
+  (`station_package.AUDIO_FILE_BYTES`); Khipu checks it before sending, and a receiver keeps no
+  larger blob. The POST that carries the manifest is at most 16 MiB.
 - **Once.** The idempotency key is the session, the part and the manifest's digest. A hand-off
   whose answer was lost is asked again with the same key, never sent as a new one.
 - **A long session** is handed in parts, one per `part_every_minutes`, the last one `final`. A
@@ -100,7 +106,8 @@ lacks:
 
 **State** (`khipu/relay-state/v1`): `GET /api/owner/relay` answers the settings, whether the
 receiver answered last time, and each session's hand-off: `pending` (with why it waits and when it
-is tried again), `handed` (with the receipt), `private`, `failed` (with the reason). A failed one,
+is tried again), `handed` (with the receipt, and `woven` and `weave_reason` when the receiver said
+them), `private`, `failed` (with the reason). A failed one,
 or one that closed while the relay was off, is handed again by the owner's hand; the record keeps
 the earlier attempt.
 
@@ -111,7 +118,10 @@ decision each one was written under (`decisions/`, mode 600) and the publication
 
 `python -m khipu.relay_receiver --port 5320 --path /sessions --into <folder>` listens on this
 computer only, answers as above, and keeps under `<folder>/<session>/part-<n>/<key>/` the request,
-every file of the publication and the receipt it gave. It knows no site; it is a test instrument
+every file of the publication and the receipt it gave. It weaves nothing, so it does not say
+`woven`. It refuses a request that carries an `Origin` (a browser's) and a POST that is not
+JSON, writes each blob to a temporary name before renaming it, and checks a blob against its
+digest again when it assembles a package. It knows no site; it is a test instrument
 for this computer and for a rehearsal.
 
 ## What the relay does not do
