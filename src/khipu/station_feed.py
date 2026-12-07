@@ -41,6 +41,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from . import sqlite_util
 from . import station_projection as sp
 from .operations import now, safe_error
 
@@ -116,7 +117,7 @@ class Journal:
         started = time.monotonic()
         conn = None
         try:
-            conn = sqlite3.connect(self.path, timeout=10)
+            conn = sqlite_util.connect(self.path, timeout=10, isolation_level="")
             self.connections += 1
             conn.row_factory = sqlite3.Row
             with conn:
