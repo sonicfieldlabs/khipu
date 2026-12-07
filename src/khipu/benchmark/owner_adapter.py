@@ -9,10 +9,10 @@ import copy
 import logging
 import math
 import re
-import sqlite3
 from contextlib import closing, contextmanager
 from decimal import Decimal
 
+from .. import sqlite_util
 from .evaluation_store import EvaluationStore
 from .evaluations import require
 from .identity import workspace_id
@@ -104,8 +104,10 @@ class OwnerAdapter:
             ),
             "Operation store cannot alias another path",
         )
-        with closing(sqlite3.connect(path, timeout=5)) as db, db:
-            db.execute("PRAGMA synchronous=FULL")
+        with closing(sqlite_util.connect(path, timeout=5, isolation_level="")) as db, db:
+            db.execute(
+                "PRAGMA synchronous=FULL"
+            )  # a spending record: every commit reaches the disk
             db.execute(
                 "CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, request BLOB NOT NULL, state TEXT NOT NULL, reserved REAL NOT NULL, charged REAL, result BLOB)"
             )
