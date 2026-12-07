@@ -79,6 +79,17 @@ test("completed response labels survive selector edits before and after executio
       for (let n = 0; n < 12; n++)
         await new Promise<void>((resolve) => setImmediate(resolve));
     };
+    // The file is read and hashed asynchronously; a loaded runner can need more turns than
+    // `settle` gives, so wait (bounded) for the state a step depends on.
+    const waitFor = async (ready: () => boolean, what: string) => {
+      const deadline = Date.now() + 5000;
+      while (!ready() && Date.now() < deadline) {
+        await act(async () => {
+          await settle();
+        });
+      }
+      assert.ok(ready(), what);
+    };
     const select = async (name: string, value: string) => {
       const node = [...document.querySelectorAll("label")]
         .find((label) => label.textContent?.trim().startsWith(name))
@@ -110,16 +121,23 @@ test("completed response labels survive selector edits before and after executio
       const initial = kind === "account" ? "listen" : "sound";
       const next = initial === "sound" ? "listen" : "sound";
       await select("Operation", initial);
-      const execute = [...document.querySelectorAll("button")].find((button) =>
-        ["Compose textual work", "Read inscription"].includes(
-          button.textContent ?? "",
-        ),
-      )!;
+      const executeButton = () =>
+        [...document.querySelectorAll("button")].find((button) =>
+          ["Compose textual work", "Read inscription"].includes(
+            button.textContent ?? "",
+          ),
+        );
+      await waitFor(
+        () => executeButton()?.disabled === false,
+        "the execute button is enabled once the source is read",
+      );
+      const execute = executeButton()!;
       assert.equal(execute.disabled, false);
       await act(async () => {
         execute.click();
         await settle();
       });
+      await waitFor(() => pending !== null, "the execution request is sent");
       assert.ok(pending);
       assert.equal(
         (submitted as unknown as Record<string, unknown>).intent,
