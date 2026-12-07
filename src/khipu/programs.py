@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
 from . import modulation as mod
+from . import sqlite_util
 from .discovery import DiscoveryOptions, DiscoveryService
 from .operations import Budget, BudgetEnded, now, safe_error
 from .program_contracts import Plan as Plan
@@ -196,7 +197,7 @@ class ProgramService:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.root / "programs.sqlite3", timeout=15)
+        db = sqlite_util.connect(self.root / "programs.sqlite3", timeout=15, isolation_level="")
         try:
             with db:
                 yield db
