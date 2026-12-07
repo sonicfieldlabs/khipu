@@ -13,6 +13,8 @@ import wave
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import sqlite_util
+
 MAX_BYTES = 4 * 1024 * 1024
 AUDIO_TTL = 3600
 RECEIPT_TTL = 7 * 86400
@@ -106,7 +108,11 @@ class Inbox:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.root / "intake.sqlite", timeout=10)
+        # The rollback journal, not WAL: secure_delete overwrites a withdrawn delivery in place,
+        # and a WAL file would keep its pages until the next checkpoint.
+        db = sqlite_util.connect(
+            self.root / "intake.sqlite", timeout=10, wal=False, isolation_level=""
+        )
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA secure_delete=ON")
