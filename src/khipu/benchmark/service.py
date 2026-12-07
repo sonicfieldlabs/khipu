@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from .. import sqlite_util
 from ..operations import now
 from .projection import accessible, model_key, project, summarize
 from .sources import digest, read_only, scan
@@ -211,7 +212,7 @@ class BenchmarkService:
                 instance=self.instance,
                 workspace=self.workspace,
             )
-            with closing(sqlite3.connect(path, timeout=2)) as db, db:
+            with closing(sqlite_util.connect(path, timeout=2, isolation_level="")) as db, db:
                 db.execute(
                     "CREATE TABLE IF NOT EXISTS entries (key TEXT PRIMARY KEY, source TEXT, source_row INTEGER, sha256 TEXT)"
                 )
@@ -230,7 +231,10 @@ class BenchmarkService:
         """Only an explicit action writes locators. It never copies source content."""
         try:
             job = {**job, "state": "running", "started_at": now()}
-            with closing(sqlite3.connect(self.index_path, timeout=2)) as db, db:
+            with (
+                closing(sqlite_util.connect(self.index_path, timeout=2, isolation_level="")) as db,
+                db,
+            ):
                 db.execute("UPDATE jobs SET payload=? WHERE id=?", (json.dumps(job), job["id"]))
             batch = scan(self.root)
             job.update(
@@ -241,7 +245,10 @@ class BenchmarkService:
                 entries=len(batch["receipts"]),
                 sources=batch["sources"],
             )
-            with closing(sqlite3.connect(self.index_path, timeout=2)) as db, db:
+            with (
+                closing(sqlite_util.connect(self.index_path, timeout=2, isolation_level="")) as db,
+                db,
+            ):
                 db.execute("DELETE FROM entries")
                 db.executemany(
                     "INSERT INTO entries VALUES (?,?,?,?)",
@@ -255,7 +262,12 @@ class BenchmarkService:
                     finished_at=now(),
                     reason="Index rebuild failed; previous index may be retained",
                 )
-                with closing(sqlite3.connect(self.index_path, timeout=2)) as db, db:
+                with (
+                    closing(
+                        sqlite_util.connect(self.index_path, timeout=2, isolation_level="")
+                    ) as db,
+                    db,
+                ):
                     db.execute("UPDATE jobs SET payload=? WHERE id=?", (json.dumps(job), job["id"]))
             except (sqlite3.Error, OSError):
                 pass
