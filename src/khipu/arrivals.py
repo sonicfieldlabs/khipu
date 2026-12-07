@@ -15,7 +15,6 @@ import hashlib
 import json
 import os
 import re
-import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -31,6 +30,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from starlette.requests import ClientDisconnect
 
+from . import sqlite_util
 from .accounts import note_of as note_of
 
 CONTRACT = "khipu/arrival/v1"
@@ -460,10 +460,11 @@ class ArrivalStore:
     @contextmanager
     def db(self, *, write: bool = True):
         """One transaction. A read does not reserve the index for writing, so reads do not
-        queue behind one another or behind a delivery being indexed. The journal is SQLite's
-        default: a writer's commit still waits for reads in progress, and a read waits while a
-        commit is being written, both within the busy timeout."""
-        db = sqlite3.connect(self.root / "index.sqlite3", timeout=15, isolation_level=None)
+        queue behind one another or behind a delivery being indexed. The journal is WAL
+        (sqlite_util): a read sees the last commit and never waits for a writer, and a writer
+        waits only for another writer, within the busy timeout. The WAL files take the index's
+        own permissions."""
+        db = sqlite_util.connect(self.root / "index.sqlite3", timeout=15, isolation_level=None)
         try:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             try:
