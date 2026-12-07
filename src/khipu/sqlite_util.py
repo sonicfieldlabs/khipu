@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -10,6 +11,30 @@ from pathlib import Path
 def readonly_uri(path: Path | str) -> str:
     """RFC-safe SQLite file URI with ``mode=ro`` (handles ``?``, ``#``, spaces)."""
     return Path(path).resolve().as_uri() + "?mode=ro"
+
+
+def _use_wal(db: sqlite3.Connection, timeout: float) -> None:
+    """Put the database in WAL mode, waiting out a writer on another connection.
+
+    WAL persists in the file, so only the first opening of a new store switches it. That switch
+    needs the database to itself, and SQLite may refuse it at once ("database is locked") instead
+    of calling the busy handler while another connection writes; it is tried again until the
+    timeout, and a database already in WAL is not switched at all.
+    """
+    deadline = time.monotonic() + max(float(timeout), 0.0)
+    delay = 0.005
+    while True:
+        try:
+            if str(db.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal":
+                return
+            db.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as error:
+            text = str(error).lower()
+            if ("locked" not in text and "busy" not in text) or time.monotonic() >= deadline:
+                raise
+        time.sleep(delay)
+        delay = min(delay * 2, 0.1)
 
 
 def connect(
@@ -35,7 +60,7 @@ def connect(
     db = sqlite3.connect(target, timeout=timeout, isolation_level=isolation_level)
     db.execute(f"PRAGMA busy_timeout={busy_ms}")
     if wal:
-        db.execute("PRAGMA journal_mode=WAL")
+        _use_wal(db, timeout)
         db.execute("PRAGMA synchronous=NORMAL")
     db.execute("PRAGMA foreign_keys=ON")
     return db
