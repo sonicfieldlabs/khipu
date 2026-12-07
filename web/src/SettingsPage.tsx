@@ -40,7 +40,9 @@ export default function SettingsPage() {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const [build, setBuild] = useState<BuildInfo | null>(null);
   const [assets, setAssets] = useState<AssetStatus | null>(null);
-  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(
+    null,
+  );
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   async function handleCheckUpdates() {
@@ -215,7 +217,9 @@ export default function SettingsPage() {
             onClick={() => void handleCheckUpdates()}
             disabled={checkingUpdates}
           >
-            {checkingUpdates ? "Checking GitHub Releases…" : "Check for updates"}
+            {checkingUpdates
+              ? "Checking GitHub Releases…"
+              : "Check for updates"}
           </button>
         </p>
         {updateCheck && (
