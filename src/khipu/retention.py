@@ -9,8 +9,11 @@ Defines three explicit operator modes:
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
+
+LOGGER = logging.getLogger(__name__)
 
 RetentionMode = Literal["preserve", "temp_buffer", "do_not_preserve"]
 
@@ -53,14 +56,16 @@ def resolve_effective_retention(
                 found = next((s for s in sources if s.get("id") == source_ref), None)
                 if found is not None:
                     source_constraint = found.get("retention")
-            except Exception:
-                pass
+            except Exception as exc:
+                LOGGER.debug(
+                    "retention: the source's constraint is unread (%s)", type(exc).__name__
+                )
         elif source_kind == "microphone":
             try:
                 state = call(f"/inputs/{source_ref}/status")
                 source_constraint = state.get("source_type")
-            except Exception:
-                pass
+            except Exception as exc:
+                LOGGER.debug("retention: the input's status is unread (%s)", type(exc).__name__)
 
     status: Literal["admitted", "constrained", "refused"] = "admitted"
     effective_mode: RetentionMode = mode
@@ -198,5 +203,6 @@ def is_buffer_expired(available_until: str | None) -> bool:
     try:
         expires = datetime.fromisoformat(available_until)
         return datetime.now(UTC) > expires
-    except Exception:
+    except Exception as exc:
+        LOGGER.debug("retention: an unreadable expiry counts as expired (%s)", type(exc).__name__)
         return True

@@ -2,6 +2,7 @@
 
 import base64
 import copy
+import logging
 import threading
 from collections import Counter
 from typing import Literal
@@ -18,6 +19,8 @@ from .executor import LIVE_GATES, ConformanceExecutor, KnownFailure, UnknownOutc
 from .identity import same_workspace
 from .imports import canonical, parse
 from .sources import digest
+
+LOGGER = logging.getLogger(__name__)
 
 EXERCISES = ["soundscape_to_text", "sound_matter", "acousmatic_contract", "fart"]
 
@@ -590,8 +593,10 @@ class Campaigns:
             try:
                 with self.store.edit(identifier) as (_, append):
                     append("worker_fault", {"campaign": {"status": "needs_review"}})
-            except Exception:
-                pass  # Corrupt journal is never repaired by overwriting evidence.
+            except Exception as exc:  # Corrupt journal is never repaired by overwriting evidence.
+                LOGGER.warning(
+                    "benchmark: a worker fault could not be journaled (%s)", type(exc).__name__
+                )
         finally:
             try:
                 state, _ = self.store.read(identifier)
