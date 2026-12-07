@@ -350,6 +350,17 @@ test("the relay panel saves with the revision it read and names every hand-off's
         settings_revision: 3,
       },
       {
+        session: "ses_" + "e".repeat(24),
+        state: "handed",
+        reason: null,
+        closed_at: null,
+        attempts: 1,
+        receipt: "rcpt_y",
+        settings_revision: 3,
+        woven: false,
+        weave_reason: "AdapterError: not a verified editorial publication",
+      },
+      {
         session: "ses_" + "d".repeat(24),
         state: "private",
         reason: "Marked private",
@@ -370,6 +381,12 @@ test("the relay panel saves with the revision it read and names every hand-off's
       text.includes("Failed") && text.includes("The receiver is not there"),
     );
     assert.ok(text.includes("Private: not handed"));
+    assert.ok(
+      text.includes("Handed, not woven") &&
+        text.includes(
+          "receipt rcpt_y · AdapterError: not a verified editorial publication",
+        ),
+    );
     assert.ok(text.includes("never leaves this computer"));
     const on = [...document.querySelectorAll("label")].find((l) =>
       l.textContent?.includes("Hand every session"),

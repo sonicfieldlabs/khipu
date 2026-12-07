@@ -26,6 +26,9 @@ type Handoff = {
   attempts: number;
   receipt: string | null;
   settings_revision: number;
+  /** What the receiver said of its weave: null when it did not say. */
+  woven?: boolean | null;
+  weave_reason?: string | null;
 };
 type State = {
   contract: string;
@@ -229,10 +232,14 @@ export function RelayPanel() {
           {state.handoffs.map((h) => (
             <li key={h.session}>
               <span className="mono">{h.session.slice(0, 12)}</span>
-              <span className="status-chip">{stateText[h.state]}</span>
+              <span className="status-chip">
+                {h.state === "handed" && h.woven === false
+                  ? "Handed, not woven"
+                  : stateText[h.state]}
+              </span>
               <span className="meta">
                 {h.state === "handed"
-                  ? `receipt ${h.receipt}`
+                  ? `receipt ${h.receipt}${h.woven === false && h.weave_reason ? ` · ${h.weave_reason}` : ""}`
                   : (h.reason ?? "")}
                 {h.attempts
                   ? ` · ${h.attempts} attempt${h.attempts === 1 ? "" : "s"}`

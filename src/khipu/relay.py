@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -31,6 +32,9 @@ from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 
+from .station_package import AUDIO_FILE_BYTES
+
+LOGGER = logging.getLogger(__name__)
 SETTINGS = "khipu/relay-settings/v1"
 CONTRACT = "khipu/relay/v1"
 STATE = "khipu/relay-state/v1"
@@ -39,6 +43,12 @@ GIVE_UP_SECONDS = 24 * 3600
 FIRST_PAUSE, LONGEST_PAUSE = 30, 3600
 TIMEOUT = 30
 BLOB = re.compile(r"^[0-9a-f]{64}$")
+# One limit for a file of a hand-off, stated in the relay contract: the publication's own limit
+# for a sound. The receiver and the site keep no larger blob.
+BLOB_BYTES = AUDIO_FILE_BYTES
+# How far before the newest session seen the next notice looks again, for a write that committed
+# late; hand-offs already open are not opened twice.
+NOTICE_OVERLAP_SECONDS = 60
 AUDIO_CHOICES = {
     "radio": ("never",),
     "pools": ("as_folder", "never"),
@@ -349,6 +359,17 @@ class Handoffs:
             ).fetchall()
         return [json.loads(r[0]) for r in rows]
 
+    def due(self, moment: float):
+        """Pending hand-offs whose next attempt is due, read by SQLite rather than parsed in full."""
+        with self.db() as db:
+            rows = db.execute(
+                "SELECT payload FROM handoffs WHERE json_extract(payload, '$.state') = 'pending' "
+                "AND json_extract(payload, '$.next_epoch') <= ? "
+                "ORDER BY json_extract(payload, '$.next_epoch')",
+                (moment,),
+            ).fetchall()
+        return [json.loads(r[0]) for r in rows]
+
     def receiver(self):
         with self.db() as db:
             row = db.execute("SELECT payload FROM receiver WHERE id=1").fetchone()
@@ -410,6 +431,11 @@ class RelayService:
         self.workspace_public = workspace_public
         self.send = send or self._send
         self.lock = threading.RLock()
+        # Guards a hand-off's read-modify-write between an attempt and the owner's hand, without
+        # holding the owner's hand behind a receiver that is slow to answer.
+        self.rows = threading.RLock()
+        # (enabled_at, epoch) the next notice reads from
+        self.cursor: tuple[str, float] | None = None
         self.thread = None
         self.halt = threading.Event()
 
@@ -439,12 +465,23 @@ class RelayService:
         if not path.is_file():
             return 0
         since = datetime.fromisoformat(settings["enabled_at"].replace("Z", "+00:00")).timestamp()
+        floor = since
+        if self.cursor is not None and self.cursor[0] == settings["enabled_at"]:
+            floor = max(since, self.cursor[1])
+        # `updated` is compared as a time, not as text: "…:05Z" sorts after "…:05.5Z".
         with readonly(path, timeout=5) as conn:
             rows = conn.execute(
-                "SELECT payload FROM sessions WHERE updated >= ?", (settings["enabled_at"],)
+                "SELECT updated, payload FROM sessions WHERE julianday(updated) >= julianday(?) "
+                "AND json_extract(payload, '$.state') = 'ended'",
+                (now_iso(floor),),
             ).fetchall()
-        added = 0
-        for (payload,) in rows:
+        added, newest = 0, None
+        for updated, payload in rows:
+            try:
+                moment = datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
+                newest = moment if newest is None else max(newest, moment)
+            except ValueError:
+                pass
             session = json.loads(payload)
             if session.get("state") != "ended" or (session.get("ended_epoch") or 0) < since:
                 continue
@@ -452,6 +489,8 @@ class RelayService:
                 continue
             self._open(session, settings)
             added += 1
+        if newest is not None:
+            self.cursor = (settings["enabled_at"], max(floor, newest - NOTICE_OVERLAP_SECONDS))
         return added
 
     def _open(self, session, settings):
@@ -476,15 +515,11 @@ class RelayService:
             if not self.settings.read()["enabled"]:
                 return []
             self.notice()
-            tried = []
-            moment = self.clock()
-            for value in self.handoffs.all(limit=10000):
-                if value["state"] == "pending" and value["next_epoch"] <= moment:
-                    tried.append(self._attempt(value))
-            return tried
+            return [self._attempt(value) for value in self.handoffs.due(self.clock())]
 
     def _attempt(self, value):
         moment = self.clock()
+        asked = value.get("asked", 0)
         value["attempts"] += 1
         try:
             session = self._session(value["session"])
@@ -492,18 +527,20 @@ class RelayService:
                 raise RelayError(404, "The session is no longer in this workspace")
             if (session.get("order") or {}).get("relay") == "private":
                 value.update(state="private", reason="Marked private: nothing is handed")
-                return self._save(value)
+                return self._settle(value, asked)
             directory = self._publication(value, session)
             manifest_bytes = (directory / "manifest.json").read_bytes()
             manifest = json.loads(manifest_bytes)
             value["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
             value["key"] = f"{value['session']}:{value['part']}:sha256:{value['manifest_sha256']}"
-            receipt = self._hand(value, manifest, directory)
+            answer = self._hand(value, manifest, directory)
             value.update(
-                state="handed", receipt=receipt, reason=None, handed_at=now_iso(self.clock())
-            )
+                state="handed", receipt=answer["receipt"], reason=None,
+                handed_at=now_iso(self.clock()), woven=answer["woven"],
+                weave_reason=answer["weave_reason"],
+            )  # fmt: skip
             self.handoffs.heard_from(dict(at=now_iso(self.clock()), answered=True, reason=None))
-            saved = self._save(value)
+            saved = self._settle(value, asked)
             self.prune()
             return saved
         except RelayError as exc:
@@ -512,7 +549,24 @@ class RelayService:
             from .operations import safe_error
 
             self._later(value, safe_error(exc)[:300], moment)
-        return self._save(value)
+        return self._settle(value, asked)
+
+    def _settle(self, value, asked):
+        """Save an attempt's result unless the owner handed the session again meanwhile: then the
+        owner's settings and timing hold for a hand-off that is still to be made."""
+        with self.rows:
+            current = self.handoffs.get(value["session"], value["part"])
+            if (
+                current is not None
+                and current.get("asked", 0) != asked
+                and value["state"] in {"pending", "failed"}
+            ):
+                value.update(
+                    state="pending", settings=current["settings"],
+                    next_epoch=current["next_epoch"], asked=current["asked"],
+                    reason=None,
+                )  # fmt: skip
+            return self._save(value)
 
     def _later(self, value, reason, moment):
         value["reason"] = reason
@@ -578,7 +632,9 @@ class RelayService:
         self._save(value)
         return outbox / name
 
-    def _hand(self, value, manifest, directory: Path):
+    def _hand(self, value, manifest, directory: Path) -> dict:
+        """Hand the publication; answers the receipt and whether the receiver says it was woven
+        (``woven`` is None when the receiver does not say)."""
         settings = self.settings.read()
         address = value["settings"]["address"]
         if not settings["enabled"] or settings["address"] != address:
@@ -598,7 +654,13 @@ class RelayService:
             if not isinstance(answer, dict) or answer.get("received") is not True:
                 raise RelayError(502, "The receiver did not say it received the session")
             if isinstance(answer.get("receipt"), str) and answer["receipt"]:
-                return answer["receipt"][:200]
+                woven = answer.get("woven")
+                woven = woven if isinstance(woven, bool) else None
+                reason = answer.get("reason")
+                return dict(
+                    receipt=answer["receipt"][:200], woven=woven,
+                    weave_reason=reason[:300] if woven is False and isinstance(reason, str) else None,
+                )  # fmt: skip
             missing = answer.get("missing") or []
             if not isinstance(missing, list) or not missing:
                 raise RelayError(502, "The receiver gave neither a receipt nor what it lacks")
@@ -608,6 +670,8 @@ class RelayService:
                     raise RelayError(
                         502, "The receiver asked for a blob this publication does not hold"
                     )
+                if (directory / files[sha]).stat().st_size > BLOB_BYTES:
+                    raise RelayError(413, "A file of this publication is over the relay's limit")
                 data = (directory / files[sha]).read_bytes()
                 if hashlib.sha256(data).hexdigest() != sha:
                     raise RelayError(500, "A blob changed on disk; nothing more is sent")
@@ -651,28 +715,32 @@ class RelayService:
             raise RelayError(404, "No session has that id")
         if session.get("state") != "ended":
             raise RelayError(409, "Only a closed session is handed")
-        value = self.handoffs.get(session_id)
-        if value is not None and value["state"] in {"handed", "private"}:
-            raise RelayError(409, f"This session is already {value['state']}")
-        if value is not None and value["state"] == "pending":
-            value["settings"] = settings
-            value["next_epoch"] = self.clock()
-            value["reason"] = None
-            return self._save(value)
-        moment = self.clock()
-        fresh = self._open(session, settings)
-        if value is not None:
-            fresh["earlier"] = (value.get("earlier") or []) + [
-                {k: value.get(k) for k in ("state", "reason", "attempts", "first_at")}
-            ]
-        fresh["next_epoch"] = moment
-        return self._save(fresh)
+        with self.rows:
+            value = self.handoffs.get(session_id)
+            if value is not None and value["state"] in {"handed", "private"}:
+                raise RelayError(409, f"This session is already {value['state']}")
+            if value is not None and value["state"] == "pending":
+                value["settings"] = settings
+                value["next_epoch"] = self.clock()
+                value["reason"] = None
+                value["asked"] = value.get("asked", 0) + 1
+                return self._save(value)
+            moment = self.clock()
+            fresh = self._open(session, settings)
+            if value is not None:
+                fresh["earlier"] = (value.get("earlier") or []) + [
+                    {k: value.get(k) for k in ("state", "reason", "attempts", "first_at")}
+                ]
+                fresh["asked"] = value.get("asked", 0) + 1
+            fresh["next_epoch"] = moment
+            return self._save(fresh)
 
     def state(self) -> dict:
         settings = self.settings.read()
         rows = self.handoffs.all()
         keep = ("session", "part", "final", "state", "reason", "closed_at", "attempts", "receipt",
-                "handed_at", "manifest_sha256", "first_at", "updated_at")  # fmt: skip
+                "handed_at", "manifest_sha256", "first_at", "updated_at", "woven",
+                "weave_reason")  # fmt: skip
         return dict(
             contract=STATE,
             settings=settings,
@@ -717,8 +785,8 @@ class RelayService:
             while not self.halt.wait(every):
                 try:
                     self.tick()
-                except Exception:  # never let the worker die; the next tick says why
-                    continue
+                except Exception as exc:  # never let the worker die; the log says why
+                    LOGGER.warning("The relay's tick failed (%s)", type(exc).__name__)
 
         self.thread = threading.Thread(target=loop, name="khipu-relay", daemon=True)
         self.thread.start()
