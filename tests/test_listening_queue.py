@@ -3,6 +3,7 @@
 import io
 import json
 import threading
+import time
 import wave
 from types import SimpleNamespace
 
@@ -149,6 +150,14 @@ def arrival(fill=b"\x01\x00", key="delivery-key-0001", seconds=1.0):
     return reception.commit()[0]
 
 
+def heard_at_least(world, count, timeout=10.0):
+    """Wait for the run's worker thread to reach its listening; a tick only starts it."""
+    deadline = time.monotonic() + timeout
+    while len(world.heard) < count and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return len(world.heard)
+
+
 def statuses(world):
     waiting, done, _ = world.queue.items()
     return {item["request_id"]: item["status"] for item in waiting + done}
@@ -166,7 +175,8 @@ def test_three_arrivals_wait_for_a_run_and_are_heard_in_order_with_a_pause_betwe
         assert arrivals.store().get(receipt["id"])["state"] == "queued"
     for _ in range(3):
         world.transport.tick()
-    assert set(statuses(world).values()) == {"queued"} and len(world.heard) == 1
+    assert heard_at_least(world, 1) == 1
+    assert set(statuses(world).values()) == {"queued"}
     world.gate.set()
     settle(world, "desk_run_1")
     world.transport.tick()
