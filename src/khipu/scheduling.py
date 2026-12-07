@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+from . import sqlite_util
+
 CONTRACT = "centaur/configuration/v1"
 TARGETS = {"quick", "chain", "loop", "swarm", "discovery"}
 PRIVATE = {
@@ -194,7 +196,7 @@ class ScheduleStore:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.path, timeout=15)
+        db = sqlite_util.connect(self.path, timeout=15, isolation_level="")
         try:
             db.execute("BEGIN IMMEDIATE")
             yield db
