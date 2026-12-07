@@ -14,7 +14,9 @@
 - **Writing stores open through one helper.** The inbox, discovery, programs, scheduling, the
   Station feed, arrivals and the benchmark's index, operations and imports open SQLite through
   `sqlite_util`, with its busy timeout and WAL, except the inbox and benchmark imports, which keep
-  the rollback journal so secure deletion overwrites in place.
+  the rollback journal so secure deletion overwrites in place. Several connections opening a new
+  store at once no longer fail with "database is locked": the switch to WAL, which SQLite may
+  refuse at once while another connection writes, is tried again within the timeout.
 
 ## 0.15.1, 7 December 2026: the store libraries' fixes, quieter failures named, and checks on every pull request
 
