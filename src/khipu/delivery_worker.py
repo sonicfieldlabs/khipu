@@ -3,10 +3,13 @@
 import argparse
 import fcntl
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .intake import Inbox
+
+LOGGER = logging.getLogger(__name__)
 
 
 def execute(inbox, identifier, client):
@@ -19,8 +22,13 @@ def execute(inbox, identifier, client):
                 if not inbox.active(identifier):
                     try:
                         client.cancel(operation)
-                    except Exception:
-                        pass  # Local withdrawal fences results even if the owner is offline.
+                    except (
+                        Exception
+                    ) as exc:  # Local withdrawal fences results even if the owner is offline.
+                        LOGGER.debug(
+                            "delivery: cancelling a withdrawn operation failed (%s)",
+                            type(exc).__name__,
+                        )
                 try:
                     future.result(timeout=0.2)
                 except TimeoutError:
@@ -31,12 +39,16 @@ def execute(inbox, identifier, client):
                 "complete" if result.get("outcome") == "complete" else "refused",
                 result,
             )
-        except Exception:
+        except Exception as exc:
             # A connection loss does not establish whether a provider executed.
+            LOGGER.warning("delivery: an operation ended uncertain (%s)", type(exc).__name__)
             try:
                 client.cancel(operation)
-            except Exception:
-                pass
+            except Exception as cancel_exc:
+                LOGGER.debug(
+                    "delivery: cancelling an uncertain operation failed (%s)",
+                    type(cancel_exc).__name__,
+                )
             inbox.finish(identifier, "uncertain")
             raise
 

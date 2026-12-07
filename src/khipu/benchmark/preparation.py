@@ -3,6 +3,7 @@
 import base64
 import copy
 import fcntl
+import logging
 
 from pydantic import Field
 
@@ -12,6 +13,8 @@ from .evaluations import Reference, Strict, require
 from .identity import workspace_id
 from .imports import canonical
 from .sources import digest
+
+LOGGER = logging.getLogger(__name__)
 
 AUDIO_WIRE_LIMIT = 33 * 1024 * 1024
 AUDIO_ENCODED_LIMIT = 32 * 1024 * 1024 + 16
@@ -206,8 +209,8 @@ class Preparation:
             except Exception:
                 try:
                     rows.append(retained(index))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    LOGGER.debug("benchmark: a retained row is unread (%s)", type(exc).__name__)
                 return dict(
                     status="complete" if len(rows) == len(values) else "partial",
                     rows=rows,
@@ -346,8 +349,10 @@ class Preparation:
                     try:
                         self.datasets.asset(step["id"])
                         completed.append(step)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        LOGGER.debug(
+                            "benchmark: a prepared asset is unread (%s)", type(exc).__name__
+                        )
                 if len(completed) == len(steps):
                     try:
                         frozen = self.datasets.preview(p["plan"]["manifest"])

@@ -4,6 +4,7 @@ import asyncio
 import contextvars
 import fcntl
 import json
+import logging
 import threading
 import time
 from contextlib import asynccontextmanager, contextmanager
@@ -18,6 +19,7 @@ from .owner_operations import identity, outcome, owner_control
 from .scheduling import ScheduleStore, canonical
 from .transport_lifecycle import action_update_allowed, command_transition, dispatch_failure
 
+LOGGER = logging.getLogger(__name__)
 _current = contextvars.ContextVar("station_transport", default=None)
 
 
@@ -545,8 +547,8 @@ class Transport:
         try:
             with self.context(epoch):
                 sessions.resume(identifier, from_yield=True)
-        except Exception:  # it stays yielded and says so; the next tick asks again
-            pass
+        except Exception as exc:  # it stays yielded and says so; the next tick asks again
+            LOGGER.debug("transport: resuming a yielded session failed (%s)", type(exc).__name__)
         finally:
             with self.lock:
                 self.requests -= 1
@@ -582,7 +584,10 @@ class Transport:
             try:
                 value = sessions.get(session_id_of(item))
             except Exception as exc:
-                return False if getattr(exc, "status", None) == 404 else None
+                if getattr(exc, "status", None) == 404:
+                    return False
+                LOGGER.debug("transport: a session's origin is unread (%s)", type(exc).__name__)
+                return None
             origin = value.get("origin") if isinstance(value, dict) else None
             return (
                 True
@@ -594,7 +599,8 @@ class Transport:
             value = service.get(item["request_id"])
         except HTTPException as exc:
             return False if exc.status_code == 404 else None
-        except Exception:
+        except Exception as exc:
+            LOGGER.debug("transport: a request's origin is unread (%s)", type(exc).__name__)
             return None
         origin = value.get("request_origin") if isinstance(value, dict) else None
         return (

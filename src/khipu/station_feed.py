@@ -587,7 +587,8 @@ class OwnerReads:
         failed = "record lookup failed; retry when its owner is reachable"
         try:
             states = self.record_states(ids) if ids else {}
-        except Exception:
+        except Exception as exc:
+            logger.debug("station feed: record states are unread (%s)", type(exc).__name__)
             return found, dict.fromkeys(ids, failed)
         for identifier in ids:
             digest = None
@@ -604,7 +605,8 @@ class OwnerReads:
                     continue
             try:
                 record = self.read_record(identifier)
-            except Exception:
+            except Exception as exc:
+                logger.debug("station feed: a record is unread (%s)", type(exc).__name__)
                 missing[identifier] = failed
                 continue
             if record is None:
@@ -987,8 +989,10 @@ class Projector:
                         events.extend(
                             sp.research_sample_events(sample, basis=basis, observed_at=observed)
                         )
-                except Exception:  # an Oída without research samples lists none
-                    pass
+                except Exception as exc:  # an Oída without research samples lists none
+                    logger.debug(
+                        "station feed: research samples are unread (%s)", type(exc).__name__
+                    )
             self.health["owner_reads"] = "ok"
             self.health["last_owner_tick"] = now()
         except Exception as exc:  # an owner being down must not stop the Khipu-owned feed

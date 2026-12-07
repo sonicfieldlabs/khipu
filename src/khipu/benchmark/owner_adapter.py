@@ -6,6 +6,7 @@ A matching advertised capability is not live qualification or spending authority
 
 import base64
 import copy
+import logging
 import math
 import re
 import sqlite3
@@ -17,6 +18,8 @@ from .evaluations import require
 from .identity import workspace_id
 from .imports import canonical, parse
 from .sources import digest
+
+LOGGER = logging.getLogger(__name__)
 
 CONTRACT = "khipu/eval-owner/v1"
 GATES = [
@@ -233,8 +236,10 @@ class OwnerAdapter:
         try:
             value = self.peer("POST", "/owner/eval/execute", request, request["timeout_seconds"])
             self.settle(request, value)
-        except Exception:
-            pass  # A timeout/malformed response is unknown, with its cost hold retained.
+        except (
+            Exception
+        ) as exc:  # A timeout/malformed response is unknown, with its cost hold retained.
+            LOGGER.debug("benchmark: an execution's answer is unknown (%s)", type(exc).__name__)
         return self.read(op)
 
     def settle(self, request, result):
@@ -352,6 +357,6 @@ class OwnerAdapter:
                 5,
             )
             self.settle(request, value)
-        except Exception:
-            pass
+        except Exception as exc:
+            LOGGER.debug("benchmark: an operation's answer is unknown (%s)", type(exc).__name__)
         return self.read(operation_id)
