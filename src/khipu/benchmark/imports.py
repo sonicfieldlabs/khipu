@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from .. import sqlite_util
 from . import catalog
 from .projection import dependencies
 from .sources import digest, read_only
@@ -375,8 +376,12 @@ class ImportStore:
             raise HTTPException(409, "Import changed since preview")
         path = self.path()
         path.parent.mkdir(parents=True, exist_ok=True)
+        # The rollback journal, not WAL: secure_delete overwrites a removed import in place.
         try:
-            with closing(sqlite3.connect(path)) as db, db:
+            with (
+                closing(sqlite_util.connect(path, timeout=5, wal=False, isolation_level="")) as db,
+                db,
+            ):
                 db.execute("PRAGMA secure_delete=ON")
                 db.execute(
                     "CREATE TABLE IF NOT EXISTS packages (key TEXT PRIMARY KEY, raw BLOB NOT NULL, metadata TEXT NOT NULL)"
@@ -450,7 +455,12 @@ class ImportStore:
         path = self.path()
         if path.exists():
             try:
-                with closing(sqlite3.connect(path)) as db, db:
+                with (
+                    closing(
+                        sqlite_util.connect(path, timeout=5, wal=False, isolation_level="")
+                    ) as db,
+                    db,
+                ):
                     db.execute("PRAGMA secure_delete=ON")
                     db.execute("DELETE FROM identities WHERE package=?", (key,))
                     db.execute("DELETE FROM packages WHERE key=?", (key,))
