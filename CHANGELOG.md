@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **The relay says what happened on the other side** (#16). A hand-off keeps the receiver's
+  `woven` and `weave_reason`; the relay page shows "Handed, not woven" with the reason. Closed
+  sessions are noticed by a cursor, an owner's "hand it again" during an attempt is kept, and a
+  file over 64 MiB is refused before it is sent.
+- **More fallbacks say why.** Transport, retention, the delivery worker, the Station feed and the
+  benchmark log the class of an exception they catch, as direction, sessions, control and
+  recursion do since 0.15.1; an operation that ends uncertain is a warning.
+- **The test host is admitted only under test.** A running Khipu no longer accepts
+  `Host: testserver`.
+- **Writing stores open through one helper.** The inbox, discovery, programs, scheduling, the
+  Station feed, arrivals and the benchmark's index, operations and imports open SQLite through
+  `sqlite_util`, with its busy timeout and WAL, except the inbox and benchmark imports, which keep
+  the rollback journal so secure deletion overwrites in place.
+
 ## 0.15.1, 7 December 2026: the store libraries' fixes, quieter failures named, and checks on every pull request
 
 Works with Oída 0.19.0 or later; Oída 0.20.0 carries the same store libraries. Bundled local
