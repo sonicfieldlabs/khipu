@@ -457,6 +457,9 @@ def create_app(
         from .generation import build_router as generation_router
 
         app.include_router(generation_router(owner_urls))
+        from .updates import build_router as updates_router
+
+        app.include_router(updates_router())
         app.include_router(build_router(owner_urls))
         from .station_api import build_router as station_router
 

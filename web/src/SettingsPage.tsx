@@ -15,6 +15,17 @@ type AssetStatus = {
   files?: number;
   checked_at?: string;
 };
+type UpdateCheckResult = {
+  status: "ok" | "unavailable";
+  current_version: string;
+  latest_version: string | null;
+  latest_tag: string | null;
+  update_available: boolean;
+  release_url: string;
+  listening_stack_tag: string | null;
+  update_command: string;
+  detail?: string;
+};
 
 const themes: [ThemePreference, string][] = [
   ["light", "Light"],
@@ -29,6 +40,32 @@ export default function SettingsPage() {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const [build, setBuild] = useState<BuildInfo | null>(null);
   const [assets, setAssets] = useState<AssetStatus | null>(null);
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+
+  async function handleCheckUpdates() {
+    setCheckingUpdates(true);
+    try {
+      const res = await request<UpdateCheckResult>("/api/updates/check", {
+        limit: 8192,
+      });
+      setUpdateCheck(res);
+    } catch (err) {
+      setUpdateCheck({
+        status: "unavailable",
+        current_version: "unknown",
+        latest_version: null,
+        latest_tag: null,
+        update_available: false,
+        release_url: "https://github.com/sonicfieldlabs/khipu/releases",
+        listening_stack_tag: null,
+        update_command: "sfl-update update khipu",
+        detail: err instanceof Error ? err.message : "Could not check updates",
+      });
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }
   useEffect(() => {
     let alive = true;
     readRuntime()
@@ -169,6 +206,53 @@ export default function SettingsPage() {
           verification checks files on the server at page opening. It does not
           establish which bytes this browser loaded or qualify runtime behavior.
         </small>
+      </section>
+      <section className="settings-band" aria-labelledby="updates-title">
+        <h2 id="updates-title">Updates</h2>
+        <p>
+          <button
+            type="button"
+            onClick={() => void handleCheckUpdates()}
+            disabled={checkingUpdates}
+          >
+            {checkingUpdates ? "Checking GitHub Releases…" : "Check for updates"}
+          </button>
+        </p>
+        {updateCheck && (
+          <dl className="settings-facts">
+            <div>
+              <dt>Status</dt>
+              <dd>
+                {updateCheck.status === "unavailable"
+                  ? `Unavailable (${updateCheck.detail ?? "offline"})`
+                  : updateCheck.update_available
+                    ? `Update available: ${updateCheck.latest_tag}`
+                    : `Up to date (${updateCheck.current_version})`}
+              </dd>
+            </div>
+            {updateCheck.latest_tag && (
+              <div>
+                <dt>Release</dt>
+                <dd>
+                  <a
+                    href={updateCheck.release_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {updateCheck.latest_tag}
+                  </a>
+                  {updateCheck.listening_stack_tag
+                    ? ` · Listening Stack ${updateCheck.listening_stack_tag}`
+                    : ""}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Update command</dt>
+              <dd className="mono">{updateCheck.update_command}</dd>
+            </div>
+          </dl>
+        )}
       </section>
     </main>
   );
