@@ -8,7 +8,6 @@ import json
 import random
 import re
 import shutil
-import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -26,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from . import discovery_sources as sources
 from . import modulation as mod
+from . import sqlite_util
 from .acoustics import Aperture
 from .discovery_fetch import PublicFetcher, SourceHTTPError, public_url
 from .listening import Selection
@@ -154,7 +154,9 @@ class DiscoveryService:
 
     @contextmanager
     def db(self):
-        connection = sqlite3.connect(self.path / "discovery.sqlite3", timeout=10)
+        connection = sqlite_util.connect(
+            self.path / "discovery.sqlite3", timeout=10, isolation_level=""
+        )
         try:
             with connection:
                 yield connection
