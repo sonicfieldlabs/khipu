@@ -311,10 +311,10 @@
     {
       "distribution": "akousma",
       "files": {
-        "akousma-0.11.1.dist-info/METADATA": "a4c598885a6ecd28d3a5f3b5667754af8a1e312026ea69eb90a18d26fa557797",
-        "akousma-0.11.1.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
-        "akousma-0.11.1.dist-info/licenses/LICENSE": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
-        "akousma/__init__.py": "85f04f32b114555af47b64248a0cb1160334472affafdf161d8f4bb298f44de7",
+        "akousma-0.11.2.dist-info/METADATA": "e48bb71c166217646c64fe1e5dc190eb97567b366449df1edf10f2b9ada6f7c8",
+        "akousma-0.11.2.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
+        "akousma-0.11.2.dist-info/licenses/LICENSE": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+        "akousma/__init__.py": "d87a6bfb27bb82b171d7cb234ba7cc5137259f60a5d320cc18a524d4be71b3b2",
         "akousma/agent_sectors.py": "3d8f4f522337a070767733f1a4adfe66e169cf9035fce2d44a0273a3ce17ac00",
         "akousma/akousma-1.7.schema.json": "519e98981bac0c0f115e7df30cbcc92eaf9ae149ff6be67e2aa5cb33e8a65a62",
         "akousma/akousma-1.8.schema.json": "a4f8470261803e911919c0f856383e07056d8c806cdf0d757eff0aa51a467d84",
@@ -358,17 +358,17 @@
         "akousma/transposition-recipe.schema.json": "dce977d5d1248b11e911defd04fc9c1e8a757f5235241048732a2f3e3bfbca9a",
         "akousma/transposition_recipes.py": "6bcfae2e3ab989a0aa2b8d25683e0a702610bf955a8d86a4ee81bfad6a577f12"
       },
-      "version": "0.11.1",
-      "wheel_sha256": "95316708691bbde33b2a33a35cf92ce5c883f986b155c02e4f03b076dfca7174"
+      "version": "0.11.2",
+      "wheel_sha256": "8496f54976408139a5e90bfba4ecfff3732795340925605f228bdc0d99e16b9f"
     },
     {
       "distribution": "akousmata",
       "files": {
-        "akousmata-0.10.2.dist-info/METADATA": "7961125e78331fd0f92ab3c73b35f099c8a921bcf148b89007ac56524b61bfab",
-        "akousmata-0.10.2.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
-        "akousmata-0.10.2.dist-info/entry_points.txt": "b6bafbc14647d60b4d38a58a322167b75268da7a8a844c873f695a1400903c8a",
-        "akousmata-0.10.2.dist-info/licenses/LICENSE": "cee4fcbae6c0b983256c1c4f2c2447f7108938e94336e3ddeebceb736c5a85a9",
-        "akousmata_app/__init__.py": "f4c91e7b0eb16988e7fb260522428eab8d094c38b86effa794ce986af54e7ad6",
+        "akousmata-0.10.3.dist-info/METADATA": "2feae1a5df8551ef6f4211270a42d8f1f7bdf422663b27c1a11932f6175dda15",
+        "akousmata-0.10.3.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
+        "akousmata-0.10.3.dist-info/entry_points.txt": "b6bafbc14647d60b4d38a58a322167b75268da7a8a844c873f695a1400903c8a",
+        "akousmata-0.10.3.dist-info/licenses/LICENSE": "cee4fcbae6c0b983256c1c4f2c2447f7108938e94336e3ddeebceb736c5a85a9",
+        "akousmata_app/__init__.py": "fddf28b3c10ea033204e01c0112e8600fd692406c574a26ab61c83aa8a867018",
         "akousmata_app/access_view.py": "2276db5262040a3734254c1f4cd811975814712edd7dd04d46f96a380d977b2b",
         "akousmata_app/acoustic/__init__.py": "de691609bb3afa25489131ce09414d086077504dd1c5123542297c33c632e99e",
         "akousmata_app/acoustic/api.py": "b2f2d7d9db3fccc7de84a7fca9ff621c390d551ff63dd9dc54c0c8ec74046455",
@@ -396,7 +396,7 @@
         "akousmata_app/research.py": "0b0ad9bfa5b55f0c28abb388512c181157f9fb6f5e95952e23ba1a699e9adbb1",
         "akousmata_app/research_proposals.py": "a913aa538a49e0c95a02b704ce94cc88250e78e8a6811266afde84699672af10",
         "akousmata_app/score.py": "80e0f1a0a06ebaa7dce85a969583e9186ef8e7fc734e58be35881475cc213df1",
-        "akousmata_app/server.py": "7ddfed86495ac6e40e443b577e6d4d8e6fcfaec36800e286d29480dd03be7c89",
+        "akousmata_app/server.py": "7cd2402848918dc10f40ac2ffdc2d76252dc9e633443a9313c8b05f5ed88dfe0",
         "akousmata_app/settings.py": "18a184b69b41018a270c4d6e9ce9b42d9846faa41c39cccf499b928cde2c3a9c",
         "akousmata_app/similar.py": "406caa29cf411f5c65d53ea28c6fa06ea21862f3448c9a64258346f2d6cee972",
         "akousmata_app/spectral_store.py": "16f31218f3560ecd4186ed1f0b51d9fb99600a618800507a414daa353d68d6e3",
@@ -410,8 +410,8 @@
         "akousmata_app/watcher.py": "597b76b5de6e20a31c518ebde593c29b6e7dc0023f899e79c64fa09c6950908a",
         "akousmata_app/wiki.py": "14aa31c289282776b3b37bfc99313299c970c3e0b2d577e0a21c49c47d78ec59"
       },
-      "version": "0.10.2",
-      "wheel_sha256": "9cb1cd274294199d6c400eda844f92aee0459cc93a22961cd76eac04c2c832f5"
+      "version": "0.10.3",
+      "wheel_sha256": "dd1cce85b691f0c13bb0ad4fafad898d40f5b618ddd6d0a8d31f705eab8878d8"
     }
   ]
 }

@@ -1,11 +1,11 @@
 [project]
 name = "sonicfield-khipu"
-version = "0.15.0"
+version = "0.15.1"
 description = "Khipu: local coordination and a cached public reader for the Listening Stack."
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
-dependencies = ["akousma==0.11.1", "akousmata==0.10.2", "akouo-contract==0.13.2", "fastapi>=0.139", "uvicorn>=0.29", "numpy>=2.0", "jsonschema>=4.22"]
+dependencies = ["akousma==0.11.2", "akousmata==0.10.3", "akouo-contract==0.13.2", "fastapi>=0.139", "uvicorn>=0.29", "numpy>=2.0", "jsonschema>=4.22"]
 
 [project.scripts]
 khipu = "khipu.server:main"
@@ -18,8 +18,8 @@ dev = ["pytest>=8", "pytest-xdist>=3.6", "httpx>=0.28", "httpx2>=2.12,<3", "json
 build = ["hatchling"]
 
 [tool.uv.sources]
-akousma = { path = "vendor/akousma-0.11.1-py3-none-any.whl" }
-akousmata = { path = "vendor/akousmata-0.10.2-py3-none-any.whl" }
+akousma = { path = "vendor/akousma-0.11.2-py3-none-any.whl" }
+akousmata = { path = "vendor/akousmata-0.10.3-py3-none-any.whl" }
 akouo-contract = { path = "vendor/akouo_contract-0.13.2-py3-none-any.whl" }
 
 [build-system]
@@ -45,7 +45,7 @@ include = [
     "/src", "/web", "/scripts", "/tests", "/docs", "/scores",
     "/pyproject.toml", "/uv.lock", "/package.json", "/package-lock.json",
     "/build-inputs.json", "/tsconfig.json", "/tsconfig.tests.json", "/vite.config.ts",
-    "/vite.artifact.config.ts", "/vitest.config.ts", "/index.html", "/artifact.html",
+    "/vite.artifact.config.ts",
     "/README.md", "/CHANGELOG.md", "/DESIGN.md", "/LICENSE", "/NOTICE",
     "/vendor/*.whl", "/vendor/compatibility.json", "/vendor/SHA256SUMS",
     "/.github/workflows/private-source.yml",

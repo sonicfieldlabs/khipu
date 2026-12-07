@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.15.1, 7 December 2026: the store libraries' fixes, quieter failures named, and checks on every pull request
+
+Works with Oída 0.19.0 or later; Oída 0.20.0 carries the same store libraries. Bundled local
+contracts updated to `akousma` 0.11.2 and `akousmata` 0.10.3; `akouo-contract` stays 0.13.2.
+
+- **Store libraries.** akousma 0.11.2 and akousmata 0.10.3 are the wheels released from Earworm
+  `akousma-v0.11.2` and Akousmata `v0.10.3`, byte-identical to theirs.
+- **Failures that were swallowed are logged.** Direction, sessions, control and recursion log the
+  class of an exception they catch and fall back from, at debug level, instead of passing silently.
+- **Backend hardening.** The relay receiver validates its inputs, SQLite connections close and use
+  URIs consistently, concurrent arrival staging has a byte cap, `line.elsewhere()` is cached by file stat per
+  workspace, and the MCP server refuses a malformed `protocolVersion`.
+- **Khipu Remote and Sources.** The phone recorder retries without a set bitrate when the browser refuses one,
+  recovers from recorder errors and cleans up after a failed start; `RemotePage` and
+  `SourcesPanel` are split into smaller modules with the same exports; hidden tabs do not poll.
+- **Checks on every pull request.** Pull requests and pushes to `main` run the Python and web
+  suites and the source boundary checks on Ubuntu. Three tests that could fail by timing or by the
+  runner's FFmpeg build were fixed (the arrivals queue, the inscriptions panel, and a decoded
+  arrival's WAV header). Seven superseded vendored wheels were removed, and the source archive no
+  longer lists three files that do not exist.
+- Unit-tested and checked in CI; this release was not run with a model, on a phone or with an agent
+  host.
+
 ## 0.15.0, 2 December 2026: held live-window leases, backend hardening, and interface reliability
 
 Needs Oída 0.19.0 or later for the full routing/residency alignment; bundled local contracts updated
