@@ -5,7 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
+import khipu.server
 from khipu.control import RunOptions, RunService
+
+# The test client's host; a running Khipu never admits it (khipu.server.TEST_HOSTS).
+khipu.server.TEST_HOSTS = ("testserver",)
 
 
 @pytest.fixture(autouse=True)

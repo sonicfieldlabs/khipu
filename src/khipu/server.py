@@ -38,6 +38,12 @@ def _trusted_tailnet_peer(peer: ipaddress._BaseAddress | None) -> bool:
     )
 
 
+# Hosts admitted only under test: the suite's client calls itself "testserver", a single-label name
+# a hostile local resolver could point at loopback, so it is never admitted in a running Khipu.
+# tests/conftest.py sets it.
+TEST_HOSTS: tuple[str, ...] = ()
+
+
 class TailnetIngressMiddleware:
     """Accept one exact HTTPS origin from a trusted Tailscale Serve proxy."""
 
@@ -61,8 +67,6 @@ class TailnetIngressMiddleware:
         if len(hosts) != 1 or len(origins) > 1:
             response = PlainTextResponse("Ambiguous request authority", status_code=400)
             return await response(scope, receive, send)
-        if not hosts:
-            return await self.app(scope, receive, send)
 
         try:
             authority = hosts[0].decode("ascii").lower()
@@ -231,7 +235,7 @@ def create_app(
         openapi_url=None,
         default_response_class=OwnerJSONResponse,
     )
-    allowed_hosts = ["127.0.0.1", "localhost", "[::1]", "testserver"]
+    allowed_hosts = ["127.0.0.1", "localhost", "[::1]", *TEST_HOSTS]
     allowed_hosts.extend(_tailnet_origin(value)[0] for value in tailnet_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     if intake is not None:
