@@ -81,9 +81,7 @@ def build_router() -> APIRouter:
             "latest_version": latest or None,
             "latest_tag": tag or None,
             "update_available": bool(latest) and is_newer_version(latest, current),
-            "release_url": str(
-                rel.get("html_url") or f"https://github.com/{KHIPU_REPO}/releases"
-            ),
+            "release_url": str(rel.get("html_url") or f"https://github.com/{KHIPU_REPO}/releases"),
             "listening_stack_tag": stack_tag,
             "update_command": "sfl-update update khipu",
         }
