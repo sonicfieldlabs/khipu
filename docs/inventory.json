@@ -1,6 +1,6 @@
 {
   "contract": "centaur/inventory/v1",
-  "generated_at": "2026-12-01T16:16:18.704424+00:00",
+  "generated_at": "2026-12-08T17:56:54.368849+00:00",
   "generated_by": "scripts/generate_inventory.py",
   "note": "Regenerated from the app's own route registration, not from a previous count. An HTTP route, a listening route and an argumentative stage in the paper are three different things and are never summed together.",
   "http": {
@@ -142,15 +142,15 @@
           "oida": "http://127.0.0.1:8865"
         }
       },
-      "total_path_method_pairs": 399,
+      "total_path_method_pairs": 400,
       "by_method": {
         "DELETE": 6,
-        "GET": 215,
+        "GET": 216,
         "PATCH": 1,
         "POST": 158,
         "PUT": 19
       },
-      "distinct_paths": 365,
+      "distinct_paths": 366,
       "routes": [
         {
           "path": "/",
@@ -1645,6 +1645,10 @@
           "method": "GET"
         },
         {
+          "path": "/api/updates/check",
+          "method": "GET"
+        },
+        {
           "path": "/api/{path:path}",
           "method": "DELETE"
         },
@@ -1754,7 +1758,7 @@
   "listening": {
     "akouo": {
       "source": "akouo/skills/",
-      "observed_at": "2026-12-01T16:16:19.380563+00:00",
+      "observed_at": "2026-12-08T17:56:55.177780+00:00",
       "scope": "External owner catalogue observation; not a Khipu source-tree invariant",
       "skill_directories": 19,
       "listening_modes": 17,
