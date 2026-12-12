@@ -1,10 +1,22 @@
-import { AcousticSearch } from "./AcousticSearch";
+import { lazy, Suspense, useId, useCallback } from "react";
+const AcousticSearch = lazy(() =>
+  import("./AcousticSearch").then((m) => ({ default: m.AcousticSearch })),
+);
 import { usePrivateRead } from "./usePrivateRead";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useModalDialog } from "./dialog";
+import { openStackSection } from "./stackSections";
 import { scoped } from "./api";
 
 export type Sound = {
+  retained?: {
+    kind: string;
+    operation?: string;
+    partial?: boolean;
+    role?: string;
+    request_id?: string;
+    sha256?: string;
+  };
   key: string;
   sound_id: string;
   title: string;
@@ -36,19 +48,100 @@ export const generationApi = scoped(
   "/api/owner/generation",
   "The generation service could not complete this request",
 );
-export function useAudioLibrary(version: number) {
-  const retained = usePrivateRead<{ items: Sound[] }>({
-    key: `library:${version}`,
-    interval: 15000,
-    load: (signal) => generationApi("/library", { signal }),
+type Catalog = { items: Sound[]; revision?: string; total?: number };
+type Page = Catalog & {
+  offset?: number;
+  total_count?: number;
+  has_more?: boolean;
+  unchanged?: boolean;
+};
+
+export async function readLibrary(
+  signal: AbortSignal,
+  previous: Catalog | null,
+  recent = false,
+): Promise<Catalog> {
+  const query = new URLSearchParams({
+    limit: recent ? "32" : "512",
+    compact: "true",
   });
-  return {
-    items: retained.value?.items ?? [],
-    error: retained.error?.message ?? "",
-    loading: retained.loading,
-    refresh: () => {
-      void retained.refresh().catch(() => {});
+  if (previous?.revision) query.set("known_revision", previous.revision);
+  const first = await generationApi<Page>("/library?" + query, { signal });
+  if (first.unchanged) {
+    if (previous?.revision && first.revision === previous.revision)
+      return previous;
+    throw new Error("Unexpected library revision. Refresh sounds.");
+  }
+  const items: Sound[] = [];
+  const total = first.total_count ?? first.items.length;
+  if (recent) return { items: first.items, revision: first.revision, total };
+  if (total > 50000)
+    throw new Error("The library exceeds the 50,000 sound inventory limit.");
+  let page = first;
+  query.delete("known_revision");
+  while (true) {
+    signal.throwIfAborted();
+    if (
+      page.revision !== first.revision ||
+      (page.offset ?? 0) !== items.length ||
+      (page.total_count ?? total) !== total
+    )
+      throw new Error("The library changed. Refresh sounds.");
+    items.push(...page.items);
+    if (items.length === total && !page.has_more) break;
+    if (!page.items.length || !first.revision || items.length >= total)
+      throw new Error("Incomplete library. Refresh sounds.");
+    query.set("revision", first.revision);
+    query.set("offset", String(items.length));
+    page = await generationApi<Page>("/library?" + query, { signal });
+  }
+  return { items, revision: first.revision };
+}
+export function useAudioLibrary(
+  version: number,
+  enabled = true,
+  quickKey?: string,
+) {
+  const recent = quickKey !== undefined;
+  const retained = usePrivateRead<Catalog>({
+    key: `library:${version}:${recent ? "recent" : "full"}`,
+    enabled,
+    interval: 15000,
+    load: (signal, previous) => readLibrary(signal, previous, recent),
+  });
+  const list = retained.value;
+  const missing =
+    !!quickKey && !!list && !list.items.some((s) => s.key === quickKey);
+  const pinned = usePrivateRead<Page>({
+    key: `library-pinned:${quickKey}:${list?.revision}`,
+    enabled: enabled && missing && /^[a-f0-9]{64}$/.test(quickKey!),
+    interval: 15000,
+    load: async (signal) => {
+      const params = new URLSearchParams({
+        key: quickKey!,
+        limit: "1",
+        compact: "true",
+      });
+      // GERM binds revisions to the complete filter set. A key lookup has its own revision.
+      return generationApi<Page>("/library?" + params, { signal });
     },
+  });
+  const items = useMemo(() => {
+    const extra = pinned.value?.items.find((item) => item.key === quickKey);
+    return list && extra ? [extra, ...list.items] : (list?.items ?? []);
+  }, [quickKey, pinned.value, list]);
+  return {
+    items,
+    ...(recent && list?.total !== undefined && list.total > items.length
+      ? { total: list.total }
+      : {}),
+    ...(retained.value?.revision ? { revision: retained.value.revision } : {}),
+    error: retained.error?.message ?? pinned.error?.message ?? "",
+    loading: retained.loading || pinned.loading,
+    refresh: useCallback(() => {
+      void retained.revalidate();
+      void pinned.revalidate();
+    }, [retained.revalidate, pinned.revalidate]),
   };
 }
 export type AudioLibraryState = ReturnType<typeof useAudioLibrary>;
@@ -70,60 +163,113 @@ export function AudioJukebox({
   generatedOnly?: boolean;
   onPosition?: (key: string, seconds: number) => void;
 }) {
+  const radioGroup = useId();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("");
   const [page, setPage] = useState(0);
   const [inspectKey, setInspectKey] = useState<string | null>(null);
-  const inspect = library.items.find((sound) => sound.key === inspectKey);
+  const selectedSound = library.items.find((sound) => sound.key === inspectKey);
+  const detail = usePrivateRead<Page>({
+    key: `sound:${library.revision}:${inspectKey}`,
+    enabled: !!selectedSound && !!library.revision,
+    interval: 15000,
+    load: (signal) =>
+      generationApi("/library?key=" + encodeURIComponent(inspectKey ?? ""), {
+        signal,
+      }),
+  });
+  const inspect = library.revision
+    ? selectedSound && detail.value?.items.find((s) => s.key === inspectKey)
+    : selectedSound;
   const [playError, setPlayError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const rows = library.items.filter(
-    (row) =>
-      (!generatedOnly || row.kind === "generated") &&
-      (!kind || row.kind === kind) &&
-      `${row.title} ${row.model ?? ""} ${row.sound_id} ${row.parents.join(" ")} ${row.memory_ids.join(" ")} ${row.memory_influences.map((m) => m.record_id).join(" ")}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
-  const pages = Math.max(1, Math.ceil(rows.length / 8));
+  const [sort, setSort] = useState("recent");
+  const server =
+    !!library.revision &&
+    library.items.length > 512 &&
+    !!(search || kind || generatedOnly || sort !== "recent");
+  const params = new URLSearchParams({
+    limit: "8",
+    offset: String(page * 8),
+    text: search,
+    kind: generatedOnly ? "generated" : kind,
+    sort,
+    compact: "true",
+  });
+  const results = usePrivateRead<Page>({
+    key: `sounds:${library.revision}:${params}`,
+    enabled: server,
+    interval: 15000,
+    delay: 180,
+    load: (signal) => generationApi("/library?" + params, { signal }),
+  });
+  const rows = useMemo(() => {
+    if (server) return results.value?.items ?? [];
+    const filtered = library.items.filter(
+      (row) =>
+        (!generatedOnly || row.kind === "generated") &&
+        (!kind || row.kind === kind || row.retained?.kind === kind) &&
+        `${row.title} ${row.model ?? ""} ${row.sound_id} ${row.parents.join(" ")} ${row.memory_ids.join(" ")} ${row.memory_influences.map((m) => m.record_id).join(" ")}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    );
+    if (sort === "oldest") filtered.reverse();
+    if (sort === "title")
+      filtered.sort((a, b) => a.title.localeCompare(b.title));
+    return filtered;
+  }, [server, results.value, library.items, generatedOnly, kind, search, sort]);
+  const total = server ? (results.value?.total_count ?? 0) : rows.length;
+  const pages = Math.max(1, Math.ceil(total / 8));
   const current = Math.min(page, pages - 1);
   useEffect(() => {
     setPage(0);
-  }, [search, kind]);
+  }, [search, kind, sort]);
+  useEffect(() => {
+    if (server && results.value && page >= pages) setPage(pages - 1);
+  }, [server, results.value, page, pages]);
   useModalDialog(dialog, !!inspect);
   useEffect(() => {
-    if (!inspect) setInspectKey(null);
-  }, [inspect]);
-  const byId = (id: string) => library.items.find((s) => s.sound_id === id);
+    if (!selectedSound || detail.error) setInspectKey(null);
+  }, [selectedSound, detail.error]);
+  const byId = useMemo(() => {
+    const index = new Map(library.items.map((s) => [s.sound_id, s]));
+    return (id: string) => index.get(id);
+  }, [library.items]);
+  const seeds = useMemo(
+    () =>
+      library.items.map((s) => ({ id: "library:" + s.key, title: s.title })),
+    [library.items],
+  );
   return (
     <div className={`audio-jukebox ${compact ? "compact" : ""}`}>
       {!generatedOnly && (
-        <AcousticSearch
-          scope="library"
-          seeds={library.items.map((s) => ({
-            id: "library:" + s.key,
-            title: s.title,
-          }))}
-          onSound={(key) => {
-            setSearch("");
-            setKind("");
-            setPage(
-              Math.max(
-                0,
-                Math.floor(library.items.findIndex((s) => s.key === key) / 8),
-              ),
-            );
-            onSelect(
-              single ? [key] : [...new Set([key, ...selected])].slice(0, 4),
-            );
-          }}
-        />
+        <Suspense fallback={<p role="status">Opening acoustic search…</p>}>
+          <AcousticSearch
+            scope="library"
+            seeds={seeds}
+            onSound={(key) => {
+              setSearch("");
+              setKind("");
+              setSort("recent");
+              setPage(
+                Math.max(
+                  0,
+                  Math.floor(library.items.findIndex((s) => s.key === key) / 8),
+                ),
+              );
+              onSelect(
+                single ? [key] : [...new Set([key, ...selected])].slice(0, 4),
+              );
+            }}
+          />
+        </Suspense>
       )}
       <div className="jukebox-toolbar">
         <label>
           Search sounds
           <input
             type="search"
+            maxLength={256}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Title, model or sound ID"
@@ -134,28 +280,51 @@ export function AudioJukebox({
             Sound type
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">All sounds</option>
-              {[...new Set(library.items.map((row) => row.kind))].map((k) => (
+              {[
+                ...new Set(
+                  library.items.flatMap((row) =>
+                    row.retained ? [row.kind, row.retained.kind] : [row.kind],
+                  ),
+                ),
+              ].map((k) => (
                 <option key={k}>{k}</option>
               ))}
             </select>
           </label>
         )}
+        {!compact && (
+          <label>
+            Order
+            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="recent">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title</option>
+            </select>
+          </label>
+        )}
         <button
           type="button"
-          onClick={library.refresh}
+          onClick={() => {
+            library.refresh();
+            if (server) void results.refresh().catch(() => {});
+          }}
           disabled={library.loading}
         >
           Refresh sounds
         </button>
       </div>
       {library.error && <p role="alert">{library.error}</p>}
+      {server && results.error && <p role="alert">{results.error.message}</p>}
+      {detail.error && <p role="alert">{detail.error.message}</p>}
       {playError && <p role="alert">{playError}</p>}
       <div className="jukebox-scroll">
-        <table>
+        <table aria-busy={library.loading || (server && results.loading)}>
           <caption>
-            {library.loading
-              ? "Refreshing sound library…"
-              : `${rows.length} sounds · ${selected.length} selected${generatedOnly ? " · parents, memories and descendants come from explicit lineage" : ""}`}
+            {library.error || (server && results.error)
+              ? "Sound library unavailable"
+              : library.loading || (server && results.loading)
+                ? "Refreshing sound library…"
+                : `${total} sounds · ${selected.length} selected${generatedOnly ? " · parents, memories and descendants come from explicit lineage" : ""}`}
           </caption>
           <thead>
             <tr>
@@ -173,118 +342,137 @@ export function AudioJukebox({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(current * 8, current * 8 + 8).map((row) => (
-              <tr key={row.key} data-selected={selected.includes(row.key)}>
-                <td>
-                  <input
-                    type={single ? "radio" : "checkbox"}
-                    name={single ? "library-source" : undefined}
-                    aria-label={`Use ${row.title}`}
-                    checked={selected.includes(row.key)}
-                    disabled={
-                      !single &&
-                      selected.length >= 4 &&
-                      !selected.includes(row.key)
-                    }
-                    onChange={(e) =>
-                      onSelect(
-                        single
-                          ? [row.key]
-                          : e.target.checked
-                            ? [...selected, row.key]
-                            : selected.filter((k) => k !== row.key),
-                      )
-                    }
-                  />
-                </td>
-                <td>
-                  <span className="sound-title" title={row.title}>
-                    {row.title}
-                  </span>
-                  <small>
-                    {row.duration ? `${row.duration.toFixed(1)} s · ` : ""}
-                    {row.created_at
-                      ? new Date(row.created_at).toLocaleString()
-                      : ""}
-                  </small>
-                </td>
-                {!compact && !generatedOnly && (
+            {(server ? rows : rows.slice(current * 8, current * 8 + 8)).map(
+              (row) => (
+                <tr key={row.key} data-selected={selected.includes(row.key)}>
                   <td>
-                    {row.kind}
-                    <small>{row.model ?? row.provider}</small>
-                  </td>
-                )}
-                <td>
-                  <audio
-                    controls
-                    preload="none"
-                    data-sound={row.key}
-                    onSeeked={(e) =>
-                      onPosition?.(row.key, e.currentTarget.currentTime)
-                    }
-                    aria-label={`Play ${row.title}`}
-                    src={`/api/owner/generation/audio/${row.key}`}
-                    onPlay={(e) => {
-                      document
-                        .querySelectorAll<HTMLAudioElement>(
-                          ".audio-jukebox audio",
+                    <input
+                      type={single ? "radio" : "checkbox"}
+                      name={single ? radioGroup : undefined}
+                      aria-label={`Use ${row.title}`}
+                      checked={selected.includes(row.key)}
+                      disabled={
+                        !single &&
+                        selected.length >= 4 &&
+                        !selected.includes(row.key)
+                      }
+                      onChange={(e) =>
+                        onSelect(
+                          single
+                            ? [row.key]
+                            : e.target.checked
+                              ? [...selected, row.key]
+                              : selected.filter((k) => k !== row.key),
                         )
-                        .forEach((player) => {
-                          if (player !== e.currentTarget) player.pause();
-                        });
-                      setPlayError("");
-                    }}
-                    onError={() =>
-                      setPlayError(
-                        "This sound could not be played. Refresh the library, or try a browser that supports its audio format.",
-                      )
-                    }
-                  />
-                </td>
-                {!compact && (
+                      }
+                    />
+                  </td>
                   <td>
-                    {generatedOnly && (
+                    <span className="sound-title" title={row.title}>
+                      {row.title}
+                    </span>
+                    {row.retained && (
                       <small>
-                        {row.parents.length
-                          ? row.parents
-                              .map((id) => byId(id)?.title ?? id)
-                              .join(" · ")
-                          : row.memory_influences.length
-                            ? "From listening memories"
-                            : "No parent audio retained"}
+                        {[
+                          row.retained.kind,
+                          row.retained.operation,
+                          row.retained.role,
+                          row.retained.partial ? "partial" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </small>
                     )}
                     <button
                       type="button"
-                      onClick={() => setInspectKey(row.key)}
-                      aria-label={`Inspect lineage for ${row.title}`}
+                      onClick={() =>
+                        openStackSection(
+                          "analysis",
+                          "?asset=library:" + row.key,
+                        )
+                      }
                     >
-                      {row.parents.length} parents ·{" "}
-                      {
-                        new Set([
-                          ...row.memory_ids,
-                          ...row.memory_influences.map((m) => m.record_id),
-                        ]).size
-                      }{" "}
-                      memories
-                      {generatedOnly
-                        ? ` · ${row.children.length} descendants`
-                        : ""}
+                      Analyze
                     </button>
+                    <small>
+                      {row.duration ? `${row.duration.toFixed(1)} s · ` : ""}
+                      {row.created_at
+                        ? new Date(row.created_at).toLocaleString()
+                        : ""}
+                    </small>
                   </td>
-                )}
-              </tr>
-            ))}
+                  {!compact && !generatedOnly && (
+                    <td>
+                      {row.kind}
+                      <small>{row.model ?? row.provider}</small>
+                    </td>
+                  )}
+                  <td className="sound-preview">
+                    <audio
+                      controls
+                      preload="none"
+                      data-sound={row.key}
+                      onSeeked={(e) =>
+                        onPosition?.(row.key, e.currentTarget.currentTime)
+                      }
+                      aria-label={`Play ${row.title}`}
+                      src={`/api/owner/generation/audio/${row.key}`}
+                      onPlay={() => setPlayError("")}
+                      onError={() =>
+                        setPlayError(
+                          "This sound could not be played. Refresh the library, or try a browser that supports its audio format.",
+                        )
+                      }
+                    />
+                  </td>
+                  {!compact && (
+                    <td>
+                      {generatedOnly && (
+                        <small>
+                          {row.parents.length
+                            ? row.parents
+                                .map((id) => byId(id)?.title ?? id)
+                                .join(" · ")
+                            : row.memory_influences.length
+                              ? "From listening memories"
+                              : "No parent audio retained"}
+                        </small>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setInspectKey(row.key)}
+                        aria-label={`Inspect lineage for ${row.title}`}
+                      >
+                        {row.parents.length} parents ·{" "}
+                        {
+                          new Set([
+                            ...row.memory_ids,
+                            ...row.memory_influences.map((m) => m.record_id),
+                          ]).size
+                        }{" "}
+                        memories
+                        {generatedOnly
+                          ? ` · ${row.children.length} descendants`
+                          : ""}
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </div>
-      {!library.loading && !library.error && !rows.length && (
-        <p className="source-detail">
-          {generatedOnly
-            ? "No matching generated sounds. Generate a sound above to begin its lineage."
-            : "No matching sounds. Upload audio in Signals or generate a sound in Generation."}
-        </p>
-      )}
+      {!library.loading &&
+        !library.error &&
+        (!server || !!results.value) &&
+        !rows.length && (
+          <p className="source-detail">
+            {generatedOnly
+              ? "No matching generated sounds. Generate a sound above to begin its lineage."
+              : "No matching sounds. Upload audio in Signals or generate a sound in Generation."}
+          </p>
+        )}
       <div className="jukebox-pagination">
         <button
           type="button"
@@ -294,7 +482,9 @@ export function AudioJukebox({
           Previous sounds
         </button>
         <span>
-          {current + 1} / {pages}
+          <span aria-live="polite">
+            Page {current + 1} of {pages}
+          </span>
         </span>
         <button
           type="button"

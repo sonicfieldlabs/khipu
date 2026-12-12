@@ -1,7 +1,8 @@
 import { configurationValue } from "./draftStorage";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { scoped } from "./api";
-import { usePanelActive } from "./PanelActivity";
+import { usePrivateRead } from "./usePrivateRead";
+import { refreshKhipuFeed, useKhipuFeed } from "./useKhipuFeed";
 
 const api = scoped("/api/owner/transport/", "Transport unavailable");
 /** The run bar's dot (DESIGN.md §6): ink when running, caution when held, failure on error. */
@@ -35,10 +36,23 @@ export function TransportToolbar({
   /** What the Stack's State box used to say; the bar is its live region. */
   status?: ReactNode;
 }) {
-  const panelActive = usePanelActive();
-  const [state, setState] = useState<any>(null);
-  const [snapshots, setSnapshots] = useState<any[]>([]);
-  const [entries, setEntries] = useState<any[]>([]);
+  const feed = useKhipuFeed();
+  const state = feed.data?.transport;
+  const [open, setOpen] = useState(false);
+  const saved = usePrivateRead({
+    key: "transport-snapshots",
+    enabled: open,
+    interval: 20000,
+    load: (signal) => api("snapshots", { signal }),
+  });
+  const agenda = usePrivateRead({
+    key: "transport-agenda",
+    enabled: open,
+    interval: 20000,
+    load: (signal) => api("agenda", { signal }),
+  });
+  const snapshots: any[] = saved.value?.snapshots ?? [];
+  const entries: any[] = agenda.value?.entries ?? [];
   const [selected, setSelected] = useState("");
   const [name, setName] = useState("Listening configuration");
   const [zone, setZone] = useState(
@@ -51,38 +65,9 @@ export function TransportToolbar({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function refresh() {
-    const [transport, saved, agenda] = await Promise.all([
-      api("state"),
-      api("snapshots"),
-      api("agenda"),
-    ]);
-    setState(transport);
-    setSnapshots(saved.snapshots);
-    setEntries(agenda.entries);
+    refreshKhipuFeed();
+    if (open) await Promise.all([saved.revalidate(), agenda.revalidate()]);
   }
-  useEffect(() => {
-    if (!panelActive) return;
-    let closed = false;
-    const read = () => {
-      // A hidden tab or inactive Stack view reads nothing, and reads again as soon as shown.
-      if (document.visibilityState === "hidden") return;
-      void api("state")
-        .then((v) => {
-          if (!closed) setState(v);
-        })
-        .catch((e) => {
-          if (!closed) setMessage(e.message);
-        });
-    };
-    read();
-    const timer = setInterval(read, 2000);
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      closed = true;
-      document.removeEventListener("visibilitychange", read);
-      clearInterval(timer);
-    };
-  }, [panelActive]);
   async function act(work: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -143,7 +128,8 @@ export function TransportToolbar({
           />
           {state
             ? `${state.mode.replaceAll("_", " ")} · ${state.active} active`
-            : "Connecting transport…"}
+            : feed.error ||
+              (feed.data ? "Transport unavailable" : "Connecting transport…")}
         </span>
         {!!state?.actions?.length && (
           <button
@@ -158,14 +144,16 @@ export function TransportToolbar({
           </button>
         )}
       </div>
-      <details className="run-bar-more">
+      <details
+        className="run-bar-more"
+        onToggle={(e) => setOpen(e.currentTarget.open)}
+      >
         <summary>Snapshots and agenda</summary>
+        {(agenda.error || saved.error) && (
+          <p role="alert">{agenda.error?.message || saved.error?.message}</p>
+        )}
         <div className="transport-configurations">
-          <details
-            onToggle={(e) => {
-              if (e.currentTarget.open) void act(refresh);
-            }}
-          >
+          <details>
             <summary>Snapshots</summary>
             <p>
               Loading changes the draft. Playback and capture permissions are
@@ -269,11 +257,7 @@ export function TransportToolbar({
               </button>
             </div>
           </details>
-          <details
-            onToggle={(e) => {
-              if (e.currentTarget.open) void act(refresh);
-            }}
-          >
+          <details>
             <summary>Agenda</summary>
             <p>
               Runs only while this Khipu instance is open. Missed windows are
@@ -418,25 +402,30 @@ export function TransportToolbar({
 }
 
 export function AgendaReceipts() {
-  const [items, setItems] = useState<any[]>([]),
-    [error, setError] = useState("");
-  async function read() {
-    try {
-      setItems((await api("agenda")).occurrences);
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-  useEffect(() => {
-    void read();
-  }, []);
+  const [open, setOpen] = useState(() => location.hash === "#agenda");
+  const { value, error, revalidate } = usePrivateRead({
+    key: "transport-agenda",
+    enabled: open,
+    interval: 20000,
+    load: (signal) => api("agenda", { signal }),
+  });
+  const items: any[] = value?.occurrences ?? [];
+  const read = () => {
+    void revalidate();
+  };
   return (
-    <details id="agenda" className="situated-subsection">
+    <details
+      id="agenda"
+      className="situated-subsection"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>Agenda occurrence receipts</summary>
       <button onClick={read}>Refresh occurrences</button>
-      {error && <p role="alert">{error}</p>}
-      {items.length ? (
+      {error && <p role="alert">{error.message}</p>}
+      {!value ? (
+        !error && <p role="status">Checking occurrences…</p>
+      ) : items.length ? (
         items.map((r: any) => (
           <p key={r.entry_id + r.scheduled_utc}>
             {new Date(r.scheduled_utc * 1000).toLocaleString()} · {r.target} ·{" "}

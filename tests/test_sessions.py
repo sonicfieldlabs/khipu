@@ -359,6 +359,46 @@ def test_memory_that_stays_critical_ends_the_session_and_says_so(world):
     assert value["end"] == "memory" and value["windows"] == 0
 
 
+@pytest.mark.parametrize("bound", ["time_passed", "disk", "stopped"])
+def test_memory_rest_rechecks_bounds_before_another_window(world, bound):
+    world.sessions.pressure = lambda: "critical"
+    pauses = []
+
+    def wait(seconds):
+        pauses.append(seconds)
+        world.clock.now += seconds
+        world.sessions.pressure = lambda: "normal"
+        if bound == "disk":
+            world.sessions.free = lambda _p: 0
+        if bound == "stopped":
+            world.sessions.stop(next(iter(world.sessions.live)))
+
+    world.sessions.wait = wait
+    hours = 5 / 3600 if bound == "time_passed" else 1
+    value = run(world, order(timing=dict(form="bounded", hours=hours)))
+    assert value["end"] == bound
+    assert not heard(world) and value["windows"] == 0
+    assert value["rest_reason"] is None
+    assert pauses == [5 if bound == "time_passed" else 30]
+
+
+def test_memory_recovers_without_losing_the_pending_file(world):
+    world.sessions.pressure = lambda: "critical"
+
+    def wait(seconds):
+        world.clock.now += seconds
+        world.sessions.pressure = lambda: "normal"
+
+    world.sessions.wait = wait
+    value = run(
+        world, order(timing=dict(form="bounded", sounds=1), hearing=dict(file=dict(mode="first")))
+    )
+    assert value["end"] == "sounds_heard"
+    assert len(heard(world)) == value["windows"] == 1
+    assert value["computer"]["memory"] == "normal"
+    assert value["rest_reason"] is None
+
+
 def test_the_transport_stop_reaches_a_running_session(world, monkeypatch):
     release, began = threading.Event(), threading.Event()
     original = world.control.listen
@@ -457,3 +497,27 @@ def test_the_brief_answers_what_happened_since_a_mark(world):
     assert world.sessions.brief(value["id"], since_mark=last)["moves"] == []
     assert len(world.sessions.brief(value["id"], since_mark=1)["moves"]) == 3
     assert len(json.dumps(first)) < 16 * 1024
+
+
+def test_long_worker_preserves_numbered_windows_across_the_live_tail(world, monkeypatch):
+    from itertools import count
+
+    seq = count(1)
+
+    def listen(value, live, selection):
+        i = next(seq)
+        return dict(id=f"run{i}", status="complete", results=dict(record_id=f"ak_{i}"))
+
+    monkeypatch.setattr(world.sessions, "_listen", listen)
+    value = run(
+        world,
+        order(
+            sources=dict(inputs=[dict(input="default")]), timing=dict(form="bounded", sounds=2003)
+        ),
+    )
+    assert value["windows"] == 2003 and value["run_count"] == 2003
+    assert len(value["moves"]) == len(value["runs"]) == 64
+    first = world.sessions.brief(value["id"], after_move=0, limit=1)
+    assert first["move_count"] == 2003 and first["move_page"]["items"][0]["run"] == "run1"
+    assert first["heard"]["by_source"] == [{"source": "input:0", "windows": 2003}]
+    assert first["records"][-1] == "ak_2003"

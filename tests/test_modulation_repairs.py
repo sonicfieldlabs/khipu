@@ -761,7 +761,7 @@ def test_a_swarm_reads_every_agent_on_one_connection(service, monkeypatch):  # n
         )
 
     opened = []
-    original = ProgramService.db
+    original = ProgramService.read_db
 
     @contextmanager
     def counting(self):
@@ -769,7 +769,7 @@ def test_a_swarm_reads_every_agent_on_one_connection(service, monkeypatch):  # n
         with original(self) as db:
             yield db
 
-    monkeypatch.setattr(ProgramService, "db", counting)
+    monkeypatch.setattr(ProgramService, "read_db", counting)
     value = p.swarms(limit=10)
     assert [a["id"] for a in value[0]["agents"]] == agent_ids
     # One connection for the swarm row and all three agents, not one per agent.

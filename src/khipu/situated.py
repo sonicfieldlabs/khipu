@@ -31,9 +31,11 @@ from .circuit import (
     used_counts,
 )
 from .compatibility import environment_value
-from .job_status import settled_job
+from .job_status import read_generation_job, settled_job
+from .library_pages import library_inventory
 from .operations import Budget, BudgetEnded, observe
 from .source_inputs import owner_request
+from .specialists import adaptive_tasks, with_tasks
 from .transport import bind_worker
 
 log = logging.getLogger(__name__)
@@ -152,6 +154,7 @@ def source_identity(source):
         source.speech_vad,
         source.speech_alignment,
         source.speech_language,
+        source.speech_task,
         json.dumps(source.aperture.model_dump(), sort_keys=True) if source.aperture else None,
     )
 
@@ -269,9 +272,9 @@ class ChainLibrary:
             or self._key != generations
             or time.monotonic() - self._at > self.TTL_SECONDS
         ):
-            self._items = self.call("germ", "/workspace/library", response_limit=8 * 1024 * 1024)[
-                "items"
-            ]
+            self._items = library_inventory(
+                lambda path: self.call("germ", path, response_limit=8 * 1024 * 1024)
+            )["items"]
             self._key, self._at = generations, time.monotonic()
         return self._items
 
@@ -1657,12 +1660,7 @@ class SituatedLoop:
             else {}
         )
         if self.rules.get("adaptive_analysis"):
-            turn.request["available_analysis"] = [
-                t["id"]
-                for t in turn.controls.get("specialist_tasks", [])
-                if t.get("available")
-                and t["id"] in {"tag_events", "track_beats", "transcribe", "speech_quality"}
-            ]
+            turn.request["available_analysis"] = adaptive_tasks(self.source, turn.controls)
         if self.rules.get("adaptive_windows"):
             retained = retained_clip(self.runner.call, self.rid)
             if retained and retained.get("duration"):
@@ -1783,6 +1781,27 @@ class SituatedLoop:
                     turn.offered = [c for c in turn.offered if c["action"] != "generate"] + sounding
             stop_offer = [c for c in turn.offered if c["action"] == "stop"]
             turn.offered = [c for c in turn.offered if c["action"] != "stop"][:23] + stop_offer[:1]
+        if (
+            turn.controls.get("processing_handoff")
+            and self.rules.get("adaptive_analysis")
+            and self.rules.get("autonomous")
+            and (self.retention or {}).get("effective_mode") != "do_not_preserve"
+            and any(c["action"] == "stop" for c in turn.offered)
+        ):
+            from .processing import review_offers
+
+            turn.reviews = review_offers(self.runner.call, self.source)
+            if turn.reviews:
+                stop = next(c for c in turn.offered if c["action"] == "stop")
+                rest = [c for c in turn.offered if c["action"] != "stop"]
+                turn.offered = [
+                    stop,
+                    *rest[: 23 - len(turn.reviews)],
+                    *[
+                        dict(id=k, action="stop", description=v["description"], arguments={})
+                        for k, v in turn.reviews.items()
+                    ],
+                ]
         turn.allowed = list(dict.fromkeys(c["action"] for c in turn.offered))
         turn.request["allowed_actions"] = turn.allowed
         if self.policy["enabled"] and not self.rules["autonomous"]:
@@ -2017,6 +2036,9 @@ class SituatedLoop:
                     raise ValueError("The owner did not revalidate this decision for execution")
 
         if turn.action == "stop":
+            selection = (turn.decision.get("proposal") or {}).get("candidate_id")
+            if selection in turn.reviews:
+                self.chain["processing_review"] = {**turn.reviews[selection], "record_id": self.rid}
             receipt = create_decision_receipt(
                 decision_id=turn.decision["id"],
                 action="stop",
@@ -2229,13 +2251,9 @@ class SituatedLoop:
                 deadline = time.monotonic() + 1800
                 while time.monotonic() < deadline:
                     self.check()
-                    try:
-                        current = self.runner.call("germ", "/jobs/" + job["job_id"])
-                    except HTTPException as exc:
-                        if exc.status_code != 404:
-                            raise
-                        current = self.runner.call("germ", "/jobs/" + job["job_id"] + "/receipt")
-                        current.setdefault("metrics", {})["receipt_ready"] = True
+                    current = read_generation_job(
+                        lambda path: self.runner.call("germ", path), job["job_id"]
+                    )
                     if (current.get("metrics") or {}).get("execution_state") in {
                         "interrupted",
                         "unknown",
@@ -2365,8 +2383,8 @@ class SituatedLoop:
                     for t in next_move["analysis_tasks"]
                 ):
                     raise ValueError("Adaptive analysis exceeded offered capabilities")
-                self.source = self.source.model_copy(
-                    update={"specialist_tasks": next_move["analysis_tasks"]}
+                self.source = type(self.source).model_validate(
+                    with_tasks(self.source.model_dump(), next_move["analysis_tasks"])
                 )
             if next_move.get("segment") is not None:
                 segment = next_move["segment"]
@@ -2420,6 +2438,8 @@ class SituatedLoop:
                     "model_id",
                     "audio_model",
                     "specialist_tasks",
+                    "specialist_deployments",
+                    "speech_task",
                     "focus_question",
                     "context_refs",
                 )
@@ -2666,5 +2686,6 @@ class _Step:
     def __init__(self, index):
         self.step = index
         self.keys = []
+        self.reviews = {}
         self.offered = None
         self.routing_request = None

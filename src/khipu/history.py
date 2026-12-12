@@ -4,52 +4,72 @@ import asyncio
 import hashlib
 import json
 import sqlite3
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from .library_pages import library_inventory
 from .owners import checked_origin
 from .source_inputs import owner_request
+from .sqlite_util import revision as store_revision
+
+
+class Lineage:
+    """Index explicit links once per capture and traverse only the connected edges."""
+
+    def __init__(self, items):
+        from collections import defaultdict
+
+        self.parents = defaultdict(set)
+        self.children = defaultdict(set)
+        self.by_record = defaultdict(set)
+        self.sounds = {}
+        for i, s in enumerate(items):
+            sid = s["sound_id"]
+            self.sounds[sid] = (i, s)
+            for parent in s.get("parents", []):
+                self.parents[sid].add(parent)
+                self.children[parent].add(sid)
+            for record in [
+                *s.get("memory_ids", []),
+                *(m.get("record_id") for m in s.get("memory_influences", [])),
+            ]:
+                self.by_record[record].add(sid)
+
+    def related(self, identifier):
+        selected = self.by_record.get(identifier, set())
+
+        def traverse(edges):
+            pending = list(selected)
+            seen = set(selected)
+            while pending:
+                for sid in edges.get(pending.pop(), ()):
+                    if sid not in seen:
+                        pending.append(sid)
+                        seen.add(sid)
+            return seen
+
+        ancestors = traverse(self.parents)
+        reachable = ancestors | traverse(self.children)
+        return [
+            dict(
+                s,
+                relationship="record-linked"
+                if s["sound_id"] in selected
+                else "ancestor"
+                if s["sound_id"] in ancestors
+                else "descendant",
+            )
+            for _, s in sorted(self.sounds[sid] for sid in reachable if sid in self.sounds)
+        ]
 
 
 def related_sounds(identifier, items):
-    """Only explicit record and parent edges; timestamps do not imply influence."""
-    selected = {
-        s["sound_id"]
-        for s in items
-        if identifier in s.get("memory_ids", [])
-        or any(m.get("record_id") == identifier for m in s.get("memory_influences", []))
-    }
-    ancestors = set(selected)
-    while True:
-        added = {
-            p for s in items if s["sound_id"] in ancestors for p in s.get("parents", [])
-        } - ancestors
-        if not added:
-            break
-        ancestors.update(added)
-    descendants = set(selected)
-    while True:
-        added = {
-            s["sound_id"] for s in items if set(s.get("parents", [])) & descendants
-        } - descendants
-        if not added:
-            break
-        descendants.update(added)
-    return [
-        dict(
-            s,
-            relationship="record-linked"
-            if s["sound_id"] in selected
-            else "ancestor"
-            if s["sound_id"] in ancestors
-            else "descendant",
-        )
-        for s in items
-        if s["sound_id"] in ancestors | descendants
-    ]
+    return Lineage(items).related(identifier)
 
 
 def build_router(
@@ -87,6 +107,10 @@ def build_router(
             db.execute(
                 "CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, captured_at TEXT, count INTEGER, payload TEXT)"
             )
+        if create:
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS snapshots_recent ON snapshots(captured_at DESC,id DESC,count)"
+            )
         return db
 
     def call(owner, path):
@@ -95,19 +119,33 @@ def build_router(
         return owner_request(origins[owner], path, response_limit=16 * 1024 * 1024)
 
     @router.get("")
-    def index():
+    def index(
+        limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=100000),
+        revision: str | None = Query(None, max_length=64),
+    ):
         db = database()
         if db is None:
             return {"snapshots": [], "storage_state": "missing"}
         try:
-            return {
-                "snapshots": [
-                    dict(id=i, captured_at=t, count=n)
-                    for i, t, n in db.execute(
-                        "SELECT id,captured_at,count FROM snapshots ORDER BY captured_at DESC LIMIT 100"
-                    )
-                ]
-            }
+            db.execute("BEGIN")
+            # Immutable snapshots are append-only. Bind pages to the same last insert.
+            head = db.execute(
+                "SELECT rowid,id FROM snapshots ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            current = hashlib.sha256(json.dumps(head).encode()).hexdigest()
+            if revision and revision != current:
+                raise HTTPException(409, "History changed. Refresh before continuing.")
+            rows = db.execute(
+                "SELECT id,captured_at,count FROM snapshots ORDER BY captured_at DESC,id DESC LIMIT ? OFFSET ?",
+                (limit + 1, offset),
+            ).fetchall()
+            return dict(
+                snapshots=[dict(id=i, captured_at=t, count=n) for i, t, n in rows[:limit]],
+                has_more=len(rows) > limit,
+                offset=offset,
+                revision=current,
+            )
         except sqlite3.DatabaseError as exc:
             status = 423 if "locked" in str(exc).lower() else 409
             raise HTTPException(
@@ -116,12 +154,61 @@ def build_router(
         finally:
             db.close()
 
+    # One recent projection per source. Cache only metadata returned by index().
+    # Receipt detail, owner checks and live execution objects are never memoized.
+    cache = {}
+    cache_lock = threading.Lock()
+
+    def source_path(name, service):
+        if name == "schedule":
+            return getattr(getattr(service, "store", None), "path", None)
+        if name == "discovery":
+            path = getattr(service, "path", None)
+            return Path(path) / "discovery.sqlite3" if path else None
+        root = getattr(service, "root", None)
+        if not root and name == "attention":
+            from .state_paths import station_path
+
+            root = station_path("situated")
+        if not root:
+            return None
+        return (
+            Path(root)
+            / {
+                "runs": "control.sqlite3",
+                "programs": "programs.sqlite3",
+                "attention": "chains.sqlite3",
+            }[name]
+        )
+
+    def read_source(name, service, limit, text, kind):
+        path = source_path(name, service)
+        before = store_revision(path) if path else None
+        key = (path, before, text, kind)
+        with cache_lock:
+            cached = cache.get(name)
+        if before and cached and cached[0] == key and cached[1] >= limit:
+            return cached[2][:limit], before
+        width = max(200, limit)
+        found = service.index(limit=width, text=text, kind=kind)
+        after = store_revision(path) if path else None
+        if before and before == after and width <= 2000:
+            with cache_lock:
+                cache[name] = (key, width, found)
+        if not before or before != after:
+            # An unstable or adapter-only source must not reuse a stale marker.
+            after = hashlib.sha256(
+                json.dumps(found, default=str, sort_keys=True).encode()
+            ).hexdigest()
+        return found[:limit], after
+
     @router.get("/executions")
     def executions(
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0, le=100000),
         text: str = Query("", max_length=200),
         kind: str = "all",
+        revision: str = "",
     ):
         if not get_control:
             return {"executions": [], "has_more": False}
@@ -132,16 +219,25 @@ def build_router(
             services.append(("schedule", get_transport()))
         rows = []
         partial = []
+        stamps = [text, kind]
         for name, service in services:
             if service is None:
                 continue
             try:
-                rows.extend(service.index(limit=offset + limit + 1, text=text, kind=kind))
+                found, stamp = read_source(name, service, offset + limit + 1, text, kind)
+                stamps.append((name, stamp))
+                rows.extend(found)
             except (HTTPException, sqlite3.DatabaseError, OSError, ValueError) as exc:
                 partial.append({"source": name, "state": "unavailable", "detail": str(exc)[:300]})
+        current = hashlib.sha256(json.dumps([stamps, partial], sort_keys=True).encode()).hexdigest()
+        if revision and revision != current:
+            raise HTTPException(
+                409, "Execution history changed. Return to the first page to refresh."
+            )
         rows.sort(key=lambda r: (r["created_at"] or "", r["kind"], r["id"]), reverse=True)
         return {
             "executions": rows[offset : offset + limit],
+            "revision": current,
             "has_more": len(rows) > offset + limit,
             "offset": offset,
             "partial": partial,
@@ -230,7 +326,9 @@ def build_router(
         cards = call("akousmata", "/api/records?app_filter=oida&accountable=true&limit=101")[
             "records"
         ]
-        library = call("germ", "/workspace/library")["items"]
+        library = Lineage(
+            library_inventory(lambda path: call("germ", path), owner=origins.get("germ"))["items"]
+        )
 
         if situated is not None:
             reasoning = situated.state(recover=False)["chains"]
@@ -252,7 +350,7 @@ def build_router(
                         ensure_ascii=False,
                     ).encode()
                 ).hexdigest(),
-                sounds=related_sounds(card["akousma_id"], library),
+                sounds=library.related(card["akousma_id"]),
                 reasoning=[c for c in reasoning if card["akousma_id"] in c["record_ids"]],
             )
 

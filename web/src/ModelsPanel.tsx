@@ -53,6 +53,7 @@ const OWNER_LABELS: Record<string, string> = {
  * discovered inventory with search and filters. Changing a selection here is
  * the same change Quick Setup and the Stack sections make; nothing loads.
  */
+import { DeploymentDetail } from "./SpecialistControls";
 export function ModelsPanel({
   agents,
   running,
@@ -292,6 +293,11 @@ export function ModelsPanel({
                 {task.available ? "available" : "unavailable"}
               </StatusChip>
               <small>{task.detail}</small>
+              {task.deployments?.map((row) => (
+                <div key={row.id}>
+                  {row.id} <DeploymentDetail row={row} />
+                </div>
+              ))}
             </li>
           ))}
         </ul>

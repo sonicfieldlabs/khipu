@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..operations import now
+from ..sqlite_util import revision as store_revision
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ def read_only(path: Path):
     return db
 
 
-def scan(root: Path | None, *, max_rows=MAX_ROWS, max_bytes=MAX_BYTES) -> dict:
+def scan(root: Path | None, *, max_rows=MAX_ROWS, max_bytes=MAX_BYTES, inventory=None) -> dict:
     """Keyset-page every table inside its own SQLite read transaction.
 
     Bounds are explicit coverage gaps, never a claim that a summary is a full
@@ -80,6 +81,24 @@ def scan(root: Path | None, *, max_rows=MAX_ROWS, max_bytes=MAX_BYTES) -> dict:
             continue
         if not path.is_file():
             continue
+        start_row, start_bytes = len(receipts), used_bytes
+        stamp = store_revision(path) if inventory is not None else None
+        if inventory is not None:
+            cached = inventory.get(source.name)
+            if (
+                stamp
+                and cached
+                and cached[0] == stamp
+                and used_rows + cached[1]["scanned"] <= max_rows
+                and used_bytes + cached[2] <= max_bytes
+            ):
+                _, prior, size, items, _ = cached
+                mark.update(prior)
+                used_bytes += size
+                used_rows += prior["scanned"]
+                receipts.extend(items)
+                continue
+            inventory.pop(source.name, None)
         db = None
         try:
             db = read_only(path)
@@ -171,6 +190,31 @@ def scan(root: Path | None, *, max_rows=MAX_ROWS, max_bytes=MAX_BYTES) -> dict:
                     break
             if mark["state"] == "complete" and (mark["invalid"] or mark["oversized"]):
                 mark["state"] = "partial"
+            if stamp and mark["state"] == "complete" and stamp == store_revision(path):
+                # Save only the projection and its disclosure dependencies. Never keep a
+                # raw receipt or a permission verdict, even for an unchanged database.
+                from .projection import dependencies, project
+
+                compact = []
+                size = 0
+                budget = 32 * 1024 * 1024 - sum(x[-1] for x in inventory.values())
+                for receipt in receipts[start_row:]:
+                    deps = dependencies(receipt["payload"])
+                    item = {k: v for k, v in receipt.items() if k != "payload"}
+                    item.update(deps=deps, projection=project(receipt, deps))
+                    size += len(json.dumps(item, default=list))
+                    if size > budget:
+                        break
+                    compact.append(item)
+                else:
+                    inventory[source.name] = (
+                        stamp,
+                        mark.copy(),
+                        used_bytes - start_bytes,
+                        compact,
+                        size,
+                    )
+                    receipts[start_row:] = compact
         except (sqlite3.Error, OSError, ValueError) as exc:
             mark.update(state="unavailable", reason=type(exc).__name__)
         finally:

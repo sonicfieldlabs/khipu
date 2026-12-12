@@ -247,3 +247,46 @@ def test_a_chain_over_a_delivered_sound_holds_it_between_its_windows(service, mo
     after = store.get(receipt["id"])
     assert "programs" not in after and after["state"] == "received"
     assert store.dismiss(receipt["id"])["state"] == "dismissed"
+
+
+def test_program_rechecks_original_sound_before_later_admission(service):
+    control, _, heard, _ = service
+    programs = ProgramService(control)
+    original = control.call
+    resolutions = []
+
+    def resolve(owner, path, *args, **kwargs):
+        value = original(owner, path, *args, **kwargs)
+        if path.endswith("/resolve"):
+            resolutions.append(path)
+            return dict(value, sha256=("d" if len(resolutions) == 1 else "e") * 64)
+        return value
+
+    control.call = resolve
+    request = Submit(request_id="same_sound", plan=Plan(steps=[options()]))
+    programs.start(request)
+    programs.thread.join(5)
+    result = programs.get("same_sound")
+    assert not heard and len(resolutions) == 2
+    assert result["plan"]["steps"][0]["source"]["expected_source_sha256"] == "d" * 64
+    assert request.plan.steps[0].source.expected_source_sha256 is None
+    assert programs.start(request)["id"] == "same_sound"
+    assert len(resolutions) == 2
+
+
+def test_revocation_during_direct_program_preparation_prevents_reservation(service, monkeypatch):
+    control, _, heard, _ = service
+    programs = ProgramService(control)
+    state = {"refusal": None}
+    monkeypatch.setattr("khipu.agent_access.check_run_options", lambda *_: state["refusal"])
+
+    def revoke(step):
+        state["refusal"] = "Permission revoked"
+
+    monkeypatch.setattr(control, "preflight", revoke)
+    with pytest.raises(HTTPException, match="Permission revoked"):
+        programs.start(
+            Submit(request_id="revoked", plan=Plan(steps=[options()])),
+            request_origin={"agent": "agent:arpa", "ingress": "loopback"},
+        )
+    assert not programs.live and control.reserved_by is None and not heard

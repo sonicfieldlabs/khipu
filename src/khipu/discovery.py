@@ -28,6 +28,7 @@ from . import modulation as mod
 from . import sqlite_util
 from .acoustics import Aperture
 from .discovery_fetch import PublicFetcher, SourceHTTPError, public_url
+from .library_pages import library_inventory
 from .listening import Selection
 from .owners import checked_origin
 from .source_inputs import owner_request
@@ -194,7 +195,7 @@ class DiscoveryService:
         with self.lock:
             if self.active and self.active["id"] == rid:
                 return deepcopy(self.active)
-            with self.db() as db:
+            with sqlite_util.readonly(self.path / "discovery.sqlite3") as db:
                 row = db.execute("SELECT payload FROM runs WHERE id=?", (rid,)).fetchone()
             if not row:
                 raise HTTPException(404, "Discovery exploration not found")
@@ -203,7 +204,7 @@ class DiscoveryService:
     def index(self, *, limit=None, text="", kind="all"):
         from .execution_index import read_index
 
-        with self.lock, self.db() as db:
+        with sqlite_util.readonly(self.path / "discovery.sqlite3") as db:
             return read_index(
                 db,
                 "SELECT id,'discovery' AS kind,coalesce(nullif(json_extract(payload,'$.options.direction'),''),'Discovery exploration') AS title,json_extract(payload,'$.status') AS status,json_extract(payload,'$.created_at') AS created_at,json_extract(payload,'$.completed') AS count FROM runs",
@@ -213,7 +214,7 @@ class DiscoveryService:
             )
 
     def state(self):
-        with self.lock, self.db() as db:
+        with sqlite_util.readonly(self.path / "discovery.sqlite3") as db:
             rows = [
                 json.loads(row[0])
                 for row in db.execute("SELECT payload FROM runs ORDER BY updated DESC LIMIT 30")
@@ -604,7 +605,10 @@ class DiscoveryService:
                     detail=error_text(exc),
                 )
         if not o["web"]:
-            rows = self.call("germ", "/workspace/library", response_limit=8 * 1024 * 1024)["items"]
+            rows = library_inventory(
+                lambda path: self.call("germ", path, response_limit=8 * 1024 * 1024),
+                owner=getattr(self, "origins", {}).get("germ"),
+            )["items"]
             terms = set(query.lower().split())
             if not o["memory"] and not run["candidates"]:
                 random.shuffle(rows)
@@ -730,7 +734,10 @@ class DiscoveryService:
             + excerpt_identity
             + ("_" + run["id"][:8] if row.get("stream") else "")
         )
-        existing = self.call("germ", "/workspace/library", response_limit=8 * 1024 * 1024)["items"]
+        existing = library_inventory(
+            lambda path: self.call("germ", path, response_limit=8 * 1024 * 1024),
+            owner=getattr(self, "origins", {}).get("germ"),
+        )["items"]
         for sound in existing:
             if sound["sound_id"] == sid:
                 row.update(library_key=sound["key"], sound_id=sid, state="imported")

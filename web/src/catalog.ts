@@ -32,13 +32,31 @@ export type Route = {
   enabled_by_default: boolean;
 };
 export type SpecialistDeployment = {
+  tasks?: string[];
+  adapter?: string;
+  revision?: string;
+  measured_peak_memory_mib?: number;
+  max_input_seconds?: number;
+  license_review?: string;
+  validated?: boolean;
+  simulated?: boolean;
+  profile?: { commercial_ok?: boolean };
   id: string;
   available: boolean;
   default: boolean;
   detail: string;
 };
 export type SpecialistTask = {
-  id: "tag_events" | "track_beats" | "transcribe" | "speech_quality";
+  id:
+    | "tag_events"
+    | "track_beats"
+    | "transcribe"
+    | "speech_quality"
+    | "bioacoustics"
+    | "audio_flamingo"
+    | "music_flamingo"
+    | "omni_3b"
+    | "omni_7b";
   name: string;
   available: boolean;
   detail: string;
@@ -159,6 +177,7 @@ export type Catalog = {
   allRoutes: Route[];
   modalities: string[];
   commands: { command: string; modes: string[]; summary: string }[];
+  specialistLimit?: number;
   specialistTasks: SpecialistTask[];
   engine: Engine | null;
   radioSources: { id: string; consent: string; max_seconds?: number }[];
@@ -227,12 +246,14 @@ export function useCatalog(): Catalog {
   const [revision, setRevision] = useState(0);
   const owners = useRef<string[] | null>(null);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
-  const refreshDevices = useCallback(async () => {
+  const refreshDevices = useCallback(async (signal?: AbortSignal) => {
     if (!owners.current?.includes("oida")) return;
     const value = await request<{ devices: Device[] }>(
       "/api/owner/sources/devices",
+      { signal },
     );
-    setState((s) => ({ ...s, devices: value.devices }));
+    if (!signal?.aborted)
+      setState((s) => ({ ...s, devices: value.devices ?? [] }));
   }, []);
   const setProviders = useCallback(
     (providers: Provider[]) => setState((s) => ({ ...s, providers })),
@@ -260,13 +281,20 @@ export function useCatalog(): Catalog {
         routes: allRoutes.filter((r) => r.enabled_by_default),
         modalities: value.controls?.modes ?? [],
         commands: value.controls?.commands ?? [],
-        specialistTasks: value.specialist_tasks ?? [],
+        specialistLimit: value.specialist_registry?.max_tasks ?? 3,
+        specialistTasks: (value.specialist_tasks ?? []).filter(
+          (task: SpecialistTask) => String(task.id) !== "aesthetics",
+        ),
         engine: value.engine ?? null,
         radioSources: value.radio_sources ?? [],
         captureError: value.capture_error ?? null,
         ...(first
           ? {}
-          : { error: s.error.replace(/listening options; ?/, "") }),
+          : {
+              error: s.error
+                .replace("Listening availability unknown. ", "")
+                .replace(/listening options; ?/, ""),
+            }),
       }));
     }
     async function load() {
@@ -310,7 +338,7 @@ export function useCatalog(): Catalog {
       ];
       if (have.includes("oida"))
         jobs.push(
-          refreshDevices().catch(() => {
+          refreshDevices(c.signal).catch(() => {
             failed.push("Mac inputs");
           }),
         );
@@ -334,7 +362,10 @@ export function useCatalog(): Catalog {
             }
             setState((s) => ({
               ...s,
-              modelFederation: value,
+              modelFederation: {
+                ...value,
+                rows: Array.isArray(value.rows) ? value.rows : [],
+              },
               providers: (catalogs.reasoning?.providers ?? []).filter(
                 (p: Provider) => p.id !== "oida_moss",
               ),
@@ -368,6 +399,12 @@ export function useCatalog(): Catalog {
         })
           .then((value) => {
             if (c.signal.aborted) return;
+            if (
+              !Array.isArray(value.destinations) ||
+              !value.choices ||
+              !value.parameters
+            )
+              throw new Error("Incomplete modulation catalog");
             setState((s) => ({ ...s, modulation: value }));
           })
           .catch(() => {
@@ -388,7 +425,16 @@ export function useCatalog(): Catalog {
           try {
             await readListening(false);
           } catch {
-            /* keep the last good catalog; the next tick retries */
+            if (!c.signal.aborted)
+              setState((s) => ({
+                ...s,
+                models: [],
+                specialistTasks: [],
+                engine: null,
+                error: s.error.includes("Listening availability")
+                  ? s.error
+                  : "Listening availability unknown. " + s.error,
+              }));
           }
           if (!c.signal.aborted) timer = setTimeout(tick, 15000);
         };

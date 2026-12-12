@@ -57,3 +57,37 @@ def test_capture_read_does_not_renew_lease_and_unknown_routes_do_not_dispatch():
         is None
     )
     assert calls == []
+
+
+def test_restart_recovers_only_a_matching_germ_receipt_when_stopping():
+    import pytest
+    from fastapi import HTTPException
+
+    from khipu.job_status import settled_job
+
+    action = {"owner": "germ", "job_id": "owned", "settlement": "germ"}
+    receipt = dict(
+        contract="germ/job-lifecycle/v0.1",
+        job_id="owned",
+        status="cancelled",
+        metrics={"execution_state": "settled"},
+    )
+
+    def send(path, **kwargs):
+        if path == "/jobs/owned/receipt":
+            return receipt
+        raise HTTPException(404, "no live worker")
+
+    def stop():
+        return poll_owner(
+            action, send, cancel=True, on_cancelling=lambda: pytest.fail("no acknowledgement")
+        )
+
+    assert stop() == "complete"
+    assert not settled_job(dict(status="done", metrics=dict(receipt_ready=False)))
+    for field in ("contract", "job_id"):
+        original = receipt.pop(field)
+        with pytest.raises(HTTPException) as error:
+            stop()
+        assert error.value.status_code == 409
+        receipt[field] = original

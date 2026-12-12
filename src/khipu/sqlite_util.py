@@ -91,3 +91,23 @@ def transaction(
 def readonly(path: Path | str, *, timeout: float = 5.0):
     with closing(connect(path, timeout=timeout, readonly=True, isolation_level=None)) as db:
         yield db
+
+
+def revision(path):
+    """Cheap invalidation for local SQLite readers, including uncheckpointed writes."""
+    parts = []
+    for suffix in ("", "-wal", "-journal"):
+        try:
+            s = Path(str(path) + suffix).stat()
+        except FileNotFoundError:
+            parts.append(None)
+        except OSError:
+            return None
+        else:
+            # Read-only WAL opening can create an empty sidecar without a commit.
+            parts.append(
+                None
+                if suffix and not s.st_size
+                else (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+            )
+    return tuple(parts) if parts[0] else None

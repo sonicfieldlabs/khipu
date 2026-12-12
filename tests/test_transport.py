@@ -63,7 +63,11 @@ def test_owned_job_timeout_cancel_and_late_settlement(transport, monkeypatch):
 
     def owner(origin, path, **kwargs):
         calls.append(path)
-        return {"status": "cancelled", "metrics": {"execution_state": "cancellation_requested"}}
+        return {
+            "job_id": "owned-job",
+            "status": "cancelled",
+            "metrics": {"execution_state": "cancellation_requested"},
+        }
 
     monkeypatch.setattr("khipu.source_inputs._owner_request", owner)
     transport.command("stop")
@@ -74,6 +78,7 @@ def test_owned_job_timeout_cancel_and_late_settlement(transport, monkeypatch):
     monkeypatch.setattr(
         "khipu.source_inputs._owner_request",
         lambda *a, **kw: {
+            "job_id": "owned-job",
             "status": "cancelled",
             "metrics": {"execution_state": "settled", "receipt_ready": True},
         },

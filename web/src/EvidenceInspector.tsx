@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { openStackSection } from "./stackSections";
+import { SpecialistEvidence } from "./SpecialistEvidence";
 import { ApiError, scoped } from "./api";
 import { RecordEvidence } from "./EvidenceLenses";
 import { apertureLabels, evidenceAccessState } from "./historyState";
@@ -194,9 +196,24 @@ export function EvidenceInspector({
             Permission records allowed access. Claim status records the evidence
             assertion. Unknown apparatus remains unknown.
           </small>
+          <SpecialistEvidence
+            lanes={
+              record?.listening?.["oida.listen"]?.payload
+                ?.specialist_evidence ?? []
+            }
+            audioKey={replay?.state === "retained" ? replay.key : undefined}
+          />
           {replay?.state === "retained" && (
             <div className="evidence-replay">
               <h3>Retained audio replay</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  openStackSection("analysis", "?asset=library:" + replay.key)
+                }
+              >
+                Analyze retained sound
+              </button>
               <audio
                 controls
                 preload="none"

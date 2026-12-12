@@ -12,9 +12,9 @@ import { Confirmed, Notice, readDevice, useAction } from "./remoteShared";
 
 /** The whole line, with "Next" and "Remove" (DESIGN.md §13.6). */
 export function RemoteLine({ onCount }: { onCount?: (count: number) => void }) {
-  const { line, error, refresh } = useLine(5000);
+  const { line, error, refresh } = useLine(5000, false);
   useEffect(() => {
-    if (line) onCount?.(line.waiting.length + line.yielded.length);
+    onCount?.(line ? line.waiting.length + line.yielded.length : 0);
   }, [line, onCount]);
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (!line) return <Notice>Reading the line…</Notice>;
@@ -27,10 +27,11 @@ export function RemoteListening({
 }: {
   onCount?: (count: number) => void;
 }) {
-  const { line, session, refresh } = useLine(5000);
+  const { line, session, refresh, error } = useLine(5000, false);
   useEffect(() => {
-    if (line) onCount?.(line.waiting.length + line.yielded.length);
+    onCount?.(line ? line.waiting.length + line.yielded.length : 0);
   }, [line, onCount]);
+  if (error) return <Notice tone="bad">{error}</Notice>;
   if (!line) return null;
   return (
     <section className="remote-card" aria-label="Heard now">

@@ -61,6 +61,16 @@ export function PlaybackSession({
   }, [ownerControls]);
   // The pill shows the time left; the session itself locks after 15 minutes.
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const explain = () => setOpen(true);
+    const close = () => setOpen(false);
+    window.addEventListener("khipu-playback-locked", explain);
+    window.addEventListener("popstate", close);
+    return () => {
+      window.removeEventListener("khipu-playback-locked", explain);
+      window.removeEventListener("popstate", close);
+    };
+  }, []);
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const box = useRef<HTMLDivElement>(null);
@@ -83,7 +93,14 @@ export function PlaybackSession({
   }, [enabled]);
   useEffect(() => {
     if (!open) return;
+    box.current
+      ?.querySelector<HTMLButtonElement>(".popover button")
+      ?.focus({ preventScroll: true });
     const away = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "Escape")
+        box.current
+          ?.querySelector<HTMLButtonElement>(".pill")
+          ?.focus({ preventScroll: true });
       if (
         event instanceof KeyboardEvent
           ? event.key === "Escape"
@@ -129,6 +146,7 @@ export function PlaybackSession({
             {enabled ? "Lock playback" : "Enable playback for 15 minutes"}
           </button>
           <small>
+            {!enabled && "Enable playback, then press Play on the sound. "}
             {!ownerControls &&
               "Public playback consent applies only to this tab and does not grant access to private media. "}
             Outputs may contain frequencies outside 20 Hz–20 kHz or have unknown

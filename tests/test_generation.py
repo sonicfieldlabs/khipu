@@ -77,6 +77,7 @@ def test_library_listening_resolves_sound_then_requests_retained_window(monkeypa
         if path.endswith("/resolve"):
             return {
                 "path": "/allowed/sound.wav",
+                "sha256": "9" * 64,
                 "sound_id": "sound_parent",
                 "receipt": {"simulated": {"source_type": "designed"}},
             }
@@ -109,6 +110,7 @@ def test_library_listening_resolves_sound_then_requests_retained_window(monkeypa
     path, body = calls[-1]
     assert path == "/gateway/listen-window"
     assert body["path"] == "/allowed/sound.wav"
+    assert body["expected_source_sha256"] == "9" * 64
     assert body["start_seconds"] == 2.0 and body["seconds"] == 10.0
     assert body["retain_library_audio"] is True
     assert body["library_parent_sound_id"] == "sound_parent"
@@ -131,6 +133,7 @@ def test_job_status_survives_gateway_restart_via_germ_receipt(monkeypatch):
             raise HTTPException(404, "job not found")
         return {
             "job_id": "old-job",
+            "contract": "germ/job-lifecycle/v0.1",
             "status": "done",
             "metrics": {"execution_state": "settled"},
         }
@@ -171,3 +174,35 @@ def test_research_origin_artifact_and_hash_boundary(monkeypatch, tmp_path):
     assert c.get(base + "notes.json").status_code == 409
     location["path"] = str(tmp_path / "outside.json")
     assert c.get(base + "notes.json").status_code == 404
+
+
+def test_matching_durable_job_only():
+    from fastapi import HTTPException
+
+    from khipu.job_status import read_generation_job, settled_job
+
+    def read(path):
+        if not path.endswith("/receipt"):
+            raise HTTPException(404)
+        return dict(
+            contract="germ/job-lifecycle/v0.1",
+            job_id="match",
+            status="done",
+            metrics={"execution_state": "settled"},
+        )
+
+    assert settled_job(read_generation_job(read, "match"))
+    with pytest.raises(HTTPException, match="different job"):
+        read_generation_job(read, "mismatch")
+    for state in ("interrupted", "unknown", "future", "cancellation_requested"):
+        assert not settled_job(
+            dict(status="done", metrics=dict(execution_state=state, receipt_ready=True))
+        )
+
+
+def test_library_source_must_still_match_selection():
+    from fastapi import HTTPException
+
+    for digest in (None, "a" * 64):
+        with pytest.raises(HTTPException):
+            listening.resolved_digest({"sha256": digest}, "b" * 64)

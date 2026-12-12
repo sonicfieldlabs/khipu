@@ -87,15 +87,13 @@ function AuditumDetail({ id }: { id: string }) {
   const retained = usePrivateRead<any>({
     key: `memory-detail:${id}:${attempt}`,
     load: async (signal) =>
-      (
-        await read("/" + encodeURIComponent(id), {
-          signal,
-          limit: 16 * 1024 * 1024,
-          timeout: 75000,
-        })
-      ).record,
+      await read("/" + encodeURIComponent(id), {
+        signal,
+        limit: 16 * 1024 * 1024,
+        timeout: 75000,
+      }),
   });
-  const record = retained.value;
+  const record = retained.value?.record;
   const error = retained.error?.message;
   if (error)
     return (
@@ -142,7 +140,14 @@ function AuditumDetail({ id }: { id: string }) {
       {!record.summary ? null : (
         <p className="memory-summary">{record.summary}</p>
       )}
-      <SpecialistEvidence lanes={report?.specialist_evidence || []} />
+      <SpecialistEvidence
+        lanes={report?.specialist_evidence || []}
+        audioKey={
+          retained.value?.replay?.state === "retained"
+            ? retained.value.replay.key
+            : undefined
+        }
+      />
       <AuditumStack id={id} />
       <h4>Attributable listenings</h4>
       <ul>

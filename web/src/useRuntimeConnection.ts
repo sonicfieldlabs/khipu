@@ -72,11 +72,13 @@ export function useRuntimeConnection() {
     verify.current = () => check(true);
     const foreground = () => check();
     check();
+    window.addEventListener("online", foreground);
     window.addEventListener("focus", foreground);
     document.addEventListener("visibilitychange", foreground);
     return () => {
       alive = false;
       clearTimeout(timer);
+      window.removeEventListener("online", foreground);
       window.removeEventListener("focus", foreground);
       document.removeEventListener("visibilitychange", foreground);
     };

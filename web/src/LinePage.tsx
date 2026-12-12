@@ -1,11 +1,11 @@
 import { LineList } from "./LineList";
 import { itemLabel, lineStateText } from "./listen";
-import { Listening, useNow } from "./NowPage";
+import { Listening, LineFailure, useNow } from "./NowPage";
 import { PageHead } from "./ui";
 
 /** Line (DESIGN.md §13.4): what is heard, everything waiting and scheduled, what returns. */
 export default function LinePage() {
-  const { line, session, error, refresh } = useNow();
+  const { line, session, error, refresh } = useNow(3000, false);
   return (
     <main id="main" className="line-page">
       <PageHead
@@ -13,10 +13,12 @@ export default function LinePage() {
         sub={
           line
             ? `transport ${line.transport} · one thing heard at a time`
-            : "reading…"
+            : error
+              ? "line unavailable"
+              : "reading…"
         }
       />
-      {error && <p role="alert">{error}</p>}
+      {error && <LineFailure message={error} retry={refresh} />}
       {line && (
         <>
           <section className="now-band" aria-labelledby="line-now">

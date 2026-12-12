@@ -101,7 +101,7 @@ def fixture(tmp_path, actions, **rules):
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "gen_1"}]}
         if path == "/jobs/gen_1":
-            return {"status": "done"}
+            return {"job_id": "gen_1", "status": "done"}
         if path == "/workspace/jobs/gen_1/sounds":
             return {"items": [{"key": "c" * 64, "sound_id": "new"}]}
         raise AssertionError(path)
@@ -545,7 +545,7 @@ def routing_fixture(tmp_path, records, **rules):
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "gen_1"}]}
         if path == "/jobs/gen_1":
-            return {"status": "done"}
+            return {"job_id": "gen_1", "status": "done"}
         if path == "/workspace/jobs/gen_1/sounds":
             return {"items": [{"key": "c" * 64, "sound_id": "new", "duration": 5.0}]}
         raise AssertionError(path)

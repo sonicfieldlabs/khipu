@@ -72,14 +72,25 @@ def build_router(
         modulation = getattr(programs_service, "modulation_state", lambda: {})()
         operations = recent(120)
         swarms = programs_service.swarms(limit=10)
+        run_ids = {a["run_ids"][-1] for swarm in swarms for a in swarm["agents"] if a["run_ids"]}
+        runs = {}
+        if run_ids:
+            reader = get_control()
+            if hasattr(reader, "get_many"):
+                runs = reader.get_many(run_ids)
+            else:
+                for identifier in run_ids:
+                    try:
+                        runs[identifier] = reader.get(identifier)
+                    except HTTPException as exc:
+                        if exc.status_code != 404:
+                            raise
+        paths_by_parent = {}
+        for position, path in enumerate(paths):
+            paths_by_parent.setdefault(path.get("parent_id"), []).append(position)
         for swarm in swarms:
             for agent in swarm["agents"]:
-                child = None
-                if agent["run_ids"]:
-                    try:
-                        child = get_control().get(agent["run_ids"][-1])
-                    except HTTPException:
-                        child = None  # A missing run row must not take the whole feed down.
+                child = runs.get(agent["run_ids"][-1]) if agent["run_ids"] else None
                 if child:
                     analysis_receipt = (child.get("results") or {}).get("analysis_receipt")
                     child = {
@@ -90,17 +101,12 @@ def build_router(
                     if analysis_receipt:
                         child["analysis_receipt"] = analysis_receipt
                 agent["current_run"] = child
-                agent["paths"] = [
-                    p
-                    for p in paths
-                    if p.get("parent_id") in agent["run_ids"]
-                    or p.get("parent_id")
-                    in [
-                        d["id"]
-                        for d in agent.get("discoveries", [])
-                        + ([agent["discovery_current"]] if agent.get("discovery_current") else [])
-                    ]
-                ]
+                parents = set(agent["run_ids"])
+                parents.update(d["id"] for d in agent.get("discoveries", []))
+                if agent.get("discovery_current"):
+                    parents.add(agent["discovery_current"]["id"])
+                positions = sorted(i for key in parents for i in paths_by_parent.get(key, ()))
+                agent["paths"] = [paths[i] for i in positions]
                 # Live cards need current activity; full plans, events and evidence
                 # remain in the dedicated History endpoint.
                 agent.pop("reasoning_settings", None)

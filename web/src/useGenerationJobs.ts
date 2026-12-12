@@ -6,6 +6,8 @@ import { useStackVisible } from "./useKhipuFeed";
 import { settledJob as terminal, type OwnerJob as Job } from "./ownerContracts";
 
 const MAX_POLL_FAILURES = 5;
+const pendingJob = (job: Job) =>
+  !terminal(job) && job.status !== "needs_review";
 
 function retainedJobs(): Job[] {
   try {
@@ -26,15 +28,14 @@ function retainedJobs(): Job[] {
 }
 
 /** Owns retained IDs and completion-based polling, separate from the form. */
-export function useGenerationJobs(
-  refresh: () => void,
-  setError: (value: string) => void,
-) {
+export function useGenerationJobs(refresh: () => void) {
   const visible = useStackVisible();
+  const onSettled = useRef(refresh);
+  onSettled.current = refresh;
   const [jobs, setJobs] = useState<Job[]>(retainedJobs);
-  const failures = useRef(0);
-  const [retryTick, setRetryTick] = useState(0);
-  const active = jobs.some((job) => !terminal(job));
+  const retries = useRef(new Map<string, { count: number; due: number }>());
+
+  const active = jobs.some(pendingJob);
   useEffect(() => {
     try {
       const storageKey = workspaceStorageKey("generation-jobs", "v1");
@@ -46,57 +47,99 @@ export function useGenerationJobs(
     } catch {
       /* owner jobs remain durable */
     }
-    if (!active || !visible || failures.current >= MAX_POLL_FAILURES) return;
-    const delay = Math.min(2000 * 2 ** failures.current, 30_000);
+    const pending = jobs.filter(pendingJob);
+    const schedule = retries.current;
+    for (const id of schedule.keys()) {
+      if (!pending.some((j) => j.job_id === id)) schedule.delete(id);
+    }
+    if (!active || !visible) return;
+    const now = Date.now();
+    for (const job of pending) {
+      if (!schedule.has(job.job_id))
+        schedule.set(job.job_id, { count: 0, due: now + 2000 });
+    }
+    const due = Math.min(...pending.map((j) => schedule.get(j.job_id)!.due));
+    if (!Number.isFinite(due)) return;
     const c = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const updates = await Promise.all(
-          jobs
-            .filter((j) => !terminal(j))
-            .map(async (job) => {
-              try {
-                return (await generationApi(`/jobs/${job.job_id}`, {
-                  signal: c.signal,
-                })) as Job;
-              } catch (e) {
-                if (e instanceof Error && e.message.includes("job not found"))
-                  return {
-                    ...job,
-                    status: "error",
-                    error:
-                      "Job is no longer in the gateway. Finished audio remains in the library.",
-                  };
-                throw e;
-              }
-            }),
+    const timer = window.setTimeout(
+      async () => {
+        const ready = pending.filter(
+          (j) => schedule.get(j.job_id)!.due <= Math.max(due, Date.now()),
+        );
+        const results = await Promise.allSettled(
+          ready.map(async (job) => {
+            const value = (await generationApi(`/jobs/${job.job_id}`, {
+              signal: c.signal,
+            })) as Job;
+            if (value.job_id !== job.job_id)
+              throw new Error("Job status belongs to another request");
+            return value;
+          }),
         );
         if (c.signal.aborted) return;
-        failures.current = 0;
+        const updates = new Map<string, Job>();
+        results.forEach((result, index) => {
+          const job = ready[index];
+          const id = job.job_id;
+          if (result.status === "fulfilled") {
+            const value = result.value;
+            const review =
+              ["interrupted", "unknown"].includes(
+                value.metrics?.execution_state ?? "",
+              ) || value.status === "needs_review";
+            schedule.set(id, {
+              count: 0,
+              due: review ? Infinity : Date.now() + 2000,
+            });
+            updates.set(
+              id,
+              review
+                ? {
+                    ...value,
+                    status: "needs_review",
+                    error: "Check this job in Monitor before retrying.",
+                  }
+                : value,
+            );
+          } else {
+            const count = (schedule.get(id)?.count ?? 0) + 1;
+            const paused = count >= MAX_POLL_FAILURES;
+            schedule.set(id, {
+              count,
+              due: paused
+                ? Infinity
+                : Date.now() + Math.min(2000 * 2 ** count, 30000),
+            });
+            const detail = errorMessage(
+              result.reason,
+              "Cannot read job status",
+            );
+            const error = paused
+              ? `${detail} Automatic checks paused for this job.`
+              : detail;
+            updates.set(id, { ...job, error });
+          }
+        });
         setJobs((current) =>
-          current.map(
-            (job) => updates.find((j) => j.job_id === job.job_id) ?? job,
-          ),
+          current.map((job) => updates.get(job.job_id) ?? job),
         );
-        if (updates.some(terminal)) refresh();
-      } catch (e) {
-        if (!c.signal.aborted) {
-          failures.current += 1;
-          const detail = errorMessage(e, "Cannot read job status");
-          setError(
-            failures.current >= MAX_POLL_FAILURES
-              ? `${detail} Stopped polling after ${MAX_POLL_FAILURES} failures; reload to retry.`
-              : detail,
-          );
-          if (failures.current < MAX_POLL_FAILURES)
-            setRetryTick((tick) => tick + 1);
-        }
-      }
-    }, delay);
+        if (Array.from(updates.values()).some(terminal)) onSettled.current();
+      },
+      Math.max(0, due - now),
+    );
     return () => {
       c.abort();
       clearTimeout(timer);
     };
-  }, [jobs, active, refresh, visible, retryTick]);
-  return { jobs, setJobs, active };
+  }, [jobs, active, visible]);
+  const retry = (id: string) => {
+    if (!jobs.some((job) => job.job_id === id && pendingJob(job))) return;
+    retries.current.set(id, { count: 0, due: Date.now() });
+    setJobs((old) =>
+      old.map((job) =>
+        job.job_id === id ? { ...job, error: undefined } : job,
+      ),
+    );
+  };
+  return { jobs, setJobs, active, retry };
 }

@@ -680,3 +680,48 @@ def test_the_audio_decision_model_is_supervised_only_when_configured_and_oida_is
     path.write_text(text.replace("jev = 45196\n", ""))
     with pytest.raises(ValueError, match="configured together"):
         stack.load_config(path)
+
+
+def test_analysis_manifests_and_handoff_are_explicit_and_workspace_bound(tmp_path, monkeypatch):
+    path = config(tmp_path)
+    manifest = tmp_path / "local.json"
+    manifest.write_text('{"deployments":[]}')
+    monkeypatch.setenv("OIDA_DEEP_CONFIG", "untrusted")
+    monkeypatch.setenv("OIDA_GERM_OUTPUT_ROOT", "wrong")
+    plain = stack.Supervisor(stack.load_config(path)).environment("testing", "g1", owner="oida")
+    assert "OIDA_GERM_OUTPUT_ROOT" not in plain and "OIDA_DEEP_CONFIG" not in plain
+    path.write_text(
+        path.read_text() + "\n[runtime]\nmodel_budget_mib = 8192\n[analysis]\n"
+        "handoff = true\nacoustic_library = true\n"
+        + "".join(f'{key} = "{manifest}"\n' for key in stack.ANALYSIS_CONFIG)
+    )
+    supervisor = stack.Supervisor(stack.load_config(path))
+    env = {
+        owner: supervisor.environment("testing", "g1", owner=owner)
+        for owner in ("khipu", "oida", "germ", "akousmata", "planner")
+    }
+    assert env["oida"]["OIDA_GERM_OUTPUT_ROOT"] == env["germ"]["GERM_OUTPUT_DIR"]
+    assert env["oida"]["OIDA_GERM_URL"] == env["khipu"]["KHIPU_OWNER_GERM"]
+    for owner, values in env.items():
+        for recipients, variable in stack.ANALYSIS_CONFIG.values():
+            assert (variable in values) == (owner in recipients.split())
+        assert ("LISTENINGSTACK_MODEL_BUDGET_MIB" in values) == (
+            owner in {"oida", "germ", "akousmata"}
+        )
+    manifest.write_text("[]")
+    with pytest.raises(ValueError, match="JSON object"):
+        stack.load_config(path)
+
+
+def test_deep_specialist_profiles_are_explicit_and_scoped_to_oida(tmp_path):
+    path = config(tmp_path)
+    path.write_text(
+        path.read_text() + "\n[analysis]\ndeep_fixtures = true\nnoncommercial_research = true\n"
+    )
+    supervisor = stack.Supervisor(stack.load_config(path))
+    env = supervisor.environment("testing", "g1", owner="oida")
+    assert env["OIDA_DEEP_MOCK"] == "1" and env["OIDA_RESEARCH_PROFILE"] == "noncommercial_research"
+    assert "OIDA_DEEP_MOCK" not in supervisor.environment("testing", "g1", owner="germ")
+    path.write_text(path.read_text().replace('oida = "stub"', 'oida = "mac-mps"'))
+    with pytest.raises(ValueError, match="stub profile"):
+        stack.load_config(path)

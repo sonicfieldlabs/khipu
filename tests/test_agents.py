@@ -456,3 +456,22 @@ def test_a_switch_turned_off_while_the_order_waits_refuses_it_at_the_line(desk):
         app.state.sessions().get(started["session"])
     error, reconciled = tool(srv, "reconcile", request_id="agent-arpa_waiting01")
     assert not error and reconciled["outcome"] == "not_started", reconciled
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        "{}",
+        "null",
+        '{"contract":"other"}',
+        '{"contract":"khipu/agent-access/v2","revision":2,"sources":{"radio":"true"}}',
+    ],
+)
+def test_invalid_stored_permissions_never_restore_defaults(tmp_path, text):
+    store = AgentAccess(tmp_path)
+    store.path.write_text(text)
+    value = store.read()
+    assert not any(value["sources"].values()) and not any(value["deciders"].values())
+    assert not value["reports"] and not value["sessions"]["own_word_hours"]
+    assert value.get("unreadable")

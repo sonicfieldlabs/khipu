@@ -38,6 +38,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from . import session_ledger
+
 ORDER = "khipu/session-order/v1"
 SESSION = "khipu/session/v1"
 BRIEF = "khipu/session-brief/v1"
@@ -331,6 +333,7 @@ class SessionService:
                 "CREATE INDEX IF NOT EXISTS idx_session_records_record "
                 "ON session_records(session, record)"
             )
+            session_ledger.install(db)
             for identifier, raw in db.execute(
                 "SELECT id, payload FROM sessions "
                 "WHERE json_extract(payload, '$.state') IN ('listening', 'yielded', 'resting', 'waiting')"
@@ -350,9 +353,10 @@ class SessionService:
 
     @contextmanager
     def db(self, *, immediate: bool = True):
-        from .sqlite_util import transaction
+        from .sqlite_util import readonly, transaction
 
-        with transaction(self.root / "sessions.sqlite3", timeout=15, immediate=immediate) as db:
+        opening = transaction if immediate else readonly
+        with opening(self.root / "sessions.sqlite3", timeout=15) as db:
             yield db
 
     # -- the transport participant ------------------------------------------------------
@@ -381,6 +385,7 @@ class SessionService:
                         background=bool(live.get("background")),
                         yielding=live["yield"].is_set(),
                         resting=bool(live.get("resting")),
+                        run=live.get("run"),
                     )
         return None
 
@@ -409,7 +414,7 @@ class SessionService:
             live["wake"].set()
             return True
 
-    def skip(self):
+    def skip(self, *, expected_session=None, expected_run=None):
         """End the current window now and go on to the next sound. The owner's."""
         with self.lock:
             running = next(((i, v) for i, v in self.live.items() if v["thread"].is_alive()), None)
@@ -417,30 +422,25 @@ class SessionService:
                 return None
             identifier, live = running
             run = live.get("run")
-            if run:
-                live["skip"] = True
-            else:
+            if expected_session is not None and (
+                identifier != expected_session or not run or run != expected_run
+            ):
+                return None
+            if not run:  # Internal untargeted wake. HTTP skips always name a window.
                 live["wake"].set()
-        if run:
+                return dict(session=identifier, run=None)
             event = self.control.events.get(run)
-            if event:
-                event.set()
+            if not event:
+                return None
+            live["skip"] = True
+            event.set()
         return dict(session=identifier, run=run)
 
     # -- complete per-session move index (unbounded past MAX_MOVES=500) -------------------
 
     def _record_move(self, session_id: str, move: dict) -> None:
         with self.db() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO session_records VALUES (?,?,?,?,?)",
-                (
-                    session_id,
-                    int(move["move"]),
-                    move.get("record"),
-                    str(move.get("source") or ""),
-                    str(move.get("status") or ""),
-                ),
-            )
+            session_ledger.append(db, session_id, move)
 
     def _heard_sources(self, value: dict, *, db=None) -> set[str]:
         heard = {m["source"] for m in value.get("moves") or [] if m.get("status") == "complete"}
@@ -510,15 +510,15 @@ class SessionService:
         ]
         return mine[-limit:]
 
-    def _by_source_counts(self, value: dict) -> dict[str, int]:
+    def _by_source_counts(self, value: dict, db=None) -> dict[str, int]:
         sid = value.get("id")
         if sid:
-            with self.db(immediate=False) as db:
-                rows = db.execute(
-                    "SELECT source, COUNT(*) FROM session_records "
-                    "WHERE session=? AND status='complete' GROUP BY source",
-                    (sid,),
-                ).fetchall()
+            if db is None:
+                with self.db(immediate=False) as conn:
+                    return self._by_source_counts(value, conn)
+            rows = db.execute(
+                "SELECT source,windows FROM session_counts WHERE session=? AND windows>0", (sid,)
+            ).fetchall()
             if rows:
                 return {src: int(cnt) for src, cnt in rows if src}
         by_source: dict[str, int] = {}
@@ -529,12 +529,30 @@ class SessionService:
 
     # -- storage --------------------------------------------------------------------------
 
-    def save(self, value):
+    def save(self, value, *, move=None, files=None, decision=None):
         value["updated_at"] = now_iso(self.clock())
+        sid = value["id"]
+        payload = json.dumps(value, separators=(",", ":"))
         with self.lock, self.db() as db:
+            if files is not None:
+                db.execute("DELETE FROM session_files WHERE session=?", (sid,))
+                db.executemany(
+                    "INSERT INTO session_files VALUES (?,?,?)",
+                    ((sid, i, json.dumps(f)) for i, f in enumerate(files)),
+                )
+            if move is not None:
+                session_ledger.append(db, sid, move)
+                if move.get("decision") and move["status"] == "complete":
+                    self._outcome(
+                        move["decision"],
+                        dict(record=move.get("record"), source=move["source"]),
+                        db=db,
+                    )
+            if decision:
+                self._store_decision(*decision, db=db)
             db.execute(
                 "INSERT OR REPLACE INTO sessions VALUES (?,?,?)",
-                (value["id"], value["updated_at"], json.dumps(value)),
+                (sid, value["updated_at"], payload),
             )
 
     def get(self, identifier):
@@ -548,7 +566,8 @@ class SessionService:
     def view(self, value):
         """A session as it leaves the store: the record, without its bulky parts."""
         out = {k: v for k, v in value.items() if k not in {"moves", "marks", "plan"}}
-        out["moves"] = len(value.get("moves") or [])
+        out["moves"] = session_ledger.count(value)
+        out["run_count"] = value.get("run_count", len(value.get("runs") or []))
         out["mark"] = len(value.get("marks") or [])
         return out
 
@@ -607,7 +626,7 @@ class SessionService:
     # -- preparing ------------------------------------------------------------------------
 
     def _preset(self, identifier):
-        with self.control.db() as db:
+        with self.control.read_db() as db:
             row = db.execute("SELECT payload FROM presets WHERE id=?", (identifier,)).fetchone()
         if row is None:
             raise SessionError(
@@ -732,18 +751,17 @@ class SessionService:
     def _timing_basis(self, route_preset):
         """Seconds a listening with this route preset took here, from the last complete runs."""
         durations = []
-        with self.control.db() as db:
-            rows = db.execute("SELECT payload FROM runs ORDER BY updated DESC LIMIT 400").fetchall()
-        for (raw,) in rows:
-            run = json.loads(raw)
-            if run.get("status") != "complete":
-                continue
-            if ((run.get("options") or {}).get("source") or {}).get("route_preset") != route_preset:
-                continue
+        with self.control.read_db() as db:
+            rows = db.execute(
+                """SELECT created_at,updated FROM runs_cards
+                WHERE route IS ? AND status='complete' ORDER BY updated DESC LIMIT 50""",
+                (route_preset,),
+            ).fetchall()
+        for begin, end in rows:
             try:
-                began = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
-                ended = datetime.fromisoformat(run["updated_at"].replace("Z", "+00:00"))
-            except (KeyError, ValueError):
+                began = datetime.fromisoformat(begin.replace("Z", "+00:00"))
+                ended = datetime.fromisoformat(end.replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError):
                 continue
             durations.append(max(0.1, (ended - began).total_seconds()))
             if len(durations) >= 50:
@@ -783,7 +801,7 @@ class SessionService:
                     total += path.stat().st_size
             except OSError:
                 continue
-        with self.control.db() as db:
+        with self.control.read_db() as db:
             count = db.execute("SELECT count(*) FROM runs").fetchone()[0]
         if not count:
             return assumed, "No listening here yet: 4 MiB a listening is assumed"
@@ -1019,14 +1037,8 @@ class SessionService:
                 marks=[],
                 computer=dict(memory=None, free_disk_bytes=None, read_at=None),
             )
-            with self.db() as db:
-                db.execute("DELETE FROM session_files WHERE session=?", (identifier,))
-                db.executemany(
-                    "INSERT INTO session_files VALUES (?,?,?)",
-                    [(identifier, i, json.dumps(f)) for i, f in enumerate(files)],
-                )
             self._mark(value, "started")
-            self.save(value)
+            self.save(value, files=files)
             self._launch(value)
         except BaseException:
             with self.lock, self.control.lock:
@@ -1127,10 +1139,28 @@ class SessionService:
         made = sum(int(value.get(k) or 0) for k in ("windows", "failed", "skipped"))
         marks.append(dict(mark=len(marks) + 1, at=now_iso(self.clock()), reason=reason, move=made))  # fmt: skip
 
-    def brief(self, identifier, since_mark=0):
-        value = self.get(identifier)
-        marks = value.get("marks") or []
-        since = next((m["move"] for m in marks if m["mark"] == since_mark), 0) if since_mark else 0
+    def brief(self, identifier, since_mark=0, after_move=None, limit=100):
+        with self.db(immediate=False) as db:
+            db.execute("BEGIN")
+            row = db.execute("SELECT payload FROM sessions WHERE id=?", (identifier,)).fetchone()
+            if row is None:
+                raise SessionError(404, "No session has that id")
+            value = json.loads(row[0])
+            marks = value.get("marks") or []
+            since = (
+                next((m["move"] for m in marks if m["mark"] == since_mark), 0) if since_mark else 0
+            )
+            by_source = self._by_source_counts(value, db)
+            recent = db.execute(
+                """SELECT record FROM session_records WHERE session=? AND seq>?
+                               AND record IS NOT NULL ORDER BY seq DESC LIMIT 50""",
+                (identifier, since),
+            ).fetchall()
+            page = (
+                session_ledger.page(db, identifier, after_move, limit)
+                if after_move is not None
+                else None
+            )
         moves = [
             {
                 k: m.get(k)
@@ -1139,7 +1169,6 @@ class SessionService:
             for m in (value.get("moves") or [])
             if m["move"] > since
         ][-20:]
-        by_source = self._by_source_counts(value)
         elapsed = max(
             0.0,
             (value.get("ended_epoch") or self.clock())
@@ -1172,17 +1201,31 @@ class SessionService:
             failed=[
                 dict(source=k, reason=v) for k, v in sorted((value.get("dropped") or {}).items())
             ],
-            records=[
+            records=[r[0] for r in reversed(recent)]
+            or [
                 m["record"]
                 for m in (value.get("moves") or [])
                 if m["move"] > since and m.get("record")
             ][-50:],
             computer=value.get("computer"),
             current=value.get("current"),
+            move_count=session_ledger.count(value),
         )
+        if page is not None:
+            out["move_page"] = page
         return out
 
     # -- the work -------------------------------------------------------------------------
+
+    def _checkpoint(self, value, move):
+        try:
+            self.save(value, move=move)
+        except Exception:
+            # The finalizer must never re-save a rolled-back cursor without its evidence.
+            previous = self.get(value["id"])
+            value.clear()
+            value.update(previous)
+            raise
 
     def _end(self, value, end, reason):
         moment = self.clock()
@@ -1344,9 +1387,6 @@ class SessionService:
         ).get("listening_mode")
         value["memory"] = rc.fold(value.get("memory") or rc.empty_memory(), source, move=move,
                                   mode=heard_mode)  # fmt: skip
-        pending = value.pop("pending_decision", None)
-        if pending:
-            self._outcome(pending, dict(record=record, source=source))
         clean_last = {
             k: v
             for k, v in selection.items()
@@ -1581,7 +1621,6 @@ class SessionService:
             else None,
             outcome=None,
         )
-        self._store_decision(decision, sent)
         if chosen is not None:
             value["pending_decision"] = decision["id"]
         value.setdefault("decisions_tail", []).append(
@@ -1589,16 +1628,30 @@ class SessionService:
         )
         value["decisions_tail"] = value["decisions_tail"][-8:]
 
-    def _store_decision(self, decision, sent):
-        with self.db() as db:
+        try:
+            self.save(value, decision=(decision, sent))
+        except Exception:
+            previous = self.get(value["id"])
+            value.clear()
+            value.update(previous)
+            raise
+
+    def _store_decision(self, decision, sent, *, db=None):
+        if db is None:
+            with self.db() as conn:
+                return self._store_decision(decision, sent, db=conn)
+        else:
             db.execute(
                 "INSERT OR REPLACE INTO decisions VALUES (?,?,?,?,?)",
                 (decision["id"], decision["session"], decision["step"], json.dumps(decision),
                  json.dumps((sent or {}).get("context") or {})),
             )  # fmt: skip
 
-    def _outcome(self, identifier, outcome):
-        with self.db() as db:
+    def _outcome(self, identifier, outcome, *, db=None):
+        if db is None:
+            with self.db() as conn:
+                return self._outcome(identifier, outcome, db=conn)
+        else:
             row = db.execute("SELECT payload FROM decisions WHERE id=?", (identifier,)).fetchone()
             if row:
                 value = json.loads(row[0])
@@ -2127,18 +2180,30 @@ class SessionService:
         self.save(value)
         try:
             while self.clock() - began < give_up:
-                if self._sleep(live, 30):
+                # A resource rest is also a session boundary. The clock, disk
+                # floor and stop request may all change while we are waiting.
+                remaining = min(give_up - (self.clock() - began), self._time_left(value))
+                self._sleep(live, max(0, min(30, remaining)))
+                if ended := self._bounds(value, live):
+                    return ended
+                if live["yield"].is_set() and self._at_boundary(value):
+                    # Check pressure again on return, even within the same hour.
+                    value["computer"].pop("read_epoch", None)
                     return None
-                if self.pressure() != "critical":
-                    value.update(state="listening", rest_reason=None)
+                reading = self._read_computer(value)
+                reading["read_epoch"] = self.clock()
+                if reading["memory"] != "critical":
+                    value["state"] = "listening"
                     return None
         finally:
+            value["rest_reason"] = None
             with self.lock:
                 live["resting"] = False
         return "memory", "The computer's memory stayed critical"
 
     def work(self, value):
         live = self.live[value["id"]]
+        checkpoint_pending = False
         files = self._files(value["id"])
         held = None  # the arrival this session holds while it hears it whole
         last_pulse = value.get("last_pulse_epoch")
@@ -2238,8 +2303,12 @@ class SessionService:
                     skipped = bool(live.get("skip"))
                     live["skip"] = False
                 ok = run.get("status") == "complete" and not skipped
-                value["runs"].append(run.get("id"))
-                value["runs"] = value["runs"][-2000:]
+                # Until checkpointed, counters and cursor updates belong to this window only.
+                checkpoint_pending = True
+                value["run_count"] = value.get("run_count", len(value["runs"])) + int(
+                    bool(run.get("id"))
+                )
+                value["runs"] = (value["runs"] + [run.get("id")])[-64:]
                 move = dict(
                     at=now_iso(self.clock()), move=value["windows"] + value["failed"] + value.get("skipped", 0) + 1,
                     source=_source_of(selection), label=selection["label"],
@@ -2249,9 +2318,32 @@ class SessionService:
                     reason=("Skipped by its owner" if skipped else None) if ok or skipped
                     else (run.get("error") or "The listening did not complete")[:240],
                 )  # fmt: skip
-                value["moves"].append(move)
-                value["moves"] = value["moves"][-MAX_MOVES:]
-                self._record_move(value["id"], move)
+                origin = value.get("origin") or {}
+                move.update(
+                    seconds=selection["seconds"],
+                    started_at=now_iso(began),
+                    elapsed_seconds=round(max(0, self.clock() - began), 3),
+                    listened_seconds=selection["seconds"] if ok else 0,
+                    decision=value.get("pending_decision"),
+                    mode=selection.get("listening_mode")
+                    or value["plan"]["base"]["source"].get("listening_mode"),
+                    relisten=bool(selection.get("relisten")),
+                    permission=dict(
+                        order_digest=value.get("order_digest"),
+                        agent=bool(origin.get("agent")),
+                        approved_by_owner=origin.get("approved_by_owner"),
+                        allow_external_audio=bool(
+                            (run.get("options") or {}).get("allow_external_audio")
+                            or ((run.get("options") or {}).get("source") or {}).get(
+                                "allow_external_audio"
+                            )
+                        ),
+                        lease=bool(selection.get("lease_id")),
+                    ),
+                )
+                if ok:
+                    value.pop("pending_decision", None)
+                value["moves"] = (value["moves"] + [move])[-64:]
                 if skipped:
                     value["skipped"] = value.get("skipped", 0) + 1
                 elif ok:
@@ -2304,7 +2396,11 @@ class SessionService:
                             value["dropped"][key] = move["reason"]
                             self._mark(value, "source failed")
                 self._advance(value, slot, files, ok, skipped=skipped, selection=selection)
-                if value["order"]["recursion"]["enabled"] and ok:
+                recurse = value["order"]["recursion"]["enabled"] and ok
+                if recurse:
+                    # Checkpoint before waiting for the owner. No SQLite lock spans the call.
+                    self._checkpoint(value, move)
+                    checkpoint_pending = False
                     self._recurse(value, slot, files, run, selection, live)
                 if held and slot["kind"] == "files" and value["cursor"]["window"] == 0:
                     self._hold(value, dict(kind="file", ref=held), False)
@@ -2313,10 +2409,15 @@ class SessionService:
                     self._mark(value, "quarter hour")
                     mark_at = self.clock()
                 value["ran_seconds"] = round(self.clock() - value["started_epoch"], 1)
-                self.save(value)
+                self._checkpoint(value, None if recurse else move)
+                checkpoint_pending = False
         except InterruptedError:
+            if checkpoint_pending:
+                value = self.get(value["id"])
             self._end(value, "stopped", "Stopped with the transport")
         except Exception as exc:  # a defect, said and kept
+            if checkpoint_pending:
+                value = self.get(value["id"])
             from .operations import safe_error
 
             self._end(value, "failed", safe_error(exc))
@@ -2633,8 +2734,13 @@ def build_router(get_control) -> APIRouter:
         )
 
     @router.get("/{identifier}/brief")
-    def brief(identifier: str, since_mark: int = Query(0, ge=0, le=100000)):
-        return refusing(get_service().brief, identifier, since_mark)
+    def brief(
+        identifier: str,
+        since_mark: int = Query(0, ge=0, le=100000),
+        after_move: int | None = Query(None, ge=0),
+        limit: int = Query(100, ge=1, le=200),
+    ):
+        return refusing(get_service().brief, identifier, since_mark, after_move, limit)
 
     @router.post("/{identifier}/{action}")
     def act(identifier: str, action: str, request: Request):

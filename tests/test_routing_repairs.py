@@ -7,12 +7,12 @@ from khipu.listening import Selection
 from khipu.routing_candidates import candidates, validate_decision
 
 
-def test_specialist_wire_envelope_and_four_lanes():
+def test_specialist_wire_envelope_and_three_lanes():
     source = Selection(
         kind="library",
         ref="a" * 64,
         label="Fixture",
-        specialist_tasks=["tag_events", "track_beats", "transcribe", "speech_quality"],
+        specialist_tasks=["tag_events", "track_beats", "speech_quality"],
         specialist_deployments={
             "tag_events": {
                 "provider_id": "oida_specialists",

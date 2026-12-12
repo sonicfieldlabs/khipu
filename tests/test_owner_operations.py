@@ -102,6 +102,7 @@ def test_batch_render_keeps_every_job_and_requires_receipt(owned, monkeypatch):
         if path.endswith("/cancel"):
             return {"status": "cancelled"}
         return {
+            "job_id": path.rsplit("/", 1)[-1],
             "status": "cancelled",
             "metrics": {"execution_state": "settled", "receipt_ready": settled},
         }

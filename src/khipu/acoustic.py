@@ -3,8 +3,9 @@
 import asyncio
 import json
 import re
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from .owners import checked_origin
 from .source_inputs import owner_request
@@ -26,8 +27,8 @@ def build_router(origins):
         )
 
     @router.get("/status")
-    def status():
-        return call("/status")
+    def status(model_id: str | None = Query(None, max_length=120)):
+        return call("/status" + ("?" + urlencode({"model_id": model_id}) if model_id else ""))
 
     @router.post("/{operation}")
     async def action(operation: str, request: Request):
@@ -48,11 +49,17 @@ def build_router(origins):
         return await asyncio.to_thread(call, "/" + operation, body)
 
     @router.post("/jobs/{job_id}/cancel")
-    def cancel(job_id: str, request: Request):
+    def cancel(job_id: str, request: Request, model_id: str | None = Query(None, max_length=120)):
         if request.headers.get("origin") not in {None, str(request.base_url).rstrip("/")}:
             raise HTTPException(403, "Acoustic controls require the same origin")
         if not re.fullmatch("[a-f0-9]{32}", job_id):
             raise HTTPException(400, "Invalid job")
-        return call("/jobs/" + job_id + "/cancel", {})
+        return call(
+            "/jobs/"
+            + job_id
+            + "/cancel"
+            + ("?" + urlencode({"model_id": model_id}) if model_id else ""),
+            {},
+        )
 
     return router

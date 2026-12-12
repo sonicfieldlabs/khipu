@@ -1,4 +1,4 @@
-import { errorMessage } from "./readLifecycle";
+import { backoffDelay, errorMessage } from "./readLifecycle";
 import { useSyncExternalStore } from "react";
 import { request as read } from "./api";
 import { PRIVATE_LEASE_MS } from "./privateRead";
@@ -26,6 +26,7 @@ let eventTimer: ReturnType<typeof setTimeout> | undefined;
 let hintTimer: ReturnType<typeof setTimeout> | undefined;
 let cursor: string | null = null;
 let eventFailures = 0;
+let readFailures = 0;
 let lastHintRead = -Infinity;
 function stopEvents() {
   clearTimeout(eventTimer);
@@ -36,6 +37,7 @@ function stopEvents() {
   events = null;
   cursor = null;
   eventFailures = 0;
+  readFailures = 0;
   lastHintRead = -Infinity;
 }
 function invalidateTelemetry() {
@@ -49,7 +51,7 @@ function invalidateTelemetry() {
 function hintedRefresh() {
   // Collapse bursts into at most one fresh snapshot per second. A hint never
   // renews private access; only a successful monitoring/state response can.
-  if (hintTimer !== undefined) return;
+  if (hintTimer !== undefined || readFailures) return;
   hintTimer = setTimeout(
     () => {
       hintTimer = undefined;
@@ -114,6 +116,7 @@ async function refresh() {
       fallback: "Khipu status unavailable",
     });
     if (!controller.signal.aborted) {
+      readFailures = 0;
       snapshot = {
         data: value,
         error: "",
@@ -137,6 +140,7 @@ async function refresh() {
     }
   } catch (e) {
     if (!controller.signal.aborted) {
+      readFailures = Math.min(5, readFailures + 1);
       // A failed permission recheck must remove retained private telemetry.
       clearTimeout(expiry);
       snapshot = {
@@ -152,6 +156,8 @@ async function refresh() {
     request = null;
     if (subscribers.size && stackVisible()) {
       const active =
+        snapshot.data?.transport?.queue?.queued > 0 ||
+        snapshot.data?.transport?.queue?.dispatching > 0 ||
         snapshot.data?.transport?.active > 0 ||
         snapshot.data?.transport?.requests > 0 ||
         (snapshot.data?.runs || []).some((r: any) =>
@@ -169,12 +175,23 @@ async function refresh() {
         (snapshot.data?.transport?.actions || []).some((a: any) =>
           ["running", "capturing", "cancelling"].includes(a.status),
         );
-      timer = setTimeout(refresh, refreshPending ? 0 : active ? 2000 : 10000);
+      timer = setTimeout(
+        refresh,
+        readFailures
+          ? backoffDelay(1000, readFailures, 30000)
+          : refreshPending
+            ? 0
+            : active
+              ? 2000
+              : 10000,
+      );
     }
   }
 }
-function visibility() {
-  if (!stackVisible()) {
+function visibility(event?: Event) {
+  if (event?.type === "pageshow" && !(event as PageTransitionEvent).persisted)
+    return;
+  if (event?.type === "pagehide" || !stackVisible()) {
     stopEvents();
     clearTimeout(timer);
     clearTimeout(expiry);
@@ -182,7 +199,8 @@ function visibility() {
     request = null;
     snapshot = { data: null, error: "", expiresAt: 0 };
     notify();
-  } else void refresh();
+  } else if (!request && (event?.type !== "popstate" || !snapshot.data))
+    void refresh();
 }
 function workspaceChanged() {
   stopEvents();
@@ -199,6 +217,9 @@ function subscribe(listener: () => void) {
   if (subscribers.size === 1) {
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("popstate", visibility);
+    window.addEventListener("pagehide", visibility);
+    window.addEventListener("pageshow", visibility);
+    window.addEventListener("online", visibility);
     window.addEventListener("khipu-workspace-change", workspaceChanged);
     void refresh();
   }
@@ -213,13 +234,21 @@ function subscribe(listener: () => void) {
       snapshot = { data: null, error: "", expiresAt: 0 };
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("popstate", visibility);
+      window.removeEventListener("pagehide", visibility);
+      window.removeEventListener("pageshow", visibility);
+      window.removeEventListener("online", visibility);
       window.removeEventListener("khipu-workspace-change", workspaceChanged);
     }
   };
 }
 export const refreshKhipuFeed = () => void refresh();
+const idle = { data: null, error: "", expiresAt: 0 };
+const inactive = () => () => {};
 export function useKhipuFeed() {
-  return useSyncExternalStore(subscribe, () => snapshot);
+  const active = usePanelActive();
+  return useSyncExternalStore(active ? subscribe : inactive, () =>
+    active ? snapshot : idle,
+  );
 }
 
 const subscribeVisibility = (listener: () => void) => {

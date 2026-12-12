@@ -327,3 +327,60 @@ def test_multi_traffic_trace_fixture_and_segregation():
     assert assertions["nonacoustic_account_is_acoustic_measurement"] is False
     assert assertions["public_url_is_capture_receipt"] is False
     assert assertions["reacquiring_stream_is_same_byte_relistening"] is False
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "POST"])
+def test_owner_pool_discards_idle_eof_and_retries_only_reads_on_fresh_connection(
+    monkeypatch, method
+):
+    import queue
+    import socket
+    from contextlib import ExitStack
+
+    pool = queue.LifoQueue()
+    sent = []
+    with ExitStack() as stack:
+
+        class Connection:
+            def __init__(self, name):
+                self.name = name
+                self.sock, peer = socket.socketpair()
+                stack.callback(self.sock.close)
+                stack.callback(peer.close)
+                if name == "idle":
+                    peer.close()
+
+            def request(self, verb, *_args, **_kwargs):
+                sent.append((self.name, verb))
+                if self.name != "fresh":
+                    raise ConnectionResetError
+
+            def getresponse(self):
+                return SimpleNamespace(
+                    status=200, version=11, read=lambda _: b"{}", getheader=lambda _: "close"
+                )
+
+            def close(self):
+                self.sock.close()
+
+        pool.put(Connection("older"))
+        pool.put(Connection("raced"))
+        pool.put(Connection("idle"))
+        monkeypatch.setattr(sources, "_pool_for", lambda *_: pool)
+        monkeypatch.setattr(
+            sources.http.client, "HTTPConnection", lambda *a, **kw: Connection("fresh")
+        )
+
+        def request():
+            return sources._pooled_http_request(
+                "http://127.0.0.1:5191", "/test", method, {}, None, 1, 10
+            )
+
+        if method == "POST":
+            with pytest.raises(ConnectionResetError):
+                request()
+            assert sent == [("raced", method)]
+        else:
+            assert request() == (200, b"{}")
+            assert sent == [("raced", method), ("fresh", method)]
+        assert pool.qsize() == 1

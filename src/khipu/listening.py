@@ -24,6 +24,7 @@ from .source_inputs import (
     owner_request,
     refusal,
 )
+from .specialists import MAX_SPECIALISTS, ListeningTask, check_specialists, listening_options
 
 #: The listening loop's moves that produced the next listening (earworm/listening-circuit/v1),
 #: set by Khipu's circuit around one owned listening. Oída checks them and writes them on the
@@ -51,6 +52,7 @@ LEASE_LISTEN_FIELDS = frozenset(
         "specialist_deployments",
         "speech_vad",
         "speech_alignment",
+        "speech_task",
         "speech_language",
         "remember",
         "route_preset",
@@ -117,19 +119,29 @@ class DeclaredLineage(BaseModel):
     operation: str | None = Field(default=None, min_length=1, max_length=64)
 
 
+def resolved_digest(location, expected):
+    digest = location.get("sha256")
+    if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
+        raise HTTPException(409, "The library owner could not verify this sound")
+    if expected and digest != expected:
+        raise HTTPException(409, "The library sound changed after selection")
+    return digest
+
+
 class Selection(BaseModel):
     folder_sweep: FolderSweep | None = None
     aperture: Aperture | None = None
     window_bounds: list[float] | None = Field(default=None, min_length=2, max_length=2)
-    specialist_tasks: list[Literal["tag_events", "track_beats", "transcribe", "speech_quality"]] = (
-        Field(default_factory=list, max_length=4)
-    )
+    specialist_tasks: list[ListeningTask] = Field(default_factory=list, max_length=MAX_SPECIALISTS)
     # T5: explicit specialist deployment per task — the owner's deployment
     # identity (manifest id). The T1 SpecialistSelection AudioModel envelope
     # stays the parity contract for run snapshots; this surface binds the
     # identity the owner admitted. An unknown deployment is reported
     # unavailable in its lane — never substituted, never a positive finding.
-    specialist_deployments: dict[str, str | None] = Field(default_factory=dict, max_length=4)
+    specialist_deployments: dict[str, str | None] = Field(
+        default_factory=dict, max_length=MAX_SPECIALISTS
+    )
+    speech_task: Literal["transcribe", "translate"] = "transcribe"
     speech_vad: bool = True
     speech_alignment: bool = False
     speech_language: Literal["English", "Spanish", "Portuguese"] | None = None
@@ -196,6 +208,12 @@ class Selection(BaseModel):
             and self.thinking_budget >= self.max_new_tokens
         ):
             raise ValueError("The thinking budget must leave room for an answer")
+        if len(set(self.specialist_tasks)) != len(self.specialist_tasks):
+            raise ValueError("Duplicate specialist task")
+        if self.kind == "cosmic" and self.specialist_tasks:
+            raise ValueError("Specialists require an audio source")
+        if self.speech_task == "translate" and "transcribe" not in self.specialist_tasks:
+            raise ValueError("Translation requires the transcribe specialist")
         if set(self.specialist_deployments) - set(self.specialist_tasks):
             raise ValueError("A specialist deployment names a task that was not selected")
         pattern = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -346,7 +364,7 @@ def build_router(origins):
 
     @router.get("/options")
     def options():
-        value = call("/listening/options")
+        value = listening_options(call("/listening/options"))
         # Capture sources are optional; their absence must not disable Listening.
         try:
             capture = call("/sources/capture")
@@ -401,8 +419,15 @@ def build_router(origins):
             if req.kind == "simulated":
                 designed_receipt = location["receipt"]
             library_parent = location["sound_id"]
-            req = req.model_copy(update={"kind": "file", "ref": location["path"]})
+            req = req.model_copy(
+                update={
+                    "kind": "file",
+                    "ref": location["path"],
+                    "expected_source_sha256": resolved_digest(location, req.expected_source_sha256),
+                }
+            )
         controls = call("/listening/options")
+        check_specialists(req, controls)
         preset = next(
             (
                 p
@@ -435,6 +460,7 @@ def build_router(origins):
             speech_vad=req.speech_vad,
             speech_alignment=req.speech_alignment,
             speech_language=req.speech_language,
+            speech_task=req.speech_task,
             model_id=req.model_id
             if (req.explicit_passes if req.explicit_passes is not None else preset["moss_passes"])
             else None,

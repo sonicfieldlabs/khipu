@@ -10,8 +10,8 @@ software qualification, not provider, physical audio, or deployment evidence.
 | Distribution | Version | Wheel SHA-256 |
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
-| akousma | 0.11.2 | `8496f54976408139a5e90bfba4ecfff3732795340925605f228bdc0d99e16b9f` |
-| akousmata | 0.10.3 | `dd1cce85b691f0c13bb0ad4fafad898d40f5b618ddd6d0a8d31f705eab8878d8` |
+| akousma | 0.11.3 | `b9049b4b4a61821472eee20afbacfc007bd8cca80e6f54a6cb67ec193ed2e20c` |
+| akousmata | 0.10.4 | `3941ba0a84ef3584be5a42ba0299a40bcd2f6af4aae3ac52e1ede9ec2d9a25f8` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,
 payload inventory and this guide before installing:
@@ -40,8 +40,8 @@ uv venv --python 3.13 /tmp/khipu-cohort-venv
 uv pip install --python /tmp/khipu-cohort-venv/bin/python \
   /path/to/sonicfield_khipu-0.15.1-py3-none-any.whl \
   vendor/akouo_contract-0.13.2-py3-none-any.whl \
-  vendor/akousma-0.11.2-py3-none-any.whl \
-  vendor/akousmata-0.10.3-py3-none-any.whl
+  vendor/akousma-0.11.3-py3-none-any.whl \
+  vendor/akousmata-0.10.4-py3-none-any.whl
 uv pip check --python /tmp/khipu-cohort-venv/bin/python
 ```
 

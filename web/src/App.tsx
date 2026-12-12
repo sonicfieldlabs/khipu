@@ -90,7 +90,51 @@ export default function App() {
     if (dashboard && controls) setVisitedStack(true);
   }, [controls, dashboard]);
   useEffect(() => {
-    const change = () => setRoute(location.pathname + location.search);
+    let observer: MutationObserver | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const clearFocus = () => {
+      observer?.disconnect();
+      clearTimeout(timer);
+    };
+    const view = () =>
+      location.pathname +
+      "?" +
+      (new URLSearchParams(location.search).get("view") ?? "");
+    let lastView = view();
+    const change = () => {
+      setMenuOpen(false);
+      setRoute(location.pathname + location.search);
+      if (view() === lastView) return;
+      lastView = view();
+      clearFocus();
+      // Wait for a lazy view to replace the opening message. A later tap or
+      // keystroke always takes priority over this pending focus transfer.
+      if (location.hash || !window.MutationObserver) return;
+      const focus = () => {
+        const main = document.querySelector<HTMLElement>(
+          "main#main:not([hidden])",
+        );
+        if (!main || main.closest("[hidden]")) return;
+        const heading =
+          main.querySelector<HTMLElement>(
+            ".control-sections > section:not([hidden]) h2, .dashboard-section:not([hidden]) h2",
+          ) ?? main.querySelector<HTMLElement>("h1");
+        if (!heading || !heading.getClientRects().length) return;
+        clearFocus();
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      };
+      observer = new window.MutationObserver(focus);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+      timer = setTimeout(clearFocus, 5000);
+    };
+    document.addEventListener("keydown", clearFocus);
+    document.addEventListener("pointerdown", clearFocus);
     const navigate = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
@@ -172,14 +216,17 @@ export default function App() {
       const section = sectionForHash(location.hash);
       if (!section) return;
       history.replaceState(null, "", section + location.search);
-      change();
+      window.dispatchEvent(new PopStateEvent("popstate"));
       window.scrollTo(0, 0);
     };
-    anchored();
     document.addEventListener("click", navigate);
     window.addEventListener("popstate", change);
     window.addEventListener("hashchange", anchored);
+    anchored();
     return () => {
+      clearFocus();
+      document.removeEventListener("keydown", clearFocus);
+      document.removeEventListener("pointerdown", clearFocus);
       document.removeEventListener("click", navigate);
       window.removeEventListener("popstate", change);
       window.removeEventListener("hashchange", anchored);
@@ -241,6 +288,7 @@ export default function App() {
             >
               <RemotePage
                 key={`${remoteRuntime.workspace?.id ?? "legacy"}:${remoteRuntime.workspace?.generation ?? "0"}`}
+                connected={!connection.error}
                 workspace={remoteRuntime.workspace?.name}
                 playback={<PlaybackSession ownerControls />}
               />

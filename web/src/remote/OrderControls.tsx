@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deliveryKey, type Arrival } from "../arrivals";
 import {
   describeItem,
@@ -14,6 +14,7 @@ import {
   Notice,
   spanWindow,
   useAction,
+  watchConfirmation,
   wholeNumber,
   type Span,
 } from "./remoteShared";
@@ -46,11 +47,33 @@ export function OrderControls({
   const chosen = presets.find((item) => item.id === preset);
   // One request id per choice: pressing again after a lost answer finds the order it made.
   const request = useRef(orderId(deliveryKey()));
-  const change = () => {
-    request.current = orderId(deliveryKey());
+  // Invalidate even an in-flight dry run before it can turn into a real order.
+  // Keep the same delivery key across a lost response for an unchanged choice.
+  const version = useRef(0);
+  const deadline = useRef(0);
+  const clear = () => {
+    version.current++;
+    deadline.current = 0;
     setPreview(null);
     setPending(null);
   };
+  const change = () => {
+    request.current = orderId(deliveryKey());
+    clear();
+  };
+  useEffect(() => {
+    change();
+    const stop = watchConfirmation(clear);
+    return () => {
+      version.current++;
+      stop();
+    };
+  }, [arrival.id, device, chosen?.id, chosen?.kind, chosen?.name]);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(clear, Math.max(0, deadline.current - Date.now()));
+    return () => clearTimeout(timer);
+  }, [pending]);
   const order = (): QueueOrder => ({
     preset,
     arrival_id: arrival.id,
@@ -177,11 +200,15 @@ export function OrderControls({
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {
+                  if (Date.now() >= deadline.current || document.hidden)
+                    return clear();
+                  const current = version.current;
                   const item = await placeOrder({
                     ...pending,
                     confirm_outside: preview.outside.length > 0,
                   });
-                  placedNow(describeItem(item));
+                  if (version.current === current)
+                    placedNow(describeItem(item));
                 })
               }
             >
@@ -191,7 +218,8 @@ export function OrderControls({
               type="button"
               className="remote-button"
               data-kind="quiet"
-              onClick={change}
+              disabled={action.busy}
+              onClick={clear}
             >
               Not now
             </button>
@@ -204,18 +232,27 @@ export function OrderControls({
             type="button"
             className="remote-button"
             data-kind="primary"
-            disabled={action.busy || !preset}
+            disabled={action.busy || !chosen}
             onClick={() =>
               void action.run(async () => {
+                const current = version.current;
                 const asked = order();
+                deadline.current = Date.now() + 30000;
                 const looked = await previewOrder(asked);
+                if (
+                  version.current !== current ||
+                  Date.now() >= deadline.current ||
+                  document.hidden
+                )
+                  return;
                 // Said before anything is queued: how many passes, and what leaves the envelope.
                 if (looked.outside.length || (looked.passes ?? 1) > 1) {
                   setPreview(looked);
                   setPending(asked);
                   return;
                 }
-                placedNow(describeItem(await placeOrder(asked)));
+                const item = await placeOrder(asked);
+                if (version.current === current) placedNow(describeItem(item));
               })
             }
           >

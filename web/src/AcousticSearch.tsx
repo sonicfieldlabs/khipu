@@ -23,23 +23,49 @@ type Match = {
   deployment_id: string;
 };
 const api = scoped("/api/owner/acoustic", "Acoustic retrieval is unavailable");
-const call = (path: string, body?: object, signal?: AbortSignal) =>
-  api(path, { body, signal, timeout: 330000, limit: 2 * 1024 * 1024 });
+const embeddings = scoped(
+  "/api/owner/analysis/embeddings",
+  "Oída embeddings unavailable",
+);
 export function AcousticSearch({
   scope = "all",
+  analysis = false,
   seeds = [],
   onSound,
   onMemory,
 }: {
+  analysis?: boolean;
   scope?: "all" | "memory" | "library";
   seeds?: Seed[];
   onSound?: (key: string) => void;
   onMemory?: (card: Card) => void;
 }) {
+  const [model, setModel] = useState("");
+  const [method, setMethod] = useState("pca");
+  const projection = usePrivateResult<any>();
+  const call = (path: string, body?: object, signal?: AbortSignal) => {
+    const query =
+      model && (!body || path.includes("/cancel"))
+        ? "?model_id=" + encodeURIComponent(model)
+        : "";
+    const route = analysis
+      ? path === "/query"
+        ? "/search"
+        : path === "/backfill"
+          ? "/index"
+          : path
+      : path;
+    return (analysis ? embeddings : api)(route + query, {
+      body: body && model ? { ...body, model_id: model } : body,
+      signal,
+      timeout: 330000,
+      limit: 2 * 1024 * 1024,
+    });
+  };
   const [expanded, setExpanded] = useState(false);
   const [queryNotice, setQueryNotice] = useState("");
   const retained = usePrivateRead<any>({
-    key: `acoustic-status:${scope}`,
+    key: `acoustic-status:${scope}:${analysis}:${model}`,
     enabled: expanded,
     interval: 5000,
     load: (signal) => call("/status", undefined, signal),
@@ -67,7 +93,8 @@ export function AcousticSearch({
           setQueryNotice(
             "This query exceeded 77 tokens; CLAP used its first 77 tokens. Shorten it for a complete query.",
           );
-      } else await retained.refresh();
+      } else if (path === "/cluster") projection.retain(value);
+      else await retained.refresh();
     });
   }
   const selected = asset || seeds[0]?.id;
@@ -81,8 +108,8 @@ export function AcousticSearch({
     >
       <summary>Acoustic memory · find related sounds</summary>
       <small>
-        Indexed sonic resemblance with local CLAP. Scores are cosine values, not
-        probabilities; audio and Auditums stay unchanged.
+        Indexed sonic resemblance with a local encoder. Cosine scores depend on
+        the selected model. Audio and Auditums stay unchanged.
         {status?.stored_index &&
           ` ${status.stored_index.assets} stored sources · ${status.stored_index.segments} segments.`}
         {status?.space &&
@@ -94,6 +121,52 @@ export function AcousticSearch({
           } · vectors are keyed by this space, so a changed encoder never mixes with an older index.`}
       </small>
       {error && <p role="alert">{error}</p>}
+      {analysis && (
+        <div className="jukebox-toolbar">
+          <label>
+            Embedding deployment
+            <select
+              disabled={busy || !!active}
+              value={model}
+              onChange={(e) => {
+                setModel(e.target.value);
+                result.clear();
+                projection.clear();
+                setQueryNotice("");
+              }}
+            >
+              <option value="">Owner default</option>
+              {(status?.configured_models ?? []).map((m: string) => (
+                <option key={m}>{m}</option>
+              ))}
+              <option value="mock">Simulated encoder</option>
+            </select>
+          </label>
+          <label>
+            Projection
+            <select value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="pca">PCA</option>
+              <option value="umap">UMAP</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={busy || !!active || !status?.available}
+            onClick={() =>
+              void action("/cluster", {
+                scope,
+                method,
+                include_generated: generated,
+              })
+            }
+          >
+            Cluster indexed sounds
+          </button>
+        </div>
+      )}
+      {analysis && projection.value && status && (
+        <Projection result={projection.value} onSound={onSound} />
+      )}
       {status && !status.available ? (
         <p>{status.reason}</p>
       ) : (
@@ -296,5 +369,69 @@ export function AcousticSearch({
         </>
       )}
     </details>
+  );
+}
+
+function Projection({
+  result,
+  onSound,
+}: {
+  result: {
+    method: string;
+    points: { asset_id: string; coordinates: number[] }[];
+  };
+  onSound?: (key: string) => void;
+}) {
+  const pts = result.points;
+  if (!pts.length) return <p>No eligible indexed segments.</p>;
+  const scale = (axis: number) => {
+    const values = pts.map((p) => p.coordinates[axis]);
+    const min = Math.min(...values),
+      max = Math.max(...values);
+    return (n: number) => (min === max ? 0.5 : (n - min) / (max - min));
+  };
+  const x = scale(0),
+    y = scale(1);
+  return (
+    <figure>
+      <figcaption>
+        {result.method.toUpperCase()} · {pts.length} segments · proximity is a
+        model estimate
+      </figcaption>
+      <svg
+        role="img"
+        aria-label="Indexed sound projection"
+        viewBox="0 0 480 208"
+        style={{ maxWidth: "34rem", width: "100%" }}
+      >
+        {pts.map((p, i) => (
+          <circle
+            key={i}
+            cx={8 + x(p.coordinates[0]) * 464}
+            cy={200 - y(p.coordinates[1]) * 192}
+            r={4}
+            fill="currentColor"
+          >
+            <title>{p.asset_id}</title>
+          </circle>
+        ))}
+      </svg>
+      <details>
+        <summary>Inspect segment coordinates</summary>
+        {pts.map((p, i) => (
+          <p className="break" key={i}>
+            {p.asset_id} · {p.coordinates.map((n) => n.toFixed(3)).join(", ")}
+            {p.asset_id.startsWith("library:") && onSound && (
+              <button
+                type="button"
+                onClick={() => onSound(p.asset_id.slice(8))}
+              >
+                Select
+              </button>
+            )}
+          </p>
+        ))}
+      </details>
+    </figure>
   );
 }

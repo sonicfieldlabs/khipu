@@ -91,7 +91,9 @@ tick, with the queue's discipline:
   resumes after it. Only the owner marks an item `next`, from the desk or the phone; an agent's
   request to do so is refused.
 - **"Skip"** (`POST /api/owner/line/skip`) ends the current listening now, not at a boundary, and
-  the line moves on. It is the owner's; the record of the cut listening says it was skipped.
+  the line moves on. The owner sends the displayed run ID in `run` and the session ID
+  in `session` for a session window. A missing or changed target returns 409 and leaves
+  playback alone. The record of a cut listening says it was skipped.
 
 ### States
 

@@ -106,7 +106,11 @@ def test_situated_generate_without_review_returns_break():
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "job_1"}]}
         if path == "/jobs/job_1":
-            return {"status": "done", "metrics": {"execution_state": "completed"}}
+            return {
+                "job_id": "job_1",
+                "status": "done",
+                "metrics": {"execution_state": "settled", "receipt_ready": True},
+            }
         if path == "/workspace/jobs/job_1/sounds":
             return {"items": [{"sound_id": "snd_1", "key": "a" * 64}]}
         raise AssertionError(f"Unexpected call {owner} {path}")

@@ -48,7 +48,9 @@ def build_router(origins, workspace_context=None):
         text = ""
         if path is not None:
             try:
-                text = path.read_text(encoding="utf-8")
+                with path.open("r", encoding="utf-8") as stream:
+                    raw = stream.read(MAX_LISTENING_CHARACTERS + 1)
+                text = raw[:MAX_LISTENING_CHARACTERS]
             except (OSError, UnicodeDecodeError):
                 raise HTTPException(503, reason)
         else:
@@ -60,7 +62,7 @@ def build_router(origins, workspace_context=None):
             "active": bool(text.strip()),
             "characters": len(text),
             "max_characters": MAX_LISTENING_CHARACTERS,
-            "truncated": False,
+            "truncated": len(raw) > len(text),
             "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             "role": ("situated orientation; never evidence, apparatus, permission, or covenant"),
             "starter": starter,

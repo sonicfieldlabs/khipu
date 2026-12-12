@@ -445,6 +445,9 @@ def create_app(
         from .acoustic import build_router as acoustic_router
 
         app.include_router(acoustic_router(owner_urls))
+        from .analysis import build_router as analysis_router
+
+        app.include_router(analysis_router(owner_urls))
         from .reasoning import build_router as reasoning_router
 
         app.include_router(reasoning_router(owner_urls, situated))

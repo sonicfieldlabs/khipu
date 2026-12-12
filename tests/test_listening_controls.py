@@ -399,7 +399,7 @@ def test_selection_forwards_deployment_ids_to_the_owner(monkeypatch):
                 "models": [{"id": "instruct", "available": True}],
             }
         if path.startswith("/library/audio/"):
-            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1"}
+            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1", "sha256": "d" * 64}
         captured["listen"] = payload
         return {"akousma_id": "akm_t5", "status": "complete"}
 

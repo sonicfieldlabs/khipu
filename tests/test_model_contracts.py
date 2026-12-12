@@ -96,6 +96,7 @@ def test_legacy_and_conflicting_selection():
             if tasks:
                 tasks["items"]["enum"] = ["tag_events", "track_beats", "transcribe"]
                 tasks["maxItems"] = 3
+                node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
                 "allow_external_audio",

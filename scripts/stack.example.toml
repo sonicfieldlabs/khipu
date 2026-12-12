@@ -42,6 +42,11 @@ oida = "stub"
 germ = "mock"
 
 [runtime]
+# Optional shared reservation limits. Measured memory may differ from reservations.
+# model_budget_mib = 24576
+# model_ttl_seconds = 60
+# heavy_residents = 1
+# Oída's offline analysis builds enforce lazy, offline loading even if a legacy flag is set.
 # Load model weights on first use rather than at startup. Left false, a
 # mac-mps stack holds about 10 GB resident from the moment it starts, whether
 # or not anything listens.
@@ -51,3 +56,14 @@ oida_resident = "single"
 # Opening the Hugging Face hub does not download anything by itself; it stops
 # the refusal, so an operator can add a model deliberately.
 allow_model_downloads = false
+
+# Optional owner-local manifests. Enable only reviewed deployments. Paths are absolute.
+# [analysis]
+# specialists = "/absolute/path/to/specialists.json"
+# speech = "/absolute/path/to/speech.json"
+# deep = "/absolute/path/to/deep.json"
+# judges = "/absolute/path/to/judges.json"
+# processing = "/absolute/path/to/processing.json"
+# embeddings = "/absolute/path/to/embeddings.json"
+# handoff = false
+# acoustic_library = false

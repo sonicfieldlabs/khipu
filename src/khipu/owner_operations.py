@@ -11,11 +11,13 @@ from .job_status import settled_job
 
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _CONTROL = {
-    "germ": re.compile(r"/jobs/[A-Za-z0-9_-]{1,100}/cancel"),
+    "germ": re.compile(r"/(?:jobs/[A-Za-z0-9_-]{1,100}|process/results/kp_[a-f0-9]{32})/cancel"),
     "oida": re.compile(
-        r"/(?:operations/[A-Za-z0-9_-]{1,100}/cancel|inputs/[a-f0-9]{32}/stop|reasoning/workspace/(?:routing/)?jobs/[A-Za-z0-9_-]{1,100}/cancel|reasoning/workspace/routing/costs/[A-Za-z0-9_-]{1,100}/reconcile)"
+        r"/(?:embeddings/jobs/[a-f0-9]{32}/cancel(?:\?model_id=[A-Za-z0-9._~%+-]{1,360})?|operations/[A-Za-z0-9_-]{1,100}/cancel|inputs/[a-f0-9]{32}/stop|reasoning/workspace/(?:routing/)?jobs/[A-Za-z0-9_-]{1,100}/cancel|reasoning/workspace/routing/costs/[A-Za-z0-9_-]{1,100}/reconcile)"
     ),
-    "akousmata": re.compile(r"/api/acoustic/jobs/[a-f0-9]{32}/cancel"),
+    "akousmata": re.compile(
+        r"/api/acoustic/jobs/[a-f0-9]{32}/cancel(?:\?model_id=[A-Za-z0-9._~%+-]{1,360})?"
+    ),
 }
 
 
@@ -28,7 +30,18 @@ def identity(owner, path, body):
     operation = body.get("operation_id")
     kind = "operation" if owner == "oida" and operation else "sync"
     job = None
-    if owner == "oida" and path == "/representations/execute":
+    if owner == "oida" and path == "/process/handoff":
+        from .processing import request_hash
+
+        return dict(
+            settlement="processing",
+            job_id=body.get("request_id"),
+            operation_id=None,
+            processing_hash=request_hash(body),
+        )
+    if owner == "oida" and path == "/embeddings/index":
+        kind = "acoustic"
+    elif owner == "oida" and path == "/representations/execute":
         kind, operation = "inscription", body.get("operation_ref")
     elif owner == "oida" and path in {
         "/reasoning/workspace/routing/jobs",
@@ -56,6 +69,14 @@ def identity(owner, path, body):
 def outcome(action, result):
     """Bind an accepted response, preserving any identity sent before dispatch."""
     kind = action["settlement"]
+    if kind == "processing":
+        if (
+            isinstance(result, dict)
+            and result.get("outcome") == "refused"
+            and "group" not in result
+        ):
+            return "complete"
+        return settlement(action, result.get("group") if isinstance(result, dict) else None)
     if kind == "inscription":
         receipt = result.get("execution") if isinstance(result, dict) else None
         return settlement(action, receipt)
@@ -115,6 +136,11 @@ def routes(action):
     ):
         return None, None
     kind = action.get("settlement")
+    if owner == "oida" and job and kind == "processing" and re.fullmatch("kp_[a-f0-9]{32}", job):
+        route = "/process/results/" + job
+        return route, route + "/cancel"
+    if owner == "oida" and job and kind == "acoustic" and re.fullmatch("[a-f0-9]{32}", job):
+        return "/embeddings/status", "/embeddings/jobs/" + job + "/cancel"
     if owner == "oida" and operation and kind == "inscription":
         return "/representations/executions/" + operation, None
     if owner == "germ" and job and kind in {None, "germ"}:
@@ -149,8 +175,28 @@ def settlement(action, result):
         )
     if status in {"interrupted", "needs_review"}:
         return "needs_review"
+    if kind == "processing":
+        if (
+            not action.get("processing_hash")
+            or result.get("request_hash") != action["processing_hash"]
+            or result.get("id") != action.get("job_id")
+        ):
+            return "needs_review"
+        return (
+            "complete"
+            if status in {"done", "cancelled", "failed"}
+            else "running"
+            if status == "running"
+            else "needs_review"
+        )
     if action["owner"] == "germ":
-        if (result.get("metrics") or {}).get("execution_state") in {"interrupted", "unknown"}:
+        if not action.get("job_id") or result.get("job_id") != action["job_id"]:
+            return "needs_review"
+        metrics = result.get("metrics", {})
+        if not isinstance(metrics, dict) or metrics.get("execution_state") in {
+            "interrupted",
+            "unknown",
+        }:
             return "needs_review"
         return "complete" if settled_job(result) else "running"
     if kind in {"routing", "acoustic"}:

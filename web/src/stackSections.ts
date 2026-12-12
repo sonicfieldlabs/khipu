@@ -11,6 +11,7 @@ export const stackSections: StackSection[] = [
   { id: "inscriptions", slug: "inscriptions", label: "Inscriptions" },
   { id: "listening", slug: "listening", label: "Listening" },
   { id: "listening.md", slug: "listening-md", label: "LISTENING.md" },
+  { id: "analysis", slug: "analysis", label: "Analysis" },
   { id: "acoustics", slug: "acoustics", label: "Acoustics" },
   { id: "memory", slug: "memory", label: "Memory" },
   { id: "routing", slug: "routing", label: "Routing" },

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { workspaceContext, workspaceRequestSignal } from "../workspaceContext";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { QueueOrder } from "../listeningQueue";
 import { forgetTake, pendingTakes, stateOf, updateTake } from "./pendingTakes";
 import {
@@ -158,6 +159,22 @@ export function LiveProgramLine({
   );
 }
 
+/** Returning to a page must never revive a previously armed control. */
+export function watchConfirmation(clear: () => void) {
+  const events = [
+    "pagehide",
+    "offline",
+    "hashchange",
+    "khipu-workspace-change",
+  ];
+  events.forEach((event) => window.addEventListener(event, clear));
+  document.addEventListener("visibilitychange", clear);
+  return () => {
+    events.forEach((event) => window.removeEventListener(event, clear));
+    document.removeEventListener("visibilitychange", clear);
+  };
+}
+
 /** A button that asks once more before it acts: a slip of the finger is the phone's real risk. */
 export function Confirmed({
   label,
@@ -173,11 +190,21 @@ export function Confirmed({
   tone?: "bad";
 }) {
   const [asking, setAsking] = useState(false);
+  const deadline = useRef(0);
   useEffect(() => {
     if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 6000);
-    return () => clearTimeout(timer);
-  }, [asking]);
+    const clear = () => setAsking(false);
+    if (disabled) {
+      clear();
+      return;
+    }
+    const timer = setTimeout(clear, Math.max(0, deadline.current - Date.now()));
+    const stop = watchConfirmation(clear);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [asking, disabled]);
   return asking ? (
     <span className="remote-confirm">
       <button
@@ -187,7 +214,12 @@ export function Confirmed({
         disabled={disabled}
         onClick={() => {
           setAsking(false);
-          onConfirm();
+          if (
+            !disabled &&
+            Date.now() < deadline.current &&
+            document.visibilityState !== "hidden"
+          )
+            onConfirm();
         }}
       >
         {confirm}
@@ -207,7 +239,10 @@ export function Confirmed({
       className="remote-button"
       data-tone={tone}
       disabled={disabled}
-      onClick={() => setAsking(true)}
+      onClick={() => {
+        deadline.current = Date.now() + 6000;
+        setAsking(true);
+      }}
     >
       {label}
     </button>
@@ -231,7 +266,10 @@ export function Notice({
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const pending = useRef(false);
   const run = async (work: () => Promise<unknown>, after?: () => void) => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError("");
     try {
@@ -240,6 +278,7 @@ export function useAction() {
     } catch (failure) {
       setError(message(failure));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   };
@@ -264,7 +303,7 @@ export function keptSaid(kept: KeptCount): string {
       ? `${count(kept.unsent, "take")} on this phone ${kept.unsent === 1 ? "waits" : "wait"} to be sent.`
       : "",
     kept.sent
-      ? `${count(kept.sent, "take")} sent without an answer ${kept.sent === 1 ? "is" : "are"} sent again when the page opens.`
+      ? `${count(kept.sent, "take")} sent without an answer ${kept.sent === 1 ? "is" : "are"} sent again only in the original workspace.`
       : "",
     kept.refused
       ? `Khipu refused ${count(kept.refused, "take")}; ${kept.refused === 1 ? "it says" : "they say"} why.`
@@ -279,19 +318,37 @@ export function keptSaid(kept: KeptCount): string {
  * key, so nothing is received twice. A take never sent waits for the operator, and one Khipu
  * refused is never sent again. One pass at a time.
  */
-let sending: Promise<KeptCount> | null = null;
+export function retryHere(take: import("./pendingTakes").PendingTake) {
+  return (
+    stateOf(take) === "sent" &&
+    take.destination !== undefined &&
+    take.destination === (workspaceContext()?.id ?? null)
+  );
+}
+const sending = new WeakMap<AbortSignal, Promise<KeptCount>>();
 export function sendKept(): Promise<KeptCount> {
-  sending ??= (async () => {
+  const generation = workspaceRequestSignal();
+  const active = sending.get(generation);
+  if (active) return active;
+  const pass = (async () => {
     let received = 0;
     for (const take of await pendingTakes()) {
-      if (stateOf(take) !== "sent") continue;
+      if (generation.aborted) break;
+      if (!retryHere(take)) continue;
       try {
-        await sendArrival(take.blob, take.sheet, take.key, {
+        const arrival = await sendArrival(take.blob, take.sheet, take.key, {
           sha256: take.sha256,
         });
+        if (generation.aborted) break;
         await forgetTake(take.key);
+        window.dispatchEvent(
+          new CustomEvent("khipu-remote-received", {
+            detail: { key: take.key, arrival },
+          }),
+        );
         received++;
       } catch (error) {
+        if (generation.aborted) break;
         if (refusedForGood(error))
           await updateTake(take.key, {
             state: "refused",
@@ -311,9 +368,10 @@ export function sendKept(): Promise<KeptCount> {
       window.dispatchEvent(new CustomEvent("khipu-remote-kept"));
     return counts;
   })().finally(() => {
-    sending = null;
+    sending.delete(generation);
   });
-  return sending;
+  sending.set(generation, pass);
+  return pass;
 }
 
 /**

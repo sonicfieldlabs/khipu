@@ -70,6 +70,24 @@ def group(method, effect, paths, *, local_only=False):
 
 
 OPERATIONS = (
+    *group(
+        "GET",
+        "read",
+        "analysis/catalog analysis/processing analysis/processing/{identifier} analysis/sources/{key} analysis/embeddings/status",
+        local_only=True,
+    ),
+    *group(
+        "POST",
+        "work",
+        "analysis/evaluate analysis/process analysis/embeddings/{action}",
+        local_only=True,
+    ),
+    *group(
+        "POST",
+        "cancel",
+        "analysis/processing/{identifier}/cancel analysis/embeddings/jobs/{job_id}/cancel",
+        local_only=True,
+    ),
     *group("GET", "read", "research/local/recipes", local_only=True),
     *group("POST", "read", "research/local/recipes/preview", local_only=True),
     *group(

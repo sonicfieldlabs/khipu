@@ -14,8 +14,8 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
+from . import execution_cards, sqlite_util
 from . import modulation as mod
-from . import sqlite_util
 from .discovery import DiscoveryOptions, DiscoveryService
 from .operations import Budget, BudgetEnded, now, safe_error
 from .program_contracts import Plan as Plan
@@ -163,6 +163,27 @@ def plan_summary(plan):
     )
 
 
+def _program_card(value):
+    return {
+        **{
+            k: v
+            for k, v in value.items()
+            if k
+            in {
+                "id",
+                "status",
+                "cycle",
+                "step",
+                "budget",
+                "stopping_reason",
+                "waiting_for",
+                "updated_at",
+            }
+        },
+        "plan": plan_summary(value.get("plan")),
+    }
+
+
 class ProgramService:
     def __init__(self, control):
         self.control = control
@@ -183,7 +204,12 @@ class ProgramService:
                 "CREATE TABLE IF NOT EXISTS modulation_presets (id TEXT PRIMARY KEY, payload TEXT)"
             )
             db.execute("CREATE TABLE IF NOT EXISTS swarms (id TEXT PRIMARY KEY, payload TEXT)")
-            for identifier, payload in db.execute("SELECT id,payload FROM programs").fetchall():
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
+            execution_cards.install(db, "programs", _program_card)
+            for identifier, payload in db.execute(
+                "SELECT id,payload FROM programs WHERE id IN (SELECT id FROM programs_cards WHERE status IN ('running','pausing','paused','stopping'))"
+            ).fetchall():
                 value = json.loads(payload)
                 if value["status"] in {"running", "pausing", "paused", "stopping"}:
                     value.update(
@@ -194,6 +220,11 @@ class ProgramService:
                         "UPDATE programs SET payload=? WHERE id=?",
                         (json.dumps(value), identifier),
                     )
+
+                    execution_cards.update(db, "programs", identifier, _program_card(value))
+
+    def read_db(self):
+        return sqlite_util.readonly(self.root / "programs.sqlite3")
 
     @contextmanager
     def db(self):
@@ -212,11 +243,15 @@ class ProgramService:
                 (program["id"], program["updated_at"], json.dumps(program)),
             )
 
+            execution_cards.update(db, "programs", program["id"], _program_card(program))
+
     def _program(self, db, identifier):
         row = db.execute("SELECT payload FROM programs WHERE id=?", (identifier,)).fetchone()
         if not row:
             raise HTTPException(404, "Chain or loop not found")
-        value = json.loads(row[0])
+        return self._live_program(identifier, json.loads(row[0]))
+
+    def _live_program(self, identifier, value):
         with self.lock:
             meter = self.live.get(identifier, {}).get("meter")
             if meter:
@@ -270,20 +305,24 @@ class ProgramService:
         return value
 
     def get(self, identifier):
-        with self.db() as db:
+        with self.read_db() as db:
             return self._program(db, identifier)
 
     def swarm(self, identifier, db=None):
         # The monitoring feed reads every swarm and every agent twice a second; one
         # connection serves the whole read instead of one per agent.
         if db is None:
-            with self.db() as conn:
+            with self.read_db() as conn:
                 return self.swarm(identifier, conn)
         row = db.execute("SELECT payload FROM swarms WHERE id=?", (identifier,)).fetchone()
         if not row:
             raise HTTPException(404, "Swarm not found")
         value = json.loads(row[0])
         value["agents"] = [self._program(db, i) for i in value["agent_ids"]]
+        return self._swarm_status(value)
+
+    @staticmethod
+    def _swarm_status(value):
         statuses = {p["status"] for p in value["agents"]}
         value["status"] = (
             "running"
@@ -296,39 +335,56 @@ class ProgramService:
         )
         return value
 
-    def swarms(self, limit=None):
-        with self.db() as db:
-            ids = [
-                r[0]
-                for r in db.execute(
-                    "SELECT id FROM swarms ORDER BY rowid DESC LIMIT ?",
-                    (limit if limit is not None else -1,),
-                )
-            ]
-            return [self.swarm(i, db) for i in ids]
+    def swarms(self, limit=None, *, summary=False, db=None):
+        if db is None:
+            with self.read_db() as conn:
+                return self.swarms(limit, summary=summary, db=conn)
+        if not db.in_transaction:
+            db.execute("BEGIN")
+        values = [
+            json.loads(r[0])
+            for r in db.execute(
+                "SELECT payload FROM swarms ORDER BY rowid DESC LIMIT ?",
+                (limit if limit is not None else -1,),
+            )
+        ]
+        ids = list({i for value in values for i in value["agent_ids"]})
+        if not ids:
+            return [self._swarm_status(dict(value, agents=[])) for value in values]
+        sql = (
+            "SELECT id,status FROM programs_cards" if summary else "SELECT id,payload FROM programs"
+        )
+        agents = {
+            key: dict(id=key, status=raw) if summary else self._live_program(key, json.loads(raw))
+            for key, raw in db.execute(
+                sql + " WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(ids),)
+            )
+        }
+        if len(agents) != len(ids):
+            raise HTTPException(404, "Chain or loop not found")
+        return [
+            self._swarm_status(dict(value, agents=[agents[i].copy() for i in value["agent_ids"]]))
+            for value in values
+        ]
 
     def index(self, *, limit=None, text="", kind="all"):
         from .execution_index import read_index
 
-        with self.db() as db:
+        with self.read_db() as db:
             return read_index(
                 db,
                 """
-                SELECT id,json_extract(payload,'$.plan.kind') AS kind,
-                    json_extract(payload,'$.plan.name') AS title,
-                    json_extract(payload,'$.status') AS status,
-                    json_extract(payload,'$.created_at') AS created_at,
-                    json_array_length(payload,'$.run_ids') AS count FROM programs
+                SELECT id,kind,title,status,created_at,count FROM programs_cards
                 UNION ALL
                 SELECT s.id,'swarm',json_extract(s.payload,'$.name'),
                     CASE
-                      WHEN sum(json_extract(p.payload,'$.status') IN ('running','pausing','paused','stopping')) > 0 THEN 'running'
-                      WHEN sum(json_extract(p.payload,'$.status') IN ('needs_review','failed')) > 0 THEN 'needs_review'
-                      WHEN sum(json_extract(p.payload,'$.status') = 'stopped') > 0 THEN 'stopped'
+                      WHEN sum(p.status IN ('running','pausing','paused','stopping')) > 0 THEN 'running'
+                      WHEN sum(p.status IN ('needs_review','failed')) > 0 THEN 'needs_review'
+                      WHEN sum(p.status = 'stopped') > 0 THEN 'stopped'
                       ELSE 'complete' END,
                     json_extract(s.payload,'$.created_at'),count(p.id)
                 FROM swarms s JOIN json_each(s.payload,'$.agent_ids') a
-                    JOIN programs p ON p.id=a.value GROUP BY s.id
+                    JOIN programs_cards p ON p.id=a.value GROUP BY s.id
             """,
                 limit=limit,
                 text=text,
@@ -337,45 +393,43 @@ class ProgramService:
 
     def state(self, *, summary=False, limit=100):
         limit = max(1, min(int(limit), 100))
-        with self.db() as db:
-            result = dict(
-                programs=[
-                    json.loads(r[0])
-                    for r in db.execute(
-                        "SELECT payload FROM programs ORDER BY updated DESC LIMIT ?",
+        with self.read_db() as db:
+            db.execute("BEGIN")
+            programs = (
+                execution_cards.recent(db, "programs", limit, _program_card)
+                if summary
+                else [
+                    json.loads(row[0])
+                    for row in db.execute(
+                        "SELECT payload FROM programs ORDER BY updated DESC,id DESC LIMIT ?",
                         (limit,),
                     )
-                ],
+                ]
+            )
+            return dict(
+                programs=programs,
                 swarms=[
                     {k: v[k] for k in ("id", "name", "status", "agent_ids")}
-                    for v in self.swarms(limit=30)
+                    for v in self.swarms(limit=30, summary=True, db=db)
                 ],
-                presets=[json.loads(r[0]) for r in db.execute("SELECT payload FROM chain_presets")],
+                presets=[
+                    json.loads(row[0]) for row in db.execute("SELECT payload FROM chain_presets")
+                ],
             )
 
-        if summary:
-            result["programs"] = [
-                {
-                    **{
-                        k: v
-                        for k, v in p.items()
-                        if k
-                        in {
-                            "id",
-                            "status",
-                            "cycle",
-                            "step",
-                            "budget",
-                            "stopping_reason",
-                            "waiting_for",
-                            "updated_at",
-                        }
-                    },
-                    "plan": plan_summary(p.get("plan")),
-                }
-                for p in result["programs"]
-            ]
-        return result
+    def _prepared_plan(self, plan, origin=None):
+        from .agent_access import require_run_access
+
+        # Pin the bytes reviewed for each later step without changing the
+        # submitted plan used to recognize a retry of the same request.
+        prepared = plan.model_copy(deep=True)
+        for step in prepared.steps:
+            require_run_access(origin, step)
+            digest = self.control.preflight(step)
+            if digest:
+                step.source.expected_source_sha256 = digest
+        self._validate_modulation(prepared)
+        return prepared
 
     def start_swarm(self, request):
         # Owner catalog reads for every agent's every step happen before the service
@@ -390,10 +444,7 @@ class ProgramService:
             if SwarmSubmit.model_validate(prior["request"]).model_dump() != request.model_dump():
                 raise HTTPException(409, "This request ID names a different Swarm")
             return prior
-        for plan in request.agents:
-            for options in plan.steps:
-                self.control.preflight(options)
-            self._validate_modulation(plan)
+        prepared = [self._prepared_plan(plan) for plan in request.agents]
         with self.lock, self.control.lock:
             if self.control.reserved_by or any(t.is_alive() for t in self.control.threads.values()):
                 raise HTTPException(
@@ -408,7 +459,7 @@ class ProgramService:
                 request=request.model_dump(),
                 agent_ids=[],
             )
-            for index, plan in enumerate(request.agents):
+            for index, plan in enumerate(prepared):
                 child = identifier + "-" + str(index + 1)
                 self.start(
                     Submit(request_id=child, plan=plan),
@@ -439,22 +490,25 @@ class ProgramService:
         return prior
 
     def start(self, request, *, owner=None, deferred=False, policy=None, request_origin=None):
+        from .agent_access import require_run_access
         from .run_contracts import checked_request_origin
 
         request_origin = checked_request_origin(request_origin)
+        prepared = request.plan
         if owner is None:
             # Owner reads before the service locks; a slow owner must not stall the
             # feed or another program's bookkeeping.
             prior = self._prior(request)
             if prior is not None:
                 return prior
-            for options in request.plan.steps:
-                self.control.preflight(options)
-            self._validate_modulation(request.plan)
+            prepared = self._prepared_plan(request.plan, request_origin)
         with self.lock, self.control.lock:
             prior = self._prior(request)
             if prior is not None:
                 return prior
+            if request_origin and request_origin.get("agent"):
+                for step in prepared.steps:
+                    require_run_access(request_origin, step)
             if owner is None:
                 if self.control.reserved_by or any(
                     t.is_alive() for t in self.control.threads.values()
@@ -473,7 +527,7 @@ class ProgramService:
                 id=request.request_id,
                 swarm_id=owner,
                 **({"request_origin": request_origin} if request_origin else {}),
-                plan=request.plan.model_dump(),
+                plan=prepared.model_dump(),
                 initial_plan=request.plan.model_dump(),
                 created_at=now(),
                 status="running",
@@ -1096,6 +1150,7 @@ class ProgramService:
                             raise BudgetEnded(
                                 "Compute operation budget reached; no further work admitted"
                             )
+                        written_ref = options.source.ref
                         options, applied, skipped = engine.apply(
                             options,
                             samples,
@@ -1105,6 +1160,18 @@ class ProgramService:
                             },
                             seconds=seconds,
                         )
+                        if options.source.kind == "library" and options.source.ref != written_ref:
+                            # A signal route explicitly selects a different sound.
+                            # Use its own pin, or resolve it at run admission.
+                            options.source.expected_source_sha256 = next(
+                                (
+                                    step["source"]["expected_source_sha256"]
+                                    for step in program["plan"]["steps"]
+                                    if step["source"]["ref"] == options.source.ref
+                                    and step["source"].get("expected_source_sha256")
+                                ),
+                                None,
+                            )
                         self._append_modulation_event(
                             program,
                             cycle,
@@ -1192,6 +1259,9 @@ class ProgramService:
                             ),
                             owner=state["owner"],
                             guard=checkpoint,
+                            request_origin=program.get("request_origin")
+                            if (program.get("request_origin") or {}).get("agent")
+                            else None,
                             policy=role_policy(program),
                             comparison_ids=comparisons,
                         )

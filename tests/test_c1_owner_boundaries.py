@@ -240,6 +240,19 @@ def test_offline_shows_the_workspace_copy_read_only(monkeypatch, tmp_path):
     assert (tmp_path / "LISTENING.md").read_text().endswith("workspace revision\n")
 
 
+def test_offline_identity_hashes_only_the_effective_revision(tmp_path):
+    import hashlib
+
+    text = "é" * 4000
+    (tmp_path / "LISTENING.md").write_text(text + "extra")
+    client = TestClient(
+        _app_with(covenant.build_router({}, workspace_context=_Workspace(tmp_path)))
+    )
+    value = client.get("/api/owner/covenant").json()
+    assert value["truncated"] and value["text"] == text
+    assert value["sha256"] == hashlib.sha256(text.encode()).hexdigest()
+
+
 def test_offline_without_a_workspace_copy_refuses(monkeypatch, tmp_path):
     def refuse(origin, path, **kwargs):
         raise HTTPException(503, "connection refused")

@@ -3,7 +3,10 @@ import { PanelActivity, usePanelActive } from "./PanelActivity";
 import EvalPresets from "./benchmark/Presets";
 import { ApertureControl } from "./AcousticsPanel";
 import { CurrentModels } from "./CurrentModels";
-import { ModelsPanel } from "./ModelsPanel";
+import { lazy, Suspense } from "react";
+const ModelsPanel = lazy(() =>
+  import("./ModelsPanel").then((m) => ({ default: m.ModelsPanel })),
+);
 import { modelRoutingUI } from "./features";
 import { EffectivePlanPreview } from "./EffectivePlanPreview";
 import { catalogueState } from "./catalogueState";
@@ -24,7 +27,12 @@ import { GenerationModels } from "./GenerationModels";
 import { ListeningWindow } from "./ListeningWindow";
 import { soundLabel } from "./AudioLibrary";
 import { scoped } from "./api";
-import { useKhipuFeed, stackVisible, refreshKhipuFeed } from "./useKhipuFeed";
+import {
+  useKhipuFeed,
+  useStackVisible,
+  stackVisible,
+  refreshKhipuFeed,
+} from "./useKhipuFeed";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTransientNotice } from "./useTransientNotice";
@@ -37,7 +45,9 @@ import { useKhipu } from "./KhipuContext";
 import { choiceName, sourceChoices } from "./sourceChoices";
 import { Reason, SectionHeading, StatusChip } from "./ui";
 import { openStackSection } from "./stackSections";
-import { ModulationPanel } from "./ModulationPanel";
+const ModulationPanel = lazy(() =>
+  import("./ModulationPanel").then((m) => ({ default: m.ModulationPanel })),
+);
 import {
   emptyModulation,
   type EngineSnapshot,
@@ -85,11 +95,15 @@ const kinds: Source["kind"][] = [
 export default function RunWorkspace({
   children,
   library,
+  visited,
+  expandLibrary,
   onMemoryChange,
   section,
 }: {
   children: (swarm: ReactNode) => ReactNode;
   library: AudioLibraryState;
+  visited: ReadonlySet<string>;
+  expandLibrary: () => void;
   onMemoryChange: (recordId: string | null) => void;
   stackPanels: string[];
   /** The section this view shows (DESIGN.md §7); the others stay mounted and hidden. */
@@ -109,6 +123,7 @@ export default function RunWorkspace({
   const { models, routes, modalities, providers, devices, radios, signals } =
     catalog;
   const feed = useKhipuFeed();
+  const activeQuickSetup = useStackVisible() && section === "listening-run";
   const [runDetail, setRunDetail] = useState<Run | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [selectedRun, setSelectedRun] = useState(""),
@@ -214,6 +229,7 @@ export default function RunWorkspace({
           },
         };
   useEffect(() => {
+    if (!activeQuickSetup) return;
     const c = new AbortController();
     setReasoningModels([]);
     api(
@@ -224,13 +240,13 @@ export default function RunWorkspace({
       },
     )
       .then((v) => {
-        if (!c.signal.aborted) setReasoningModels(v.models);
+        if (!c.signal.aborted) setReasoningModels(v.models ?? []);
       })
       .catch((e) => {
         if (!c.signal.aborted) setError((e as Error).message);
       });
     return () => c.abort();
-  }, [options.provider_id]);
+  }, [options.provider_id, activeQuickSetup]);
   const requestRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const row = runs.find((r) => r.id === selectedRun) || runs[0];
   const run =
@@ -643,7 +659,11 @@ export default function RunWorkspace({
                           )}
                           {missing && options.source.ref && (
                             <option value={options.source.ref}>
-                              Unavailable: {options.source.label}
+                              {options.source.kind === "library" &&
+                              library.loading
+                                ? "Checking"
+                                : "Unavailable"}{" "}
+                              · {options.source.label}
                             </option>
                           )}
                           {choices.map((c) => (
@@ -655,6 +675,13 @@ export default function RunWorkspace({
                       )}
                     </label>
                   )}
+                  {options.source.kind === "library" &&
+                    sourceMode !== 5 &&
+                    library.total && (
+                      <button type="button" onClick={expandLibrary}>
+                        Show all {library.total.toLocaleString()} sounds
+                      </button>
+                    )}
                   {options.source.kind === "cosmic" && sourceMode !== 5 && (
                     <label>
                       Observation mode
@@ -1288,10 +1315,14 @@ export default function RunWorkspace({
                     >{`${catalog.models.length + catalog.providers.length + catalog.generators.length} selections`}</StatusChip>
                   }
                 />
-                <ModelsPanel
-                  agents={program.agents}
-                  running={!!running || !!program.running}
-                />
+                {(section === "models" || visited.has("models")) && (
+                  <Suspense fallback={<p role="status">Opening models…</p>}>
+                    <ModelsPanel
+                      agents={program.agents}
+                      running={!!running || !!program.running}
+                    />
+                  </Suspense>
+                )}
               </PanelActivity.Provider>
             </section>
           )}
@@ -1421,22 +1452,26 @@ export default function RunWorkspace({
                   </>
                 }
               />
-              <ModulationPanel
-                modulation={boundModulation.value}
-                onChange={boundModulation.set}
-                catalog={catalog.modulation}
-                baseOptions={boundModulation.baseOptions}
-                permissions={boundModulation.permissions}
-                live={
-                  (
-                    feed.data as {
-                      modulation?: Record<string, EngineSnapshot>;
-                    } | null
-                  )?.modulation ?? null
-                }
-                bound={modulationTarget}
-                busy={program.busy}
-              />
+              {(section === "modulation" || visited.has("modulation")) && (
+                <Suspense fallback={<p role="status">Opening modulation…</p>}>
+                  <ModulationPanel
+                    modulation={boundModulation.value}
+                    onChange={boundModulation.set}
+                    catalog={catalog.modulation}
+                    baseOptions={boundModulation.baseOptions}
+                    permissions={boundModulation.permissions}
+                    live={
+                      (
+                        feed.data as {
+                          modulation?: Record<string, EngineSnapshot>;
+                        } | null
+                      )?.modulation ?? null
+                    }
+                    bound={modulationTarget}
+                    busy={program.busy}
+                  />
+                </Suspense>
+              )}
             </PanelActivity.Provider>
           </section>
           {children(program.swarmSection)}

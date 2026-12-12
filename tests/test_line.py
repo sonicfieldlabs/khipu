@@ -203,6 +203,35 @@ def test_next_interrupts_a_directed_session_which_returns_before_the_other_waiti
     assert line.transport.queue.get(later["id"])["status"] == "dispatched"
 
 
+@pytest.mark.parametrize("owner_fails", [False, True])
+def test_cancel_during_session_preparation_never_starts_or_requeues(line, monkeypatch, owner_fails):
+    raw = library_order(timing=dict(form="bounded", sounds=1))
+    original = line.sessions.prepare
+    preview = original(raw)[0]
+    queued, *_ = line.transport.queue.enqueue(
+        request_id=None,
+        kind="session",
+        body=dict(order=preview["order"], digest=preview["digest"]),
+        preset=None,
+        origin=dict(ingress="tailnet", device_label="pocket"),
+        summary=dict(label="Session"),
+    )
+
+    def cancel(*args, **kwargs):
+        line.transport.queue.cancel(queued["id"])
+        if owner_fails:
+            raise sessions.SessionError(503, "Temporarily offline")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(line.sessions, "prepare", cancel)
+    monkeypatch.setattr(
+        line.sessions, "start", lambda *a, **kw: pytest.fail("started cancelled session")
+    )
+    line.transport.dispatch_queued()
+    assert line.transport.queue.get(queued["id"])["status"] == "cancelled"
+    assert line.sessions.running() is None
+
+
 def test_a_session_item_of_the_line_starts_once_under_the_items_own_id(line):
     raw = library_order(timing=dict(form="bounded", sounds=1))
     preview = line.sessions.prepare(raw)[0]
@@ -235,7 +264,10 @@ def test_skip_ends_the_window_now_and_the_session_goes_on_to_the_next_sound(line
     line.gate.hold = True
     started = start_session(line, timing=dict(form="bounded", sounds=2))
     assert line.gate.entered.acquire(timeout=10)
-    skipped = line.sessions.skip()
+    target = line.sessions.running()
+    assert line.sessions.skip(expected_session=started["id"], expected_run="old") is None
+    assert line.sessions.skip(expected_session="old", expected_run=target["run"]) is None
+    skipped = line.sessions.skip(expected_session=started["id"], expected_run=target["run"])
     assert skipped["session"] == started["id"]
     line.gate.hold = False
     line.gate.event.set()

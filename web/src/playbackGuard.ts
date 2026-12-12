@@ -1,7 +1,9 @@
+import { managePreviews } from "./mediaPreviews";
 import { notePlayback } from "./playbackState";
 
 // In-memory only. This state is never part of Khipu settings or imported state.
 let enabled = false;
+managePreviews(document, () => enabled);
 const contexts = new Set<AudioContext>();
 export function setPlaybackEnabled(value: boolean) {
   enabled = value;

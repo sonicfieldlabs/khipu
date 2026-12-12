@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
 
+from .library_pages import library_inventory
 from .operations import now
 from .source_inputs import owner_request
 
@@ -919,7 +920,9 @@ def build_router(origins, get_control, get_programs, situated, get_discovery, ge
             memory=lambda: call(
                 "akousmata", "/api/records?app_filter=oida&accountable=true&limit=81"
             ),
-            library=lambda: call("germ", "/workspace/library"),
+            library=lambda: library_inventory(
+                lambda path: call("germ", path), owner=origins.get("germ")
+            ),
             control=lambda: get_control().state(),
             programs=lambda: state_with_limit(get_programs()),
             attention=lambda: state_with_limit(situated, recover=False),

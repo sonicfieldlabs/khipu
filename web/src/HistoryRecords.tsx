@@ -22,7 +22,7 @@ export function HistoryRecords({
   const [page, setPage] = useState(0);
   const listing = usePrivateRead({
     key: `records:${JSON.stringify([query, source, listener, since, until, page])}`,
-    delay: 250,
+    delay: query ? 250 : 0,
     load: async (signal) => {
       if (since && until && since > until)
         throw new Error("The From date must be on or before the To date.");
@@ -43,7 +43,7 @@ export function HistoryRecords({
   });
   const records = listing.value?.records ?? [];
   const hasMore = listing.value?.hasMore ?? false;
-  const loading = listing.loading;
+  const loading = listing.loading || (!listing.value && !listing.error);
   const error = listing.error?.message;
   const chosen = records.find((record) => record.akousma_id === selected);
   return (
@@ -125,7 +125,12 @@ export function HistoryRecords({
           </label>
         </div>
         {error && <p role="alert">{error}</p>}
-        <div className="table-wrap" aria-busy={loading}>
+        <div
+          className="table-wrap history-record-table"
+          aria-busy={loading}
+          role="region"
+          aria-label="Saved listening records"
+        >
           <table>
             <thead>
               <tr>
@@ -163,11 +168,13 @@ export function HistoryRecords({
                     </SelectRow>
                     <small className="mono break">{record.akousma_id}</small>
                   </td>
-                  <td>
+                  <td data-field="Source">
                     {record.source_type}
                     <small>{record.origin}</small>
                   </td>
-                  <td>{record.listener_types.join(" / ") || "unattributed"}</td>
+                  <td data-field="Listener">
+                    {record.listener_types.join(" / ") || "unattributed"}
+                  </td>
                 </tr>
               ))}
             </tbody>

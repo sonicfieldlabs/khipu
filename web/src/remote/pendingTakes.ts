@@ -26,6 +26,8 @@ export type PendingTake = {
   created_at: string;
   /** Absent on takes kept before states existed: those are read as `unsent`. */
   state?: TakeState;
+  /** Only a retry to this same workspace may run automatically. */
+  destination?: string | null;
   /** Why Khipu refused it, in its own words. */
   error?: string;
   /** Rebuilt from its parts after the page was closed while it was recorded. */

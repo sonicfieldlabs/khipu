@@ -48,10 +48,12 @@ const MemoryPanel = lazy(() =>
 const RelisteningPanel = lazy(() =>
   import("./RelisteningPanel").then((m) => ({ default: m.RelisteningPanel })),
 );
+const AnalysisPanel = lazy(() => import("./AnalysisPanel"));
 const panels = [
   "Signals",
   "Inscriptions",
   "Listening",
+  "Analysis",
   "LISTENING.md",
   "Acoustics",
   "Memory",
@@ -92,7 +94,25 @@ function DashboardContent() {
   const [listeningSource, setListeningSource] =
     useState<ListeningSource | null>(null);
   const [memoryVersion, setMemoryVersion] = useState(0);
-  const library = useAudioLibrary(memoryVersion);
+  const [expanded, setExpanded] = useState(false);
+  const librarySurface = [
+    "signals",
+    "discovery",
+    "analysis",
+    "generation",
+    "listening",
+  ].includes(section);
+  const library = useAudioLibrary(
+    memoryVersion,
+    librarySurface || options.source.kind === "library",
+    librarySurface || (expanded && section === "listening-run")
+      ? undefined
+      : (options.source.ref ?? ""),
+  );
+  useEffect(() => {
+    if (section !== "listening-run") setExpanded(false);
+  }, [section]);
+
   const [latestRecord, setLatestRecord] = useState<string | null>(null);
   const memoryChanged = useCallback((recordId: string | null) => {
     setLatestRecord(recordId);
@@ -104,6 +124,8 @@ function DashboardContent() {
       onMemoryChange={memoryChanged}
       stackPanels={panels}
       section={section}
+      visited={visited}
+      expandLibrary={() => setExpanded(true)}
     >
       {(swarm) =>
         panels.map((panel) => {
@@ -130,7 +152,7 @@ function DashboardContent() {
                     ) : undefined
                   }
                 />
-                {visited.has(id) && (
+                {(section === id || visited.has(id)) && (
                   <Suspense
                     fallback={<p className="muted">Loading {panel}…</p>}
                   >
@@ -162,6 +184,11 @@ function DashboardContent() {
                           <ListeningDocEditor />
                         </details>
                       </>
+                    ) : panel === "Analysis" ? (
+                      <AnalysisPanel
+                        library={library}
+                        onMemoryChange={memoryChanged}
+                      />
                     ) : panel === "Acoustics" ? (
                       <AcousticsPanel />
                     ) : panel === "Memory" ? (

@@ -220,7 +220,9 @@ def test_generation_recovery_preserves_unfinished_review(tmp_path):
         }
     )
     service.call = lambda owner, path: (
-        {"status": "done"} if path == "/jobs/generated" else {"items": [{"key": "c" * 64}]}
+        {"status": "done", "job_id": "generated"}
+        if path == "/jobs/generated"
+        else {"items": [{"key": "c" * 64}]}
     )
     result = service.reconcile("review-failed")
     assert result["status"] == "needs_review"

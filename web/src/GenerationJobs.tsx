@@ -3,10 +3,12 @@ import { settledJob as terminal, type OwnerJob } from "./ownerContracts";
 import { errorMessage } from "./readLifecycle";
 export function GenerationJobs({
   jobs,
+  retry,
   fallbackModel,
   setError,
 }: {
   jobs: OwnerJob[];
+  retry: (id: string) => void;
   fallbackModel: string;
   setError: (value: string) => void;
 }) {
@@ -26,7 +28,7 @@ export function GenerationJobs({
                     ? ` · ${Math.round(job.metrics.elapsed_seconds)} s`
                     : ""}
                 </span>
-                {!terminal(job) && (
+                {!terminal(job) && job.status !== "needs_review" && (
                   <button
                     onClick={async () => {
                       try {
@@ -42,6 +44,13 @@ export function GenerationJobs({
                   </button>
                 )}
                 {job.error && <p role="alert">{job.error}</p>}
+                {job.error &&
+                  !terminal(job) &&
+                  job.status !== "needs_review" && (
+                    <button type="button" onClick={() => retry(job.job_id)}>
+                      Check job again
+                    </button>
+                  )}
               </div>
             ))}
         </div>

@@ -38,6 +38,9 @@ def dispatch_failure(action: dict, status_code: int) -> ActionState:
     return (
         "failed"
         if status_code in {400, 404, 405, 409, 413, 422, 423, 429}
-        and not (action.get("job_id") or action.get("operation_id"))
+        and (
+            action.get("settlement") == "processing"
+            or not (action.get("job_id") or action.get("operation_id"))
+        )
         else "needs_review"
     )

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { usePrivateRead } from "./usePrivateRead";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LineList } from "./LineList";
 import {
@@ -10,70 +11,68 @@ import {
   skipThisAudio,
   sourceText,
   stopSession,
-  type Brief,
   type Line,
   type SessionView,
 } from "./listen";
 import { PageHead } from "./ui";
 
-/** Reads the line, and the running session with its brief, every few seconds. */
-export function useNow(every = 3000) {
-  const [line, setLine] = useState<Line | null>(null);
-  const [session, setSession] = useState<SessionView | null>(null);
-  const [brief, setBrief] = useState<Brief | null>(null);
-  const [error, setError] = useState("");
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const value = await readLine(signal);
-      if (signal?.aborted) return;
-      setLine(value);
-      setError("");
-      if (value.current?.kind === "session") {
-        const [s, b] = await Promise.all([
-          readSession(value.current.id, signal),
-          readBrief(value.current.id, signal),
-        ]);
-        if (signal?.aborted) return;
-        setSession(s);
-        setBrief(b);
-      } else {
-        setSession(null);
-        setBrief(null);
-      }
-    } catch (e) {
-      if (!signal?.aborted) setError((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    let closed = false;
-    let active: AbortController | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      clearTimeout(timer);
-      if (!closed && document.visibilityState !== "hidden")
-        timer = setTimeout(read, every);
-    };
-    const read = () => {
-      clearTimeout(timer);
-      if (closed || document.visibilityState === "hidden") return;
-      active?.abort();
-      const controller = new AbortController();
-      active = controller;
-      void refresh(controller.signal).finally(() => {
-        if (active === controller) active = null;
-        schedule();
-      });
-    };
-    read();
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      closed = true;
-      clearTimeout(timer);
-      active?.abort();
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, [refresh, every]);
-  return { line, session, brief, error, refresh: () => void refresh() };
+/** Publish line, session and brief together. A mismatched reply invalidates the entire view. */
+export async function readNow(signal: AbortSignal, includeBrief = true) {
+  if (document.visibilityState === "hidden")
+    throw new DOMException("Hidden", "AbortError");
+  const line = await readLine(signal);
+  if (line.current?.kind !== "session")
+    return { line, session: null, brief: null };
+  const id = line.current.id;
+  const [session, brief] = await Promise.all([
+    readSession(id, signal),
+    includeBrief ? readBrief(id, signal) : null,
+  ]);
+  if (
+    session.id !== id ||
+    (line.current.state && line.current.state !== session.state) ||
+    (includeBrief &&
+      (brief?.session !== id ||
+        brief.state !== session.state ||
+        brief.heard?.windows !== session.windows ||
+        brief.heard?.sounds !== session.sounds))
+  )
+    throw new Error("The session changed. Checking the line again…");
+  return { line, session, brief };
+}
+
+export function useNow(every = 3000, includeBrief = true) {
+  const read = usePrivateRead({
+    key: includeBrief ? "line-brief" : "line-current",
+    interval: every,
+    load: (signal) => readNow(signal, includeBrief),
+  });
+  return {
+    line: read.value?.line ?? null,
+    session: read.value?.session ?? null,
+    brief: read.value?.brief ?? null,
+    error: read.error?.message ?? "",
+    refresh: () => {
+      void read.revalidate();
+    },
+  };
+}
+
+export function LineFailure({
+  message,
+  retry,
+}: {
+  message: string;
+  retry: () => void;
+}) {
+  return (
+    <div className="line-failure">
+      <p role="alert">{message}</p>
+      <button type="button" onClick={retry}>
+        Check the line again
+      </button>
+    </div>
+  );
 }
 
 /** What is heard now, with "Skip this audio" and "Stop session" (DESIGN.md §13.5). */
@@ -88,22 +87,61 @@ export function Listening({
   onChanged: () => void;
   sessionsHref?: string;
 }) {
+  const current = line.current;
+  // Tear down open confirmations and pending feedback with their exact target.
+  const key = JSON.stringify([
+    current?.kind,
+    current?.id,
+    current?.kind === "session" && [
+      current.run,
+      current.current?.window,
+      current.state,
+    ],
+  ]);
+  return (
+    <ListeningTarget
+      key={key}
+      {...{ line, session, onChanged, sessionsHref }}
+    />
+  );
+}
+
+function ListeningTarget({
+  line,
+  session,
+  onChanged,
+  sessionsHref,
+}: Parameters<typeof Listening>[0]) {
   const [asking, setAsking] = useState<"skip" | "stop" | null>(null);
+  const [pending, setPending] = useState(false);
   const [said, setSaid] = useState("");
   const current = line.current;
+  const run =
+    current?.kind === "session"
+      ? current.run
+      : current?.kind === "run"
+        ? current.id
+        : null;
+  const sessionId = current?.kind === "session" ? current.id : undefined;
   async function act(what: "skip" | "stop") {
+    if (pending) return;
     setAsking(null);
+    setPending(true);
+    setSaid("");
     try {
-      if (what === "skip") await skipThisAudio();
-      else if (session) await stopSession(session.id);
+      if (what === "skip" && run) await skipThisAudio(run, sessionId);
+      else if (what === "stop" && sessionId) await stopSession(sessionId);
+      else return;
       setSaid(
         what === "skip"
-          ? "Skipped: the next sound starts."
+          ? "Skip requested. Checking the line…"
           : "The session stops at its next boundary.",
       );
       onChanged();
     } catch (e) {
       setSaid((e as Error).message);
+    } finally {
+      setPending(false);
     }
   }
   if (!current)
@@ -140,18 +178,27 @@ export function Listening({
       </p>
       <div className="now-actions">
         {current.kind !== "program" ? (
-          <button type="button" onClick={() => setAsking("skip")}>
+          <button
+            type="button"
+            disabled={pending || !run}
+            onClick={() => setAsking("skip")}
+          >
             Skip this audio
           </button>
         ) : (
           <a href="/monitor">Manage program in Monitor</a>
         )}
-        {session && (
-          <button type="button" onClick={() => setAsking("stop")}>
+        {session && session.id === sessionId && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setAsking("stop")}
+          >
             Stop session
           </button>
         )}
       </div>
+      {pending && <p role="status">Waiting for the owner…</p>}
       {said && <p role="status">{said}</p>}
       {asking && (
         <ConfirmDialog
@@ -175,19 +222,13 @@ export function Listening({
 
 export default function NowPage() {
   const { line, session, brief, error, refresh } = useNow();
-  const [last, setLast] = useState<SessionView | null>(null);
-  const idle = !!line && !line.current;
-  useEffect(() => {
-    if (!idle) return;
-    const controller = new AbortController();
-    readSessions(controller.signal)
-      .then((all) => {
-        if (!controller.signal.aborted)
-          setLast(all.find((s) => s.state === "ended") ?? null);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [idle]);
+  const previous = usePrivateRead({
+    key: "last-ended-session",
+    enabled: !!line && !line.current,
+    interval: 20000,
+    load: readSessions,
+  });
+  const last = previous.value?.find((s) => s.state === "ended");
   const lastMove = brief?.moves[brief.moves.length - 1];
   return (
     <main id="main" className="now-page">
@@ -196,10 +237,12 @@ export default function NowPage() {
         sub={
           line
             ? `transport ${line.transport}${session ? ` · ${session.id.slice(0, 12)} · ${session.order.timing.form}${session.order.recursion?.enabled ? " · recursion on" : ""}` : ""}`
-            : "reading the line…"
+            : error
+              ? "line unavailable"
+              : "reading the line…"
         }
       />
-      {error && <p role="alert">{error}</p>}
+      {error && <LineFailure message={error} retry={refresh} />}
       {line && (
         <>
           <section className="now-band" aria-labelledby="now-listening">
@@ -244,6 +287,10 @@ export default function NowPage() {
                   </div>
                 )}
               </dl>
+            ) : previous.error ? (
+              <p role="alert">
+                Last session unavailable. {previous.error.message}
+              </p>
             ) : last ? (
               <p className="meta">
                 No session runs. The last one, “{last.title}”, ended:{" "}

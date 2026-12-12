@@ -15,6 +15,7 @@ export type Source = {
   start_seconds: number;
   seconds?: number;
   live_end_seconds?: number | null;
+  speech_task?: "transcribe" | "translate";
   speech_vad?: boolean;
   speech_language?: "English" | "Spanish" | "Portuguese" | null;
   speech_alignment?: boolean;
@@ -26,15 +27,26 @@ export type Source = {
   retention_mode?: RetentionMode;
   buffer_ttl_seconds?: number | null;
   allow_external_audio?: boolean;
-  specialist_tasks?: (
-    "tag_events" | "track_beats" | "transcribe" | "speech_quality"
-  )[];
+  specialist_tasks?: import("./catalog").SpecialistTask["id"][];
   /** T5: explicit deployment per task (T1 AudioModel envelope); omitted = owner default. */
   specialist_deployments?: Record<string, AudioModel | null>;
 };
 
 /** Keep the two owner model selectors mutually exclusive, including migrated drafts. */
 export function normalizeSourceModel(source: Source): Source {
+  if (
+    source.kind === "cosmic" &&
+    (source.specialist_tasks?.length ||
+      source.speech_task === "translate" ||
+      Object.keys(source.specialist_deployments ?? {}).length)
+  ) {
+    source = {
+      ...source,
+      specialist_tasks: [],
+      specialist_deployments: {},
+      speech_task: "transcribe",
+    };
+  }
   return source.audio_model && source.model_id
     ? { ...source, model_id: null }
     : source;

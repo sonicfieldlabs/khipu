@@ -81,10 +81,7 @@ export function GenerationPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const { jobs, setJobs, active } = useGenerationJobs(
-    library.refresh,
-    setError,
-  );
+  const { jobs, setJobs, active, retry } = useGenerationJobs(library.refresh);
   const synth = isSynth(model);
   const ace = model === "ace-turbo";
   const plannerDefaults = usesPlannerDefaults(model);
@@ -667,7 +664,12 @@ export function GenerationPanel({
       {(error || optionsRead.error) && (
         <p role="alert">{error || optionsRead.error?.message}</p>
       )}
-      <GenerationJobs jobs={jobs} fallbackModel={model} setError={setError} />
+      <GenerationJobs
+        retry={retry}
+        jobs={jobs}
+        fallbackModel={model}
+        setError={setError}
+      />
       <Help summary="About generation">
         <p>
           {synth

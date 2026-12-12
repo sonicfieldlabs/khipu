@@ -81,6 +81,7 @@ export function ListeningPanel({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [evidenceKey, setEvidenceKey] = useState<string>();
   const [result, setResult] = useState<any>(null);
   const [inspect, setInspect] = useState(false);
   const [submitted, setSubmitted] = useState("");
@@ -146,6 +147,9 @@ export function ListeningPanel({
           start_seconds: getStartSeconds?.() ?? settings.source.start_seconds,
           seconds: settings.source.seconds ?? 10,
           live_end_seconds: settings.source.live_end_seconds ?? null,
+          speech_task: cosmic
+            ? "transcribe"
+            : (settings.source.speech_task ?? "transcribe"),
           speech_vad: settings.source.speech_vad ?? true,
           speech_language: settings.source.speech_language ?? null,
           speech_alignment: settings.source.speech_alignment ?? false,
@@ -175,12 +179,14 @@ export function ListeningPanel({
                 Object.entries(settings.source.specialist_deployments || {})
                   .filter(([task]) =>
                     (settings.source.specialist_tasks || []).includes(
-                      task as "tag_events" | "track_beats" | "transcribe",
+                      task as import("./catalog").SpecialistTask["id"],
                     ),
                   )
                   .map(([task, deployment]) => [
                     task,
-                    deployment?.deployment_id ?? null,
+                    typeof deployment === "string"
+                      ? deployment
+                      : (deployment?.deployment_id ?? null),
                   ]),
               )
             : {},
@@ -188,6 +194,7 @@ export function ListeningPanel({
         },
       });
       if (!controller.signal.aborted) {
+        setEvidenceKey(source.kind === "library" ? source.ref : undefined);
         setResult(value);
         const response = value.result?.result ?? value.result;
         onMemoryChange(response?.akousma_id ?? null);
@@ -217,7 +224,11 @@ export function ListeningPanel({
           {task.reason ? ` · ${task.reason}` : ""}
         </p>
       ))}
-      <SpecialistEvidence lanes={event?.specialist_evidence || []} />
+      <SpecialistEvidence
+        lanes={event?.specialist_evidence || []}
+        audioKey={evidenceKey}
+        original
+      />
       <div className="listening-source">
         <div>
           <span className="source-number">SIGNAL FROM SOURCES</span>
@@ -381,123 +392,6 @@ export function ListeningPanel({
                 </select>
               </label>
             </div>
-            {!cosmic && !!catalog.specialistTasks.length && (
-              <fieldset disabled={busy} className="specialist-tasks">
-                <legend>Additional evidence</legend>
-                <div className="discovery-switches">
-                  {catalog.specialistTasks.map((task) => (
-                    <label
-                      key={task.id}
-                      className="source-check"
-                      title={task.detail}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={(
-                          settings.source.specialist_tasks || []
-                        ).includes(task.id)}
-                        disabled={!task.available}
-                        onChange={(e) =>
-                          setSettings((o) => ({
-                            ...o,
-                            source: {
-                              ...o.source,
-                              specialist_deployments: Object.fromEntries(
-                                Object.entries(
-                                  o.source.specialist_deployments || {},
-                                ).filter(
-                                  ([id]) => e.target.checked || id !== task.id,
-                                ),
-                              ),
-                              specialist_tasks: e.target.checked
-                                ? [
-                                    ...(o.source.specialist_tasks || []).filter(
-                                      (id) => id !== task.id,
-                                    ),
-                                    task.id,
-                                  ]
-                                : (o.source.specialist_tasks || []).filter(
-                                    (id) => id !== task.id,
-                                  ),
-                            },
-                          }))
-                        }
-                      />
-                      {task.name}
-                    </label>
-                  ))}
-                </div>
-                {(catalog.specialistTasks.some(
-                  (task) => (task.deployments?.length ?? 0) > 1,
-                ) ||
-                  !!Object.keys(settings.source.specialist_deployments || {})
-                    .length) && (
-                  <div className="specialist-deployments">
-                    {catalog.specialistTasks
-                      .filter(
-                        (task) =>
-                          (task.deployments?.length ?? 0) > 0 &&
-                          (settings.source.specialist_tasks || []).includes(
-                            task.id,
-                          ),
-                      )
-                      .map((task) => {
-                        const deployments = task.deployments!;
-                        const selected =
-                          settings.source.specialist_deployments?.[task.id]
-                            ?.deployment_id ??
-                          deployments.find((d) => d.default)?.id;
-                        return (
-                          <label key={task.id}>
-                            {task.name} deployment
-                            <select
-                              value={selected}
-                              disabled={busy}
-                              onChange={(e) => {
-                                const picked = deployments.find(
-                                  (d) => d.id === e.target.value,
-                                );
-                                const deployment = {
-                                  provider_id: "oida_specialists" as const,
-                                  model_id: task.id,
-                                  deployment_id: e.target.value,
-                                };
-                                setSettings((o) => ({
-                                  ...o,
-                                  source: {
-                                    ...o.source,
-                                    specialist_deployments: {
-                                      ...o.source.specialist_deployments,
-                                      [task.id]: picked?.default
-                                        ? null
-                                        : deployment,
-                                    },
-                                  },
-                                }));
-                              }}
-                            >
-                              {deployments.map((deployment) => (
-                                <option
-                                  key={deployment.id}
-                                  value={deployment.id}
-                                  disabled={!deployment.available}
-                                  title={deployment.detail}
-                                >
-                                  {deployment.id}
-                                  {deployment.default ? " · default" : ""}
-                                  {!deployment.available
-                                    ? " · unavailable"
-                                    : ""}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        );
-                      })}
-                  </div>
-                )}
-              </fieldset>
-            )}
             <Help summary="About the model, route and modality">
               <p id="listening-model-detail">
                 {cosmic
