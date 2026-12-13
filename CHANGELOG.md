@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Monitor and other owner responses with no routing dependencies no longer
+  wait for a free worker to perform an empty disclosure check. Responses
+  that depend on routing decisions still verify them with Oída before delivery.
 - Session setup reads the same input device endpoint as Stack. Idle owner
   sockets are checked before reuse. If a peer closes during a read, that
   read can retry once on a fresh connection. Writes are never replayed.

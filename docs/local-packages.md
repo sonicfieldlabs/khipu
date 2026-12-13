@@ -10,7 +10,7 @@ software qualification, not provider, physical audio, or deployment evidence.
 | Distribution | Version | Wheel SHA-256 |
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
-| akousma | 0.11.3 | `b9049b4b4a61821472eee20afbacfc007bd8cca80e6f54a6cb67ec193ed2e20c` |
+| akousma | 0.11.3 | `6e52a61cbade26e46d53c0d83bf876b21d85b8d2cd691224aead08597a5ba92e` |
 | akousmata | 0.10.4 | `3941ba0a84ef3584be5a42ba0299a40bcd2f6af4aae3ac52e1ede9ec2d9a25f8` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,

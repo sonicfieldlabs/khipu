@@ -348,7 +348,7 @@
         "akousma/representation.schema.json": "9a98d557004c49d8e6a79d04c54f8dfa8bed5a93eee50802a3982a4abe46e819",
         "akousma/representation_store.py": "1b8bef0ebb8cc9a6d4005879ff82542ea2dd1fbe8eeaf1edf099097c3893c370",
         "akousma/representations.py": "80b7af64ee82372be5eabd30c938b05be57ae46da26491f42791407c0e5166ef",
-        "akousma/residency.py": "d878f1383ffa4b6c86363a4672ec09be2deb138864d67adb92df43acc1f413ae",
+        "akousma/residency.py": "9fffb32c8f0a05bdc99729932e9480d3ec40b175e13dc425ea892971d06b11ce",
         "akousma/resource_admission.py": "1d16bd54bf386fe474a96aca780a60fb101d650b2f683a1dc1c00d460803fc0b",
         "akousma/retained_policy.py": "5f518c838102ef84a4bb4e57dde94d87c86b16f022ad5388cf4e89b2dec753ee",
         "akousma/run-memory.schema.json": "ed840d5d88af1a4d54b5559ac3a23988f4f89788fff5055e2e6fee7e0830e359",
@@ -360,7 +360,7 @@
         "akousma/transposition_recipes.py": "6bcfae2e3ab989a0aa2b8d25683e0a702610bf955a8d86a4ee81bfad6a577f12"
       },
       "version": "0.11.3",
-      "wheel_sha256": "b9049b4b4a61821472eee20afbacfc007bd8cca80e6f54a6cb67ec193ed2e20c"
+      "wheel_sha256": "6e52a61cbade26e46d53c0d83bf876b21d85b8d2cd691224aead08597a5ba92e"
     },
     {
       "distribution": "akousmata",

@@ -35,7 +35,10 @@ async def checked(value, scope, origins):
         scope.get("state", {}).get("routing_dependencies", ())
     )
     try:
-        await asyncio.to_thread(ensure_routing_ids, identifiers, origins)
+        # Slow owner reads can occupy every worker. Only a nonempty set
+        # of decisions needs a final round trip to Oída.
+        if identifiers:
+            await asyncio.to_thread(ensure_routing_ids, identifiers, origins)
     except HTTPException:
         if scope["path"] == "/api/owner/monitoring/state":
             return _partial_monitor(value)

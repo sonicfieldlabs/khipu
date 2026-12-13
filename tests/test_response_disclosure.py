@@ -1,6 +1,9 @@
 """Final current authority, bounded fallback buffering, no successful JSON reparse."""
 
+import asyncio
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi import FastAPI
@@ -8,9 +11,48 @@ from fastapi.testclient import TestClient
 from starlette.responses import StreamingResponse
 
 from khipu import disclosure
-from khipu.response_disclosure import OwnerJSONResponse, finalize_response
+from khipu.response_disclosure import OwnerJSONResponse, checked, finalize_response
 
 DECISION = {"contract": "oida/routing-decision/v1", "id": "decision", "text": "PRIVATE_CANARY"}
+
+
+def test_monitor_without_decisions_does_not_queue_behind_slow_owner_reads():
+    async def snapshot():
+        loop = asyncio.get_running_loop()
+        loop.set_default_executor(ThreadPoolExecutor(max_workers=1))
+        release = threading.Event()
+        occupied = loop.run_in_executor(None, release.wait)
+        try:
+            async with asyncio.timeout(1):
+                return await checked(
+                    {"runs": []},
+                    {"path": "/api/owner/monitoring/state"},
+                    {"oida": "http://127.0.0.1:1"},
+                )
+        finally:
+            release.set()
+            await occupied
+
+    assert asyncio.run(snapshot())["disclosure"]["state"] == "complete"
+
+
+def test_monitor_rechecks_dependencies_even_when_payload_contains_no_ids(monkeypatch):
+    seen = []
+
+    def owner(*args, **kwargs):
+        seen.append(json.loads(kwargs["data"])["ids"])
+        return {"states": {"decision": False}}
+
+    monkeypatch.setattr(disclosure, "owner_request", owner)
+    scope = {
+        "path": "/api/owner/monitoring/state",
+        "state": {"routing_dependencies": ["decision"]},
+    }
+    value = {"runs": [{"id": "one", "status": "done", "source": "PRIVATE_CANARY"}]}
+    result = asyncio.run(checked(value, scope, {"oida": "http://127.0.0.1:1"}))
+    assert seen == [["decision"]]
+    assert result["disclosure"]["state"] == "partial"
+    assert result["runs"] == [{"id": "one", "status": "done"}]
 
 
 def test_typed_response_checks_latest_authority_without_json_reparse(monkeypatch):
