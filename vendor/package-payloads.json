@@ -366,15 +366,15 @@
     {
       "distribution": "akousmata",
       "files": {
-        "akousmata-0.10.6.dist-info/METADATA": "073c18144e3ac8d02482a4955489155812d180239fbfe880549ae43bd923b7ee",
-        "akousmata-0.10.6.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
-        "akousmata-0.10.6.dist-info/entry_points.txt": "b6bafbc14647d60b4d38a58a322167b75268da7a8a844c873f695a1400903c8a",
-        "akousmata-0.10.6.dist-info/licenses/LICENSE": "cee4fcbae6c0b983256c1c4f2c2447f7108938e94336e3ddeebceb736c5a85a9",
-        "akousmata_app/__init__.py": "13e6277d21f4f5b354c9d088b45d196b309322bc47ce9a491eec3a3d278191fc",
+        "akousmata-0.10.7.dist-info/METADATA": "e74130aed38da2b0be1b96f5d4286e4c8d6e75c6e7125f21675e9f87020bee59",
+        "akousmata-0.10.7.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
+        "akousmata-0.10.7.dist-info/entry_points.txt": "b6bafbc14647d60b4d38a58a322167b75268da7a8a844c873f695a1400903c8a",
+        "akousmata-0.10.7.dist-info/licenses/LICENSE": "cee4fcbae6c0b983256c1c4f2c2447f7108938e94336e3ddeebceb736c5a85a9",
+        "akousmata_app/__init__.py": "93a29ba50f6d5528a11808951fbf891c28d46c68866e25961a6a4168aabe4c1a",
         "akousmata_app/access_view.py": "2276db5262040a3734254c1f4cd811975814712edd7dd04d46f96a380d977b2b",
         "akousmata_app/acoustic/__init__.py": "de691609bb3afa25489131ce09414d086077504dd1c5123542297c33c632e99e",
-        "akousmata_app/acoustic/api.py": "90e6fcef0aca524484f46c2f27fd4945342f46612118790abb7ed940a6e0af00",
-        "akousmata_app/acoustic/capabilities.py": "f927fb45bdea3fdcd73f480af4f325291ac08a696a0f6a105effc81acfe207b7",
+        "akousmata_app/acoustic/api.py": "d2d8177a98f1685138aa02db716402fb37ed8bd05e253fccb4de3b918bfec195",
+        "akousmata_app/acoustic/capabilities.py": "28b72c8384b1cf49943235e92f29247fe1c580ecce75ec4c08efd6052595d5e3",
         "akousmata_app/acoustic/catalog.py": "6b342720ab45ca888ed1c213693059f8393db215d20c82e513495d935bf129ac",
         "akousmata_app/acoustic/index.py": "2d5cc8f27e6b0402691df1a1f787f51b7791ec2a3a591b26b6db6586a4b01b0d",
         "akousmata_app/acoustic/music_worker.py": "737bb6139024caa54165866a683f5f39c462c876c1506a8578e6f79a5d7eb1ed",
@@ -414,8 +414,8 @@
         "akousmata_app/watcher.py": "597b76b5de6e20a31c518ebde593c29b6e7dc0023f899e79c64fa09c6950908a",
         "akousmata_app/wiki.py": "14aa31c289282776b3b37bfc99313299c970c3e0b2d577e0a21c49c47d78ec59"
       },
-      "version": "0.10.6",
-      "wheel_sha256": "346e9b6414c8cf4a66e46e6d48e7721b712c12ca8e3f954cbad50aeff743dab5"
+      "version": "0.10.7",
+      "wheel_sha256": "2dcaf13b6e1e4b739a5e937a01e66a687f0cbce5f1910807cce67f5790dc7fdb"
     }
   ]
 }

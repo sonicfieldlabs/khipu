@@ -210,7 +210,7 @@ def candidates(
             )
         # Reserve room for each offered specialist within the 24-choice wire limit.
         tasks = request.get("available_analysis", [])[:9]
-        result = result[:24-len(tasks)]
+        result = result[: 24 - len(tasks)]
         for index, task in enumerate(tasks):
             result.append(
                 dict(
