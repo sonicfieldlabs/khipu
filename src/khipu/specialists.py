@@ -61,6 +61,24 @@ def listening_options(options):
     }
 
 
+def deployment_issue(task, row):
+    """Use the same refusal in the inventory and the final selection check."""
+    info = row.get("capability") or {}
+    state = info.get("state") or {}
+    identity = info.get("identity") or {}
+    if (row.get("catalog_check") or {}).get("stale"):
+        return state.get("reason") or "Admission expired or changed"
+    if not row.get("available") or (info and not state.get("available")):
+        return state.get("reason") or row.get("detail") or "Deployment unavailable"
+    if (
+        identity.get("deployment", row.get("id")) != row.get("id")
+        or identity.get("task", task) != task
+        or identity.get("provider", "oida_specialists") != "oida_specialists"
+    ):
+        return "Deployment identity is unverified"
+    return None
+
+
 def check_specialists(source, options):
     if not source.specialist_tasks:
         return
@@ -73,20 +91,27 @@ def check_specialists(source, options):
         translation = task == "transcribe" and source.speech_task == "translate"
         if (
             "specialist_tasks" not in options
+            and not source.specialist_deployments.get(task)
             and not translation
             and "specialist_registry" not in options
         ):
             continue
         item = tasks.get(task)
-        if not item or not item.get("available"):
+        if not item:
             raise HTTPException(409, f"{task} is unavailable on the connected owner")
         rows = item.get("deployments") or []
         wanted = source.specialist_deployments.get(task)
-        selected = next(
-            (d for d in rows if (d["id"] == wanted if wanted else d.get("default"))), None
-        )
-        if (rows or wanted or translation) and not (selected and selected.get("available")):
-            raise HTTPException(409, f"Choose an available deployment for {task}")
+        matches = [d for d in rows if (d.get("id") == wanted if wanted else d.get("default"))]
+        selected = matches[0] if len(matches) == 1 else None
+        info = (selected or {}).get("capability") or {}
+        problem = deployment_issue(task, selected) if selected else None
+        if (
+            not item.get("available")
+            or ((rows or wanted or translation) and not selected)
+            or problem
+        ):
+            message = problem or "Choose an available deployment"
+            raise HTTPException(409, f"{task} ({wanted or 'default'}): {message}")
         if (
             task == "transcribe"
             and (selected or {}).get("adapter") == "openai-whisper"
@@ -95,7 +120,17 @@ def check_specialists(source, options):
             raise HTTPException(409, "Whisper uses segment timing without word alignment")
         if translation and "translate" not in (selected.get("tasks") or []):
             raise HTTPException(409, "Translation requires multilingual Whisper")
-        maximum = (selected or {}).get("max_input_seconds")
+        maximum = min(
+            (
+                v
+                for v in (
+                    (selected or {}).get("max_input_seconds"),
+                    (info.get("controls") or {}).get("max_input_seconds"),
+                )
+                if v
+            ),
+            default=None,
+        )
         if maximum and source.seconds > maximum:
             raise HTTPException(409, f"{task} accepts at most {maximum} seconds")
 

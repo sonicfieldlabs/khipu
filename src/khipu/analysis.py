@@ -140,11 +140,13 @@ def build_router(origins):
         return call("oida", "/judge/" + req.task.replace("_", "-"), body, 330)
 
     @router.get("/embeddings/status")
-    def status(model_id: str | None = Query(None, max_length=120)):
-        return call(
-            "oida",
-            "/embeddings/status" + ("?" + urlencode(dict(model_id=model_id)) if model_id else ""),
-        )
+    def embedding_status(
+        model_id: str | None = Query(None, max_length=120), catalog_only: bool = False
+    ):
+        params = dict(model_id=model_id) if model_id else {}
+        if catalog_only:
+            params["catalog_only"] = "true"
+        return call("oida", "/embeddings/status" + ("?" + urlencode(params) if params else ""))
 
     @router.post("/embeddings/jobs/{job_id}/cancel")
     def cancel_index(

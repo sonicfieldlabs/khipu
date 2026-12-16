@@ -103,6 +103,8 @@ def test_situated_generate_without_review_returns_break():
     loop.admit = lambda kind: None
 
     def call(owner, path, payload=None, **kw):
+        if path == "/workspace/capabilities":
+            return {"generators": [dict(id="ace-step", available=True)]}
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "job_1"}]}
         if path == "/jobs/job_1":

@@ -32,6 +32,8 @@ def test_delayed_model_control_keeps_same_event_loop_responsive(monkeypatch, act
         if path == waiting:
             entered.set()
             assert release.wait(5), "test did not release delayed owner"
+        if path == "/models":
+            return {"providers": [dict(id="mock", available=True)]}
         return CATALOG if path == "/workspace/capabilities" else {"status": "ready"}
 
     monkeypatch.setattr("khipu.source_inputs._owner_request", owner)
@@ -93,6 +95,8 @@ def test_model_timeout_distinguishes_no_dispatch_from_unknown_owner_outcome(monk
 
     def owner(origin, path, **kwargs):
         calls.append(path)
+        if path == "/models":
+            return {"providers": [dict(id="mock", available=True)]}
         if path == "/workspace/capabilities" and at != "lookup":
             return CATALOG
         raise HTTPException(503, "fixture socket deadline")

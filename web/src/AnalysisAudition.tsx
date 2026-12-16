@@ -111,6 +111,7 @@ export function Audition({
           </p>
           <p>{event?.aggregate?.short_summary}</p>
           <SpecialistEvidence
+            disagreements={event?.disagreements}
             lanes={event?.specialist_evidence ?? []}
             audioKey={source.key}
             original

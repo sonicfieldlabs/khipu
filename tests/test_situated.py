@@ -98,6 +98,8 @@ def fixture(tmp_path, actions, **rules):
                 },
                 provider_id="ollama",
             )
+        if path == "/workspace/capabilities":
+            return {"generators": [dict(id="sm-sfx", available=True)]}
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "gen_1"}]}
         if path == "/jobs/gen_1":
@@ -542,6 +544,8 @@ def routing_fixture(tmp_path, records, **rules):
             return {"status": "complete", "id": payload["request_id"], "result": decision}
         if path.endswith("/decide"):
             raise AssertionError("reasoning decide must not be called when routing runs")
+        if path == "/workspace/capabilities":
+            return {"generators": [dict(id="sm-sfx", available=True)]}
         if path == "/workspace/render":
             return {"jobs": [{"job_id": "gen_1"}]}
         if path == "/jobs/gen_1":

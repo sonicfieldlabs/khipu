@@ -53,7 +53,7 @@ const OWNER_LABELS: Record<string, string> = {
  * discovered inventory with search and filters. Changing a selection here is
  * the same change Quick Setup and the Stack sections make; nothing loads.
  */
-import { DeploymentDetail } from "./SpecialistControls";
+import { DeploymentDetail, CapabilityDetail } from "./SpecialistControls";
 export function ModelsPanel({
   agents,
   running,
@@ -125,6 +125,7 @@ export function ModelsPanel({
   const generatorRange = catalog.generators.find(
     (g) => g.id === options.generation_model,
   );
+  const queue = federation?.catalogs?.generation?.queue;
   const owners = federation
     ? (["oida", "germ", "akousmata", "cosmoaudition"] as const).filter((name) =>
         federation.rows.some((row) => row.owner === name),
@@ -139,6 +140,14 @@ export function ModelsPanel({
             ? `${federation.rows.length} rows · read ${federation.observed_at.slice(11, 19)}Z`
             : "reading owner catalogs…"}
         </StatusChip>
+        {queue &&
+          Number.isFinite(queue.outstanding) &&
+          Number.isFinite(queue.capacity) && (
+            <small>
+              Generation queue at last read · {queue.outstanding}/
+              {queue.capacity}
+            </small>
+          )}
         {running && (
           <small className="source-detail">
             Changes apply to new runs; the active run keeps its own snapshot.
@@ -293,6 +302,9 @@ export function ModelsPanel({
                 {task.available ? "available" : "unavailable"}
               </StatusChip>
               <small>{task.detail}</small>
+              {task.variants?.map((info, i) => (
+                <CapabilityDetail key={i} info={info} />
+              ))}
               {task.deployments?.map((row) => (
                 <div key={row.id}>
                   {row.id} <DeploymentDetail row={row} />
@@ -389,6 +401,10 @@ export function ModelsPanel({
                     {OWNER_LABELS[row.owner] ?? row.owner}
                     {` · role: ${row.roles.join(", ")}`}
                   </small>
+                  <CapabilityDetail info={row.capability} />
+                  {row.catalog_check?.stale && (
+                    <small>Stale · refresh the catalog</small>
+                  )}
                   {row.detail && (
                     <small className="source-detail">{row.detail}</small>
                   )}

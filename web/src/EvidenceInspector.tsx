@@ -197,6 +197,10 @@ export function EvidenceInspector({
             assertion. Unknown apparatus remains unknown.
           </small>
           <SpecialistEvidence
+            disagreements={
+              record?.listening?.["oida.listen"]?.payload?.disagreements ??
+              record?.auditum?.disagreements
+            }
             lanes={
               record?.listening?.["oida.listen"]?.payload
                 ?.specialist_evidence ?? []

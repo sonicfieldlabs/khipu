@@ -2227,22 +2227,23 @@ class SituatedLoop:
                 (self.cid + ":" + str(turn.step)).encode()
             ).hexdigest()
             self.runner.save(self.chain)
-            receipt = self.runner.call(
-                "germ",
-                "/workspace/render",
-                dict(
-                    request_id=turn.move["generation_request_id"],
-                    mode="memory",
-                    record_ids=selected_records,
-                    model=turn.proposal_arguments.get("generation_model")
-                    or self.rules["generation_model"],
-                    duration=turn.proposal_arguments.get("generation_seconds")
-                    or self.rules["generation_seconds"],
-                    prompt=prompt_recipe,
-                    reasoning_decision_id=turn.decision["id"],
-                    reasoning_summary=turn.decision["decision"]["summary"],
-                ),
+            from .generator_selection import recheck
+
+            body = dict(
+                request_id=turn.move["generation_request_id"],
+                mode="memory",
+                record_ids=selected_records,
+                model=turn.proposal_arguments.get("generation_model")
+                or self.rules["generation_model"],
+                duration=turn.proposal_arguments.get("generation_seconds")
+                or self.rules["generation_seconds"],
+                prompt=prompt_recipe,
+                reasoning_decision_id=turn.decision["id"],
+                reasoning_summary=turn.decision["decision"]["summary"],
             )
+            recheck(lambda path: self.runner.call("germ", path), body)
+            self.check()
+            receipt = self.runner.call("germ", "/workspace/render", body)
             turn.move["jobs"] = receipt["jobs"]
             self.runner.save(self.chain)
             if not turn.move["jobs"]:

@@ -64,23 +64,45 @@ export function AcousticSearch({
   };
   const [expanded, setExpanded] = useState(false);
   const [queryNotice, setQueryNotice] = useState("");
+  const [inspect, setInspect] = useState(false);
   const retained = usePrivateRead<any>({
     key: `acoustic-status:${scope}:${analysis}:${model}`,
     enabled: expanded,
+    interval: 5000,
+    load: (signal) =>
+      analysis
+        ? embeddings(
+            "/status?catalog_only=true" +
+              (model ? "&model_id=" + encodeURIComponent(model) : ""),
+            { signal },
+          )
+        : call("/status", undefined, signal),
+  });
+  const index = usePrivateRead<any>({
+    key: `acoustic-index:${scope}:${model}`,
+    enabled: analysis && expanded && inspect,
     interval: 5000,
     load: (signal) => call("/status", undefined, signal),
   });
   const result = usePrivateResult<Match[]>();
   const actionRequest = usePrivateAction();
   const status = retained.value;
+  const detail = analysis ? index.value : status;
+  const choice = status?.selected;
+  const audioOnly = !!choice && !choice.controls.modalities.includes("text");
   const rows = status ? (result.value ?? []) : [];
   const busy = actionRequest.busy;
-  const error = actionRequest.error || retained.error?.message || queryNotice;
+  const error =
+    actionRequest.error ||
+    retained.error?.message ||
+    index.error?.message ||
+    queryNotice;
   const [mode, setMode] = useState("text"),
     [text, setText] = useState(""),
     [asset, setAsset] = useState(""),
     [generated, setGenerated] = useState(false),
     [offset, setOffset] = useState(0);
+  const queryMode = audioOnly ? "sound" : mode;
   async function action(path: string, body: object) {
     setQueryNotice("");
     if (path === "/query") result.clear();
@@ -94,27 +116,39 @@ export function AcousticSearch({
             "This query exceeded 77 tokens; CLAP used its first 77 tokens. Shorten it for a complete query.",
           );
       } else if (path === "/cluster") projection.retain(value);
-      else await retained.refresh();
+      else if (analysis) {
+        if (inspect) await index.refresh();
+        else setInspect(true);
+      } else await retained.refresh();
     });
   }
   const selected = asset || seeds[0]?.id;
-  const active = status?.jobs?.find((j: any) =>
+  const jobs = (detail?.jobs ?? []).filter(
+    (job: any) =>
+      !analysis ||
+      !choice?.identity.space_id ||
+      job.space === choice.identity.space_id,
+  );
+  const active = jobs.find((j: any) =>
     ["queued", "running", "cancelling"].includes(j.status),
   );
   return (
     <details
       className="acoustic-search"
-      onToggle={(e) => setExpanded(e.currentTarget.open)}
+      onToggle={(e) => {
+        setExpanded(e.currentTarget.open);
+        if (!e.currentTarget.open) setInspect(false);
+      }}
     >
       <summary>Acoustic memory · find related sounds</summary>
       <small>
         Indexed sonic resemblance with a local encoder. Cosine scores depend on
         the selected model. Audio and Auditums stay unchanged.
-        {status?.stored_index &&
-          ` ${status.stored_index.assets} stored sources · ${status.stored_index.segments} segments.`}
+        {detail?.stored_index &&
+          ` ${detail.stored_index.assets} stored sources · ${detail.stored_index.segments} segments.`}
         {status?.space &&
           typeof status.space === "object" &&
-          ` Encoder space ${String((status.space as { space?: string }).space ?? "local")}${
+          ` Encoder space ${String(choice?.identity.space_id?.slice(0, 12) ?? status.space.model ?? "local")}${
             (status.space as { revision?: string }).revision
               ? ` · revision ${(status.space as { revision?: string }).revision!.slice(0, 12)}`
               : ""
@@ -129,6 +163,8 @@ export function AcousticSearch({
               disabled={busy || !!active}
               value={model}
               onChange={(e) => {
+                setInspect(false);
+                setOffset(0);
                 setModel(e.target.value);
                 result.clear();
                 projection.clear();
@@ -136,12 +172,46 @@ export function AcousticSearch({
               }}
             >
               <option value="">Owner default</option>
-              {(status?.configured_models ?? []).map((m: string) => (
-                <option key={m}>{m}</option>
+              {(status?.encoder_deployments ?? []).map((row: any) => (
+                <option
+                  key={row.identity.deployment}
+                  value={row.identity.deployment}
+                  disabled={!row.state.available}
+                >
+                  {row.identity.deployment} ·{" "}
+                  {row.identity.family ?? "unverified"} ·{" "}
+                  {row.identity.space_id?.slice(0, 12) ?? row.state.reason_code}
+                  {!row.state.available && " · " + row.state.reason}
+                </option>
               ))}
               <option value="mock">Simulated encoder</option>
             </select>
           </label>
+          {choice && (
+            <details>
+              <summary>
+                {choice.identity.deployment} ·{" "}
+                {choice.controls.modalities.join(" + ")} ·{" "}
+                {choice.identity.space?.dimensions} dimensions ·{" "}
+                {choice.usage.license ?? "License unknown"}
+              </summary>
+              <p>
+                {choice.usage.restrictions} {choice.state.reason}
+              </p>
+              <p className="break">
+                Space {choice.identity.space_id} · {choice.resources.backend} ·{" "}
+                {choice.resources.residency}
+              </p>
+              <pre>{JSON.stringify(choice.identity.space, null, 2)}</pre>
+            </details>
+          )}
+          {analysis &&
+            !inspect &&
+            (status?.available || choice?.state.reason_code === "busy") && (
+              <button type="button" onClick={() => setInspect(true)}>
+                Inspect index and jobs
+              </button>
+            )}
           <label>
             Projection
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -167,19 +237,24 @@ export function AcousticSearch({
       {analysis && projection.value && status && (
         <Projection result={projection.value} onSound={onSound} />
       )}
-      {status && !status.available ? (
+      {status && !status.available && !active ? (
         <p>{status.reason}</p>
       ) : (
         <>
           <div className="jukebox-toolbar">
             <label>
               Query by
-              <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="text">Description</option>
+              <select
+                value={queryMode}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                <option value="text" disabled={audioOnly}>
+                  Description
+                </option>
                 <option value="sound">Existing sound</option>
               </select>
             </label>
-            {mode === "text" ? (
+            {queryMode === "text" ? (
               <label>
                 Acoustic description
                 <input
@@ -221,13 +296,13 @@ export function AcousticSearch({
                 !status?.available ||
                 busy ||
                 active ||
-                (mode === "text" ? !text.trim() : !selected)
+                (queryMode === "text" ? !text.trim() : !selected)
               }
               onClick={() =>
                 void action("/query", {
                   scope,
                   include_generated: generated,
-                  ...(mode === "text" ? { text } : { asset_id: selected }),
+                  ...(queryMode === "text" ? { text } : { asset_id: selected }),
                 })
               }
             >
@@ -285,7 +360,7 @@ export function AcousticSearch({
                 </button>
               )}
             </div>
-            {(status?.jobs || []).slice(0, 3).map((job: any) => (
+            {jobs.slice(0, 3).map((job: any) => (
               <div key={job.id}>
                 <p>
                   {job.status} · {job.completed}/{job.total ?? "?"} sources ·{" "}

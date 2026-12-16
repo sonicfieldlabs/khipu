@@ -13,6 +13,10 @@ def test_generation_private_fixed_routes_and_origin(monkeypatch):
 
     def send(origin, path, **kwargs):
         calls.append((path, kwargs))
+        if path == "/models":
+            return {
+                "providers": [dict(id="stable_audio_mlx", available=True, ready_models=["sm-sfx"])]
+            }
         if path == "/workspace/capabilities":
             return {
                 "generators": [
@@ -206,3 +210,74 @@ def test_library_source_must_still_match_selection():
     for digest in (None, "a" * 64):
         with pytest.raises(HTTPException):
             listening.resolved_digest({"sha256": digest}, "b" * 64)
+
+
+def test_only_ready_checkpoint_and_supported_operations_can_render(monkeypatch):
+    from fastapi import FastAPI
+
+    from khipu.federation import _generation_rows
+
+    provider = dict(id="ace_step", available=True, ready_models=["other"])
+    controls = dict(
+        operations=["generate", "inpaint"],
+        min_duration=10,
+        max_duration=30,
+        fixed=dict(steps=8, cfg_scale=1),
+        constraints=dict(negative_prompt=False, max_prompt_chars=512, max_inpaint_ranges=1),
+    )
+    entry = dict(
+        id="ace-turbo",
+        provider="ace_step",
+        model="acestep-v15-turbo",
+        available=True,
+        capability=dict(
+            identity=dict(provider="ace_step", model="acestep-v15-turbo"),
+            state=dict(available=True),
+            controls=controls,
+        ),
+        operations=["generate", "variation", "inpaint"],
+    )
+    assert _generation_rows(dict(generators=[entry]))[0]["capability"]["controls"] == controls
+    queue = dict(outstanding=0, capacity=2)
+    renders = []
+
+    def send(origin, path, **kwargs):
+        if path == "/workspace/capabilities":
+            return dict(generators=[entry])
+        if path == "/models":
+            return dict(providers=[provider])
+        if path == "/jobs/status":
+            return queue
+        assert path == "/workspace/render"
+        renders.append(kwargs["data"])
+        return dict(jobs=[])
+
+    monkeypatch.setattr(generation, "owner_request", send)
+    app = FastAPI()
+    app.include_router(generation.build_router(dict(germ="http://127.0.0.1:5192")))
+    client = TestClient(app)
+
+    def submit(**patch):
+        body = dict(model="ace-turbo", mode="prompt", duration=12, prompt="pulse")
+        return client.post("/api/owner/generation/render", json={**body, **patch})
+
+    assert submit().status_code == 409
+    provider["ready_models"] = [entry["model"]]
+    for invalid in [
+        dict(duration=31),
+        dict(steps=9),
+        dict(cfg_scale=2),
+        dict(negative_prompt="x"),
+        dict(mode="audio", edit="variation"),
+        dict(mode="audio", edit="inpaint", inpaint_ranges=[[0, 1], [2, 3]]),
+        dict(prompt="x" * 513),
+    ]:
+        assert submit(**invalid).status_code == 422
+    queue.update(outstanding=2)
+    assert submit().status_code == 409
+    queue.update(outstanding=0)
+    assert submit(model="missing").status_code == 409
+    assert not renders
+    assert submit().status_code == 200
+    entry["capability"]["usage"] = dict(execution="external", confirmation_required=True)
+    assert submit(confirmed=True).status_code == 409 and len(renders) == 1

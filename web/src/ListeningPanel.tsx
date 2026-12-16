@@ -225,6 +225,7 @@ export function ListeningPanel({
         </p>
       ))}
       <SpecialistEvidence
+        disagreements={event?.disagreements}
         lanes={event?.specialist_evidence || []}
         audioKey={evidenceKey}
         original

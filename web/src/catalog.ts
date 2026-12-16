@@ -3,7 +3,72 @@ import { request } from "./api";
 import { useStackVisible } from "./useKhipuFeed";
 import type { ModulationCatalog } from "./modulation";
 
+export type CatalogCheck = {
+  age_seconds: number;
+  refreshing: boolean;
+  stale: boolean;
+};
+export type ModelControls = {
+  operations?: string[];
+  fixed?: { steps?: number; cfg_scale?: number };
+  adjustable?: string[];
+  seed_mode?: string;
+  max_input_seconds?: number | null;
+  min_duration?: number | null;
+  max_duration?: number | null;
+  constraints?: {
+    negative_prompt?: boolean;
+    max_prompt_chars?: number;
+    max_lyrics_chars?: number;
+    max_inpaint_ranges?: number;
+    max_input_seconds?: number;
+    variation_noise?: number[];
+    bpm?: number[];
+    meter?: string[];
+  };
+};
+export type Capability = {
+  identity?: {
+    family?: string;
+    variant?: string;
+    provider?: string;
+    model?: string;
+    deployment?: string;
+    task?: string;
+  };
+  state?: {
+    available: boolean;
+    reason?: string | null;
+    reason_code?: string;
+    simulated?: boolean;
+  };
+  usage?: {
+    research_required?: boolean;
+    research_enabled?: boolean;
+    execution?: string;
+    confirmation_required?: boolean;
+    restrictions?: string;
+  };
+  resources?: {
+    reservation_mib?: number;
+    budget_mib?: number;
+    measured_peak_mib?: number;
+    device_peak_mib?: number;
+    observed_peak_mib?: number;
+    residency?: string;
+    busy?: boolean;
+    backend?: string;
+    min_ram_gb?: number;
+    heavy_threshold_mib?: number;
+    heavy_limit?: number;
+    platforms?: string[];
+    dependencies?: string[];
+    required_dtype?: string;
+  };
+  controls?: ModelControls;
+};
 export type Model = {
+  capability?: Capability;
   audio_model?: import("./khipuSettings").AudioModel;
   unavailable_reason?: string;
   qualification_level?: string;
@@ -32,6 +97,8 @@ export type Route = {
   enabled_by_default: boolean;
 };
 export type SpecialistDeployment = {
+  capability?: Capability;
+  catalog_check?: CatalogCheck;
   tasks?: string[];
   adapter?: string;
   revision?: string;
@@ -62,6 +129,7 @@ export type SpecialistTask = {
   detail: string;
   /** T5: admitted deployments for the task; the first listed default. */
   deployments?: SpecialistDeployment[];
+  variants?: Capability[];
 };
 export type Engine = {
   state: string;
@@ -116,6 +184,10 @@ export type Signal = {
 };
 export type Device = { id: string; label: string };
 export type Generator = {
+  capability?: Capability;
+  model?: string;
+  detail?: string;
+  controls?: ModelControls;
   id: string;
   name: string;
   provider: string;
@@ -143,6 +215,10 @@ export type FederatedRole =
   | "retrieval"
   | "analysis";
 export type FederatedModelRow = {
+  capability?: Capability;
+  catalog_check?: CatalogCheck;
+  task_id?: string;
+  deployment_id?: string;
   owner: "oida" | "germ" | "akousmata" | "cosmoaudition";
   roles: FederatedRole[];
   id: string;
@@ -281,7 +357,7 @@ export function useCatalog(): Catalog {
         routes: allRoutes.filter((r) => r.enabled_by_default),
         modalities: value.controls?.modes ?? [],
         commands: value.controls?.commands ?? [],
-        specialistLimit: value.specialist_registry?.max_tasks ?? 3,
+        specialistLimit: Math.min(3, value.specialist_registry?.max_tasks ?? 3),
         specialistTasks: (value.specialist_tasks ?? []).filter(
           (task: SpecialistTask) => String(task.id) !== "aesthetics",
         ),
@@ -351,7 +427,15 @@ export function useCatalog(): Catalog {
             if (c.signal.aborted) return;
             const catalogs = value.catalogs ?? {};
             if (catalogs.listening) applyListening(catalogs.listening, true);
-            else if (have.includes("oida")) failed.push("listening options");
+            else if (have.includes("oida")) {
+              failed.push("listening options");
+              setState((s) => ({
+                ...s,
+                models: [],
+                specialistTasks: [],
+                engine: null,
+              }));
+            }
             for (const [owner, key] of [
               ["oida", "reasoning"],
               ["germ", "generation"],
@@ -431,6 +515,24 @@ export function useCatalog(): Catalog {
                 models: [],
                 specialistTasks: [],
                 engine: null,
+                modelFederation: s.modelFederation
+                  ? {
+                      ...s.modelFederation,
+                      rows: s.modelFederation.rows.map((row) =>
+                        row.owner === "oida" &&
+                        (row.roles.includes("analysis") ||
+                          row.roles.includes("listening"))
+                          ? {
+                              ...row,
+                              available: false,
+                              catalog_status: "unavailable" as const,
+                              unavailable_reason:
+                                "Last listening catalog is stale. Reload options.",
+                            }
+                          : row,
+                      ),
+                    }
+                  : null,
                 error: s.error.includes("Listening availability")
                   ? s.error
                   : "Listening availability unknown. " + s.error,

@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
+from .generator_selection import recheck
 from .owners import checked_origin
 from .source_inputs import owner_request
 
@@ -140,7 +141,15 @@ def build_router(origins):
         from uuid import uuid4
 
         value.setdefault("request_id", uuid4().hex)
-        return await asyncio.to_thread(call, "/workspace/render", json.dumps(value).encode())
+
+        def submit():
+            recheck(lambda path: call(path, timeout=CAPABILITIES_TIMEOUT), value)
+            return call("/workspace/render", json.dumps(value).encode())
+
+        try:
+            return await asyncio.to_thread(submit)
+        except InterruptedError as exc:
+            raise HTTPException(409, "Transport stopped this generation request") from exc
 
     @router.post("/models/{action}")
     async def model(action: str, request: Request):
@@ -153,18 +162,14 @@ def build_router(origins):
         def control():
             # Both owner calls run off the event loop. to_thread carries the admission
             # context so a stop during the lookup still prevents the later mutation.
-            entry = next(
-                (
-                    m
-                    for m in call("/workspace/capabilities", timeout=CAPABILITIES_TIMEOUT)[
-                        "generators"
-                    ]
-                    if m["id"] == value["model"]
-                ),
-                None,
-            )
-            if not entry or not entry["available"]:
-                raise HTTPException(400, "Select an available generation model")
+            try:
+                entry = recheck(
+                    lambda path: call(path, timeout=CAPABILITIES_TIMEOUT), value, control=True
+                )
+            except HTTPException as exc:
+                if exc.status_code == 409:
+                    raise HTTPException(400, exc.detail) from exc
+                raise
             return call(
                 "/models/" + action,
                 json.dumps(

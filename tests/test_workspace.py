@@ -10,6 +10,12 @@ from khipu.server import create_app
 from khipu.workspace import CONTRACT, WorkspaceRegistry, workspace_migration_plan
 
 
+@pytest.fixture(autouse=True)
+def isolated_station(tmp_path, monkeypatch):
+    """Each test app must own its transport lease, even with parallel workers."""
+    monkeypatch.setenv("KHIPU_STATION_ROOT", str(tmp_path / "station"))
+
+
 def registry(tmp_path):
     value = WorkspaceRegistry(tmp_path / "operator", tmp_path / "global-trial")
     value.ensure_defaults()
@@ -289,9 +295,8 @@ def test_prepared_generation_is_readable_but_cannot_mutate_before_publication(tm
             )
             value.publish_active("testing", generation="prepared")
             assert owner_binding.workspace_ready()
-            assert (
-                client.post("/api/owner/workspaces/manual/open", headers=headers).status_code == 200
-            )
+            opened = client.post("/api/owner/workspaces/manual/open", headers=headers)
+            assert opened.status_code == 200, opened.text
     finally:
         owner_binding.configure({}, None)
 

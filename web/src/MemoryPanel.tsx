@@ -141,6 +141,7 @@ function AuditumDetail({ id }: { id: string }) {
         <p className="memory-summary">{record.summary}</p>
       )}
       <SpecialistEvidence
+        disagreements={report?.disagreements ?? record.auditum?.disagreements}
         lanes={report?.specialist_evidence || []}
         audioKey={
           retained.value?.replay?.state === "retained"

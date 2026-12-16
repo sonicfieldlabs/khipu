@@ -50,6 +50,8 @@ def test_owner_specific_stop_waits_for_settlement(owned, monkeypatch, kind):
 
     def owner(origin, path, **kwargs):
         calls.append(path)
+        if path == "/workspace/capabilities":
+            return {"generators": [dict(id="sm-sfx", available=True)]}
         if path == upstream:
             value = {"id": identifier, "job_id": identifier, "status": "queued"}
             return {"jobs": [value]} if kind == "germ" else value
@@ -75,7 +77,11 @@ def test_owner_specific_stop_waits_for_settlement(owned, monkeypatch, kind):
     (action,) = manager.actions()
     assert action["job_id"] == identifier and action["settlement"] == kind
     manager.command("stop")
-    assert calls == [upstream, cancel_path, status_path]
+    assert calls == (["/workspace/capabilities"] if kind == "germ" else []) + [
+        upstream,
+        cancel_path,
+        status_path,
+    ]
     assert manager.actions()[0]["status"] == "cancelling"
     with pytest.raises(HTTPException):
         manager.admit()
@@ -92,6 +98,8 @@ def test_batch_render_keeps_every_job_and_requires_receipt(owned, monkeypatch):
 
     def owner(origin, path, **kwargs):
         calls.append(path)
+        if path == "/workspace/capabilities":
+            return {"generators": [dict(id="sm-sfx", available=True)]}
         if path == "/workspace/render":
             return {
                 "jobs": [
@@ -175,6 +183,8 @@ def test_synchronous_work_is_recorded_and_timeout_stays_unknown(
     timeout = False
 
     def owner(origin, requested, **kwargs):
+        if requested == "/models":
+            return {"providers": [dict(id="mock", available=True)]}
         if requested == "/workspace/capabilities":
             return {
                 "generators": [

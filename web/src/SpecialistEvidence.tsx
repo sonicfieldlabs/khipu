@@ -13,6 +13,56 @@ type Region = {
   ovrl?: number;
   status?: string;
 };
+const descriptive = new Set([
+  "omni_3b",
+  "omni_7b",
+  "audio_flamingo",
+  "music_flamingo",
+]);
+
+function checkedDescriptions(r: any, offset: number): Region[] | null {
+  if (
+    r.contract !== "oida/interval-hypotheses/v1" ||
+    !Number.isFinite(r.duration_seconds) ||
+    r.duration_seconds <= 0 ||
+    !Number.isFinite(offset) ||
+    offset < 0 ||
+    offset !== r.source_offset_seconds ||
+    !Number.isFinite(r.described_seconds) ||
+    r.described_seconds < 0 ||
+    r.described_seconds > r.duration_seconds ||
+    !Array.isArray(r.hypotheses)
+  )
+    return null;
+  let end = 0;
+  const rows: Region[] = [];
+  for (const x of r.hypotheses) {
+    if (
+      !x ||
+      !Number.isFinite(x.start_seconds) ||
+      !Number.isFinite(x.end_seconds) ||
+      x.start_seconds < end ||
+      x.start_seconds >= x.end_seconds ||
+      x.end_seconds > r.duration_seconds ||
+      x.source_start_seconds !== offset + x.start_seconds ||
+      x.source_end_seconds !== offset + x.end_seconds ||
+      typeof x.text !== "string"
+    )
+      return null;
+    rows.push({
+      start_seconds: x.start_seconds,
+      end_seconds: x.end_seconds,
+      text: x.text,
+    });
+    end = x.end_seconds;
+  }
+  const covered = rows.reduce(
+    (total, x) => total + x.end_seconds! - x.start_seconds,
+    0,
+  );
+  return Math.abs(covered - r.described_seconds) < 1e-6 ? rows : null;
+}
+
 function regions(r: any): Region[] {
   return [
     ...(r.spans ?? []),
@@ -29,10 +79,12 @@ function regions(r: any): Region[] {
 
 export function SpecialistEvidence({
   lanes,
+  disagreements,
   audioKey,
   original = false,
 }: {
   lanes: any[];
+  disagreements?: unknown;
   audioKey?: string;
   original?: boolean;
 }) {
@@ -46,15 +98,65 @@ export function SpecialistEvidence({
         in Memory to inspect the full result if it was retained.
       </p>
     );
-  if (!lanes.length) return null;
-  const playable = audioKey && /^[a-f0-9]{64}$/.test(audioKey);
-  const digest = original ? lanes[0].time_origin?.source_sha256 : null;
+  const contrasts = Array.isArray(disagreements)
+    ? disagreements
+        .filter(
+          (x) =>
+            x &&
+            typeof x === "object" &&
+            (x.note || x.summary || Array.isArray(x.positions)),
+        )
+        .slice(0, 8)
+    : [];
+  if (!lanes.length && !contrasts.length) return null;
+  const playable =
+    lanes.length > 0 &&
+    audioKey &&
+    /^[a-f0-9]{64}$/.test(audioKey) &&
+    lanes.every(
+      (l) =>
+        !l?.time_origin ||
+        (Number.isFinite(l.time_origin.start_seconds ?? 0) &&
+          (l.time_origin.start_seconds ?? 0) >= 0 &&
+          (l.time_origin.start_seconds ?? 0) ===
+            (lanes[0]?.time_origin?.start_seconds ?? 0) &&
+          l.time_origin.source_sha256 === lanes[0]?.time_origin?.source_sha256),
+    );
+  const digest = original ? lanes[0]?.time_origin?.source_sha256 : null;
   const offset = original
-    ? Number(lanes[0].time_origin?.start_seconds ?? 0)
+    ? Number(lanes[0]?.time_origin?.start_seconds ?? 0)
     : 0;
   return (
     <section aria-label="Specialist evidence">
       <h3>Specialist evidence</h3>
+      {contrasts.map((x, i) => (
+        <details key={i}>
+          <summary>
+            Recorded disagreement ·{" "}
+            {String(x.note || x.summary || x.id || i + 1).slice(0, 512)}
+          </summary>
+          {Array.isArray(x.positions) &&
+            x.positions.slice(0, 8).map((position: any, j: number) => (
+              <p key={j}>
+                {typeof position === "string"
+                  ? position.slice(0, 512)
+                  : [
+                      position?.attributed_to ?? position?.participant_id,
+                      position?.claim ?? position?.text ?? position?.position,
+                    ]
+                      .filter((t) => typeof t === "string")
+                      .join(" · ")
+                      .slice(0, 512)}
+              </p>
+            ))}
+        </details>
+      ))}
+      {lanes.length > 1 && (
+        <small>
+          Compare each model’s claims at the same source time. Differences alone
+          do not establish a disagreement.
+        </small>
+      )}
       {playable && (
         <audio
           key={audioKey}
@@ -97,10 +199,26 @@ export function SpecialistEvidence({
         }
       >
         {lanes.map((lane, index) => {
+          if (!lane || typeof lane !== "object")
+            return <p key={index}>Evidence unavailable.</p>;
           const e = lane.evidence,
             r = e?.result ?? {},
             view = e?.view;
-          const items = regions(r);
+          const description = descriptive.has(lane.task);
+          const items =
+            description && e
+              ? checkedDescriptions(r, lane.time_origin?.start_seconds ?? 0)
+              : regions(r);
+          if (!items)
+            return (
+              <article key={lane.task + index}>
+                <h4>{lane.task}</h4>
+                <p>
+                  Interval validation unavailable. Description withheld. Check
+                  the interval bounds and source offset.
+                </p>
+              </article>
+            );
           const mock =
             r.mock || lane.simulated || lane.deployment_id?.startsWith("mock-");
           return (
@@ -135,7 +253,62 @@ export function SpecialistEvidence({
                         " → " + (r.target_language ?? "en")}
                     </p>
                   )}
-                  {r.text && !r.spans?.length && (
+                  {description && (
+                    <p>
+                      Model hypotheses · {seconds(r.described_seconds)}{" "}
+                      described within {seconds(r.duration_seconds)}.{" "}
+                      {r.coverage_windows?.length ?? 0} input windows. Acoustic
+                      accuracy unverified.
+                    </p>
+                  )}
+                  {description && (
+                    <p>
+                      Source offset {seconds(r.source_offset_seconds)}.{" "}
+                      {r.status === "undetermined" &&
+                        "Undetermined. No validated description. "}
+                      {r.repeated_descriptions > 0 &&
+                        r.repeated_descriptions +
+                          " repeated descriptions. Recurrence unverified. "}
+                      {Array.isArray(r.exclusions) &&
+                        r.exclusions.some(
+                          (x: any) => x?.reason === "phrase_loop",
+                        ) &&
+                        "Repetitive output excluded. "}
+                      {Array.isArray(r.exclusions) &&
+                        r.exclusions.some(
+                          (x: any) => x?.reason === "abstained",
+                        ) &&
+                        "Model abstained. "}
+                      {Array.isArray(r.exclusions) &&
+                        r.exclusions.some((x: any) =>
+                          /interval|outside_excerpt|timing|overlap/.test(
+                            x?.reason,
+                          ),
+                        ) &&
+                        "Invalid timing excluded."}
+                    </p>
+                  )}
+                  {description &&
+                    Array.isArray(r.exclusions) &&
+                    r.exclusions.length > 0 && (
+                      <details>
+                        <summary>{r.exclusions.length} exclusions</summary>
+                        <ul>
+                          {r.exclusions
+                            .slice(0, 64)
+                            .map((x: any, i: number) => (
+                              <li key={i}>
+                                {x?.index ? "Interval " + x.index : "Answer"} ·{" "}
+                                {String(x?.reason ?? "unspecified").replaceAll(
+                                  "_",
+                                  " ",
+                                )}
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
+                  {!description && r.text && !r.spans?.length && (
                     <p>
                       <strong>Model description</strong> {r.text}
                     </p>
@@ -189,6 +362,15 @@ export function SpecialistEvidence({
                               {x.end_seconds != null &&
                                 " – " + seconds(x.end_seconds)}
                             </button>{" "}
+                            {description && (
+                              <small>
+                                Source{" "}
+                                {seconds(
+                                  r.source_offset_seconds + x.start_seconds,
+                                )}
+                                –{seconds(r.source_offset_seconds + end)}{" "}
+                              </small>
+                            )}
                             {x.text} {x.status} {x.timing} {x.alignment_error}
                             {x.taxa?.map((t, j) => (
                               <span key={j}>
@@ -217,7 +399,21 @@ export function SpecialistEvidence({
               )}
               <details>
                 <summary>Inspect view, timings and model provenance</summary>
-                <pre>{JSON.stringify(lane, null, 2)}</pre>
+                <pre>
+                  {JSON.stringify(
+                    description
+                      ? {
+                          deployment_id: lane.deployment_id,
+                          model_revision: e?.model_revision,
+                          view,
+                          latency_seconds: lane.latency_seconds,
+                          measurement: lane.measurement,
+                        }
+                      : lane,
+                    null,
+                    2,
+                  )}
+                </pre>
               </details>
             </article>
           );

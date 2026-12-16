@@ -332,3 +332,82 @@ def test_admission_and_recursive_worker_budgets(owners):
             assert not processing.review_offers(lambda *a, **kw: rows, selection(ref=key))
         else:
             assert processing.reserve(req)
+
+
+def test_catalog_only_preserves_deployment_selector_and_does_not_request_index(monkeypatch):
+    app = FastAPI()
+    app.include_router(analysis.build_router(dict(oida="http://127.0.0.1:5191")))
+    seen = []
+
+    def send(origin, path, **kwargs):
+        seen.append(path)
+        return {"encoder_deployments": []}
+
+    monkeypatch.setattr(analysis, "owner_request", send)
+    with TestClient(app) as client:
+        path = "/embeddings/status?model_id=clap%40second&catalog_only=true"
+        assert client.get(BASE + path).status_code == 200
+        assert seen == [path]
+
+
+@pytest.mark.parametrize("variant", ["audio-flamingo-3", "audio-flamingo-3-think"])
+def test_exact_pins_and_refusals_before_dispatch(variant, monkeypatch):
+    from khipu.federation import _listening_rows
+
+    task = "audio_flamingo"
+    catalog = options()
+    selected = next(t for t in catalog["specialist_tasks"] if t["id"] == task)
+    selected["deployments"] = [
+        dict(
+            id=name,
+            default=i == 0,
+            available=True,
+            capability=dict(
+                identity=dict(task=task, deployment=name),
+                state=dict(available=True),
+                controls=dict(max_input_seconds=10),
+            ),
+        )
+        for i, name in enumerate(["audio-flamingo-3", "audio-flamingo-3-think"])
+    ]
+    current = next(d for d in selected["deployments"] if d["id"] == variant)
+    sent = []
+
+    def send(_origin, path, **kwargs):
+        if path == "/listening/options":
+            return catalog
+        if path.endswith("/resolve"):
+            return dict(sound_id="source", path="/tone.wav", sha256=DIGEST, duration=15)
+        assert path == "/gateway/listen-window"
+        sent.append(json.loads(kwargs["data"]))
+        return {"status": "complete"}
+
+    monkeypatch.setattr(listening, "owner_request", send)
+    route = listening.build_router(dict(oida="http://127.0.0.1:5001", germ="http://127.0.0.1:5002"))
+    source = selection(
+        specialist_tasks=[task],
+        specialist_deployments={
+            task: dict(provider_id="oida_specialists", model_id=task, deployment_id=variant)
+        },
+    )
+    route.execute_selection(source)
+    assert sent[0]["specialist_deployments"] == {task: variant}
+    with pytest.raises(HTTPException):
+        route.execute_selection(source.model_copy(update={"seconds": 11}))
+    current["catalog_check"] = {"stale": True}
+    with pytest.raises(HTTPException):
+        route.execute_selection(source)
+    current.pop("catalog_check")
+    for message in ("Research disabled", "Queue busy", "Over budget"):
+        current["capability"]["state"] = dict(available=False, reason=message)
+        row = next(d for d in _listening_rows(catalog) if d.get("deployment_id") == variant)
+        assert not row["available"] and row["unavailable_reason"] == message
+        with pytest.raises(HTTPException, match=message):
+            route.execute_selection(source)
+    selected["deployments"].remove(current)
+    with pytest.raises(HTTPException):
+        route.execute_selection(source)
+    with pytest.raises(HTTPException):
+        check_specialists(source, {})
+    check_specialists(selection(specialist_tasks=[task]), {})
+    assert len(sent) == 1

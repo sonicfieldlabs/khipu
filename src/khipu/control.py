@@ -19,6 +19,8 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
 from . import execution_cards, sqlite_util
+from .generator_selection import reason as generator_reason
+from .generator_selection import recheck
 from .job_status import read_generation_job, settled_job
 from .operations import BudgetEnded, observe
 from .owners import checked_origin
@@ -332,6 +334,8 @@ class RunService:
             )
             if not entry or not entry.get("available"):
                 raise HTTPException(503, "The selected generation model is unavailable")
+            if problem := generator_reason(entry):
+                raise HTTPException(409, problem)
             operation = options.generation_edit if options.generation == "audio" else "generate"
             if operation not in entry["operations"]:
                 raise HTTPException(422, "Selected generator does not support this operation")
@@ -1275,6 +1279,7 @@ class RunService:
                     self.save(
                         run
                     )  # Stable identity precedes dispatch and a possible lost acknowledgement.
+                    recheck(lambda path: self.call("germ", path), payload)
                     uncertain = True
                     if run["id"] in self.guards:
                         self.guards[run["id"]]("generation")
