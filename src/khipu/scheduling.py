@@ -441,7 +441,7 @@ class ScheduleStore:
 
     def pending(self) -> int:
         """Occurrences recorded as due and not yet dispatched."""
-        with self.db() as db:
+        with self.read_db() as db:
             return db.execute("SELECT count(*) FROM occurrences WHERE status='pending'").fetchone()[
                 0
             ]

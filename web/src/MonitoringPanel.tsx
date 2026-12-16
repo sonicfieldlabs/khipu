@@ -144,11 +144,57 @@ function RunInspector({
   );
 }
 
+type Resident = {
+  owner: string;
+  model: string;
+  active: number;
+  unloading: number;
+  reserved_mib: number;
+};
+export function Reservations({
+  value,
+}: {
+  value?: { models: Resident[]; budget_mib: number };
+}) {
+  if (!value || !Array.isArray(value.models) || !(value.budget_mib > 0))
+    return <p className="meta">Model reservations unavailable.</p>;
+  const used = value.models.reduce((n, m) => n + m.reserved_mib, 0);
+  return (
+    <div className="reservation-summary">
+      <span>
+        Managed models · {used.toLocaleString()} of{" "}
+        {value.budget_mib.toLocaleString()} MiB reserved
+      </span>
+      <meter
+        aria-label="Managed memory reserved"
+        min={0}
+        max={value.budget_mib}
+        value={used}
+      />
+      {value.models.length > 0 && (
+        <details>
+          <summary>Resident models ({value.models.length})</summary>
+          {value.models.map((m) => (
+            <p key={m.owner + ":" + m.model}>
+              {m.owner} · {m.model} ·{" "}
+              {m.unloading ? "unloading" : m.active ? "active" : "idle"} ·{" "}
+              {m.reserved_mib.toLocaleString()} MiB
+            </p>
+          ))}
+          <small>
+            Reservations cover managed deployments. Actual device use can
+            differ.
+          </small>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function MonitoringPanel() {
   const feed = useKhipuFeed();
   const [cachedData, setData] = useState<any>(null),
     [error, setError] = useState("");
-  const data = feed.data ? cachedData : null;
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState("");
   const [diagnoseOpen, setDiagnoseOpen] = useState(false);
@@ -170,6 +216,7 @@ export function MonitoringPanel() {
   const checking = diagnosticsRead.loading;
   const [paused, setPaused] = useState(false),
     [transportBusy, setTransportBusy] = useState(false);
+  const data = feed.data ? (paused ? cachedData : feed.data) : null;
   useEffect(() => {
     setData((previous: any) =>
       monitorSnapshot(previous, feed.data, paused, feed.error),
@@ -207,6 +254,7 @@ export function MonitoringPanel() {
   async function transportAction(
     action: "pause" | "resume" | "stop" | "reconcile",
   ) {
+    if (paused || !transportState || transportBusy) return;
     setTransportBusy(true);
     setError("");
     try {
@@ -282,12 +330,28 @@ export function MonitoringPanel() {
                 ? `${transportState.active} active · scheduler ${transportState.scheduler}`
                 : "Transport state is unavailable."}
             </p>
+            {paused && (
+              <p role="status">
+                Frozen view. Resume live updates to use transport controls.
+              </p>
+            )}
+            {transportState?.queue && (
+              <p className="meta">
+                {transportState.queue.queued} queued ·{" "}
+                {transportState.queue.dispatching} starting ·{" "}
+                {transportState.queue.needs_review} need review
+                {transportState.actions?.length
+                  ? " · " + transportState.actions.length + " owner actions"
+                  : ""}
+              </p>
+            )}
             {transportState?.scheduler_error && (
               <p role="alert">{transportState.scheduler_error}</p>
             )}
             <div className="monitoring-tools">
               <button
                 disabled={
+                  paused ||
                   transportBusy ||
                   !transportState ||
                   transportState.admission === "paused" ||
@@ -299,6 +363,7 @@ export function MonitoringPanel() {
               </button>
               <button
                 disabled={
+                  paused ||
                   transportBusy ||
                   !transportState ||
                   transportState.admission === "running"
@@ -308,14 +373,14 @@ export function MonitoringPanel() {
                 Resume
               </button>
               <button
-                disabled={transportBusy || !transportState}
+                disabled={paused || transportBusy || !transportState}
                 onClick={() => void transportAction("stop")}
               >
                 Stop all
               </button>
               {!!transportState?.actions?.length && (
                 <button
-                  disabled={transportBusy}
+                  disabled={paused || transportBusy}
                   onClick={() => void transportAction("reconcile")}
                 >
                   Reconcile owner actions
@@ -332,6 +397,10 @@ export function MonitoringPanel() {
                   : "Heavy worker available"
                 : "Worker status unavailable"}
             </StatusChip>
+            {admission?.busy && admission.holder?.capability && (
+              <span className="meta"> · {admission.holder.capability}</span>
+            )}
+            <Reservations value={admission?.residency} />
           </section>
 
           <section
@@ -397,7 +466,12 @@ export function MonitoringPanel() {
             <a href="/history">Inspect occurrence history ↗</a>
           </section>
 
-          <QueuePanel />
+          {transportState && (
+            <QueuePanel
+              revision={transportState.queue?.revision}
+              paused={paused}
+            />
+          )}
 
           <section
             className="monitor-block monitor-wide"
@@ -802,7 +876,8 @@ export function MonitoringPanel() {
               launching model work. Its shared feed refreshes every two seconds
               during active work and every ten seconds while idle, and stops
               while hidden. Service checks and capture status are separate
-              bounded reads. {data.usage.cost_status} {data.retention}
+              bounded reads. {data.usage?.cost_status ?? "Cost unavailable."}{" "}
+              {data.retention}
             </p>
           </Help>
         )}

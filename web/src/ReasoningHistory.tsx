@@ -1,3 +1,4 @@
+import { openStackSection } from "./stackSections";
 import { CircuitPath } from "./CircuitPanel";
 import { useEffect, useState } from "react";
 import { reasoningApi } from "./ReasoningPanel";
@@ -19,6 +20,17 @@ export type ReasoningChain = {
   error?: string;
   decisions: any[];
   moves: any[];
+  processing_review?: {
+    description: string;
+    source_key: string;
+    sha256: string;
+    operation: string;
+    seconds: number;
+    start: number;
+    model: string;
+    revision: string;
+    count: number;
+  };
   settings?: any;
   source?: any;
   parent_id?: string;
@@ -334,6 +346,34 @@ export function ReasoningPath({
             {m.record_id && record(m.record_id)}
           </p>
         ))}
+      {chain.processing_review && (
+        <section>
+          <h4>Processing suggestion</h4>
+          <p>{chain.processing_review.description}</p>
+          <button
+            type="button"
+            onClick={() => {
+              const r = chain.processing_review!;
+              openStackSection(
+                "analysis",
+                "?" +
+                  new URLSearchParams({
+                    asset: "library:" + r.source_key,
+                    expected: r.sha256,
+                    operation: r.operation,
+                    model: r.model,
+                    revision: r.revision,
+                    start: String(r.start),
+                    seconds: String(r.seconds),
+                    count: String(r.count),
+                  }),
+              );
+            }}
+          >
+            Review in Analysis
+          </button>
+        </section>
+      )}
       <h4>Attention events</h4>
       {chain.evidence_bundle && (
         <small className="source-detail">

@@ -20,11 +20,17 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 LOGGER = logging.getLogger(__name__)
 CONTRACT = "khipu/listening-line/v1"
 SESSION_ORDER_BYTES = 32 * 1024
+
+
+class SkipTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run: str = Field(min_length=1, max_length=256)
+    session: str | None = Field(default=None, min_length=1, max_length=256)
 
 
 def state_of(item: dict) -> str:
@@ -85,7 +91,7 @@ def build_router(
         if running:
             value = sessions.get(running["id"])
             return dict(kind="session", id=value["id"], title=value["title"],
-                        background=running["background"], yielding=running["yielding"],
+                        background=running["background"], yielding=running["yielding"], run=running.get("run"),
                         current=value.get("current"), state=value["state"])  # fmt: skip
         control = get_control()
         for identifier, thread in list(control.threads.items()):
@@ -317,23 +323,28 @@ def build_router(
         return value
 
     @router.post("/skip")
-    def skip(request: Request):
+    def skip(request: Request, target: SkipTarget | None = None):
         if agent_of(request):
             raise HTTPException(403, "Skipping what is heard is the owner's")
+        changed = HTTPException(409, "The listening changed. Refresh and choose the current audio.")
+        if not target:
+            raise changed
         sessions = get_sessions()
-        skipped = sessions.skip()
-        if skipped:
+        if target.session:
+            skipped = sessions.skip(expected_session=target.session, expected_run=target.run)
+            if not skipped:
+                raise changed
             return dict(skipped="session", **skipped)
+        if sessions.running():
+            raise changed
         control = get_control()
-        for identifier, thread in list(control.threads.items()):
-            if thread.is_alive() and not control.reserved_by:
-                event = control.events.get(identifier)
-                if event:
-                    event.set()
-                return dict(skipped="run", run=identifier)
-        if any(v["thread"].is_alive() for v in get_programs().live.values()):
-            raise HTTPException(409, "A program is listening; stop it from its own page instead")
-        raise HTTPException(409, "Nothing is being heard")
+        with control.lock:
+            thread = control.threads.get(target.run)
+            event = control.events.get(target.run)
+            if not thread or not thread.is_alive() or control.reserved_by or not event:
+                raise changed
+            event.set()
+            return dict(skipped="run", run=target.run)
 
     @router.post("/{identifier}/{action}")
     def act(identifier: str, action: str, request: Request):

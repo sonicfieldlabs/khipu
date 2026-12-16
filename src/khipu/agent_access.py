@@ -55,6 +55,16 @@ class AccessConflict(ValueError):
     pass
 
 
+def closed_access():
+    closed = deepcopy(DEFAULTS)
+    closed["sources"] = dict.fromkeys(GROUPS["sources"], False)
+    closed["deciders"] = dict.fromkeys(GROUPS["deciders"], False)
+    closed["reports"] = False
+    closed["sessions"]["own_word_hours"] = 0
+    closed["unreadable"] = True
+    return closed
+
+
 class AgentAccess:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -65,29 +75,34 @@ class AgentAccess:
         with self.lock:
             try:
                 stored = json.loads(self.path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                return closed_access() if self.path.is_symlink() else deepcopy(DEFAULTS)
             except (OSError, ValueError):
-                stored = {}
-            value = deepcopy(DEFAULTS)
-            if not isinstance(stored, dict) or stored.get("contract") not in {CONTRACT, V1}:
-                return value
-            if type(stored.get("revision")) is int:
-                value["revision"] = stored["revision"]
-            for name in SWITCHES:
-                if isinstance(stored.get(name), bool):
-                    value[name] = stored[name]
+                return closed_access()
+            if not isinstance(stored, dict):
+                return closed_access()
+            revision = stored.get("revision")
+            if type(revision) is not int or revision < 0:
+                return closed_access()
+            if stored.get("contract") == V1 and isinstance(stored.get("persons_notes"), bool):
+                return dict(
+                    deepcopy(DEFAULTS), revision=revision, persons_notes=stored["persons_notes"]
+                )
+            if stored.get("contract") != CONTRACT:
+                return closed_access()
+            if not all(isinstance(stored.get(k), bool) for k in SWITCHES):
+                return closed_access()
             for group, names in GROUPS.items():
-                given = stored.get(group) if isinstance(stored.get(group), dict) else {}
-                for name in names:
-                    if isinstance(given.get(name), bool):
-                        value[group][name] = given[name]
-            hours = (
-                (stored.get("sessions") or {}).get("own_word_hours")
-                if isinstance(stored.get("sessions"), dict)
-                else None
-            )
-            if type(hours) is int and OWN_WORD_HOURS[0] <= hours <= OWN_WORD_HOURS[1]:
-                value["sessions"]["own_word_hours"] = hours
-            return value
+                given = stored.get(group)
+                if not isinstance(given, dict) or not all(
+                    isinstance(given.get(k), bool) for k in names
+                ):
+                    return closed_access()
+            sessions = stored.get("sessions")
+            hours = sessions.get("own_word_hours") if isinstance(sessions, dict) else None
+            if type(hours) is not int or not OWN_WORD_HOURS[0] <= hours <= OWN_WORD_HOURS[1]:
+                return closed_access()
+            return {k: stored[k] for k in DEFAULTS}
 
     def update(self, changes: dict, expected_revision) -> dict:
         if not isinstance(changes, dict):
@@ -97,6 +112,7 @@ class AgentAccess:
             if type(expected_revision) is not int or expected_revision != current["revision"]:
                 raise AccessConflict("Agent access changed since it was read; reload it")
             value = deepcopy(current)
+            value.pop("unreadable", None)
             for key, given in changes.items():
                 if key in SWITCHES:
                     if not isinstance(given, bool):
@@ -141,17 +157,22 @@ def current() -> dict:
             raise OSError
         return AgentAccess(root / "agents").read()
     except Exception:
-        closed = deepcopy(DEFAULTS)
-        closed["sources"] = {k: False for k in GROUPS["sources"]}
-        closed["deciders"] = {k: False for k in GROUPS["deciders"]}
-        closed["reports"] = False
-        closed["sessions"]["own_word_hours"] = 0
-        return closed
+        return closed_access()
+
+
+def require_run_access(origin, options):
+    from fastapi import HTTPException
+
+    if origin and origin.get("agent"):
+        if refusal := check_run_options(options):
+            raise HTTPException(403, refusal)
 
 
 def check_run_options(options) -> str | None:
     """Return a refusal sentence if an agent's run options violate workspace AgentAccess, else None."""
     access = current()
+    if access.get("unreadable"):
+        return "Agent permissions are unreadable. Ask the owner to repair them."
     source = (
         options.get("source") if isinstance(options, dict) else getattr(options, "source", None)
     )

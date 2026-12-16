@@ -475,7 +475,7 @@ def test_preflight_validates_duration_against_the_germ_entry():
         if path == "/jobs/status":
             return {"outstanding": 0, "capacity": 8}
         if path.startswith("/library/audio/"):
-            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1"}
+            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1", "sha256": "d" * 64}
         raise AssertionError(path)
 
     service = SimpleNamespace(call=call)

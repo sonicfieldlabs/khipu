@@ -482,6 +482,7 @@ def test_a_sounding_heard_back_is_not_offered_for_re_listening_when_the_run_keep
             return {"jobs": [{"job_id": "job-1"}]}
         if owner == "germ" and path == "/jobs/job-1":
             return {
+                "job_id": path.split("/")[-1],
                 "status": "done",
                 "metrics": {"execution_state": "settled", "receipt_ready": True},
             }
@@ -544,6 +545,7 @@ def test_after_listening_to_what_it_sounded_the_circuit_stays_at_its_station(tmp
             return {"jobs": [{"job_id": "job-1"}]}
         if owner == "germ" and path == "/jobs/job-1":
             return {
+                "job_id": path.split("/")[-1],
                 "status": "done",
                 "metrics": {"execution_state": "settled", "receipt_ready": True},
             }
@@ -604,6 +606,7 @@ def test_two_soundings_in_one_loop_are_heard_under_two_operations(tmp_path):
             return {"jobs": [{"job_id": made["job"]}]}
         if owner == "germ" and path.startswith("/jobs/job-"):
             return {
+                "job_id": path.split("/")[-1],
                 "status": "done",
                 "metrics": {"execution_state": "settled", "receipt_ready": True},
             }

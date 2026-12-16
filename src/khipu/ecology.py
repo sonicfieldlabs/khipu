@@ -69,6 +69,7 @@ def listen_shared(service, source, run, operation_id):
             speech_vad=source.speech_vad,
             speech_alignment=source.speech_alignment,
             speech_language=source.speech_language,
+            speech_task=source.speech_task,
             explicit_passes=source.explicit_passes,
             context_refs=source.context_refs,
             focus_question=source.focus_question,

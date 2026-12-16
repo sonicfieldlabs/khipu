@@ -6,6 +6,7 @@ import json
 import sqlite3
 import threading
 from contextlib import closing
+from copy import deepcopy
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -24,6 +25,8 @@ class BenchmarkService:
         self.lock = threading.Lock()
         self.index_lock = threading.Lock()
         self.instance = uuid4().hex
+        self.inventory = {}
+        self._cohort = (None, None)
 
     @property
     def index_path(self):
@@ -76,11 +79,14 @@ class BenchmarkService:
                 429, "A benchmark receipt read is already in progress; retry shortly"
             )
         try:
-            batch = scan(self.root)
+            batch = scan(self.root, inventory=self.inventory)
             with self.reads.budget(20):
                 allowed, withheld, deps = accessible(batch["receipts"], self.reads)
             lookup = {r["key"]: d for r, d in zip(batch["receipts"], deps, strict=True)}
-            rows = [project(r, lookup[r["key"]]) for r in allowed]
+            rows = [
+                r["projection"] if "projection" in r else project(r, lookup[r["key"]])
+                for r in allowed
+            ]
             rows.sort(key=lambda r: (r["created_at"] or "", r["key"]), reverse=True)
             by_source = {s["source"]: s for s in batch["sources"]}
             for source in by_source.values():
@@ -114,13 +120,11 @@ class BenchmarkService:
         self, *, source="", kind="", status="", model="", text="", offset=0, limit=50, cohort=None
     ):
         rows, coverage = self.collect()
-        revision = digest(
-            json.dumps(
-                [self.workspace, [(r["key"], r["sha256"]) for r in rows]],
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode()
-        )
+        identity = (self.workspace, tuple((r["key"], r["sha256"]) for r in rows))
+        previous, revision = self._cohort
+        if previous != identity:
+            revision = digest(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode())
+            self._cohort = (identity, revision)
         if cohort and revision != cohort:
             raise HTTPException(
                 409, "The retained cohort changed; refresh before continuing pagination"
@@ -172,7 +176,7 @@ class BenchmarkService:
             offset=offset,
             limit=limit,
             has_more=offset + limit < len(selected),
-            rows=selected[offset : offset + limit],
+            rows=deepcopy(selected[offset : offset + limit]),
             summary=summarize(selected),
             choices=choices,
         )
@@ -187,7 +191,7 @@ class BenchmarkService:
         return dict(
             contract=CONTRACT,
             workspace=self.workspace,
-            receipt=row,
+            receipt=deepcopy(row),
             checked_at=now(),
             coverage_state=coverage["state"],
             content_policy="Metadata only; full evidence opens in History under current owner policy.",

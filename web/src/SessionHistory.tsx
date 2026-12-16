@@ -27,14 +27,17 @@ export function SessionHistory({
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const [indexRevision, setIndexRevision] = useState("");
   const listing = usePrivateRead<any>({
-    key: `executions:${JSON.stringify([page, kind, query])}`,
+    delay: query ? 220 : 0,
+    key: `executions:${JSON.stringify([page, kind, query, page ? indexRevision : ""])}`,
     load: (signal) =>
       api(
         "executions?" +
           new URLSearchParams({
             limit: "50",
             offset: String(page * 50),
+            ...(page && indexRevision ? { revision: indexRevision } : {}),
             text: query,
             kind,
           }),
@@ -44,7 +47,7 @@ export function SessionHistory({
   const rows: ExecutionRow[] = listing.value?.executions ?? [];
   const hasMore = listing.value?.has_more ?? false;
   const partial: any[] = listing.value?.partial ?? [];
-  const loading = listing.loading;
+  const loading = listing.loading || (!listing.value && !listing.error);
   const error = listing.error?.message;
   // Nothing is selected until a row is chosen; the choice lives in the URL (K-12, U6).
   const selected = !chosen
@@ -305,10 +308,10 @@ export function SessionHistory({
                         </SelectRow>
                         <small className="mono break">{identity}</small>
                       </td>
-                      <td>
+                      <td data-field="Status">
                         {String(row.status || "unknown").replaceAll("_", " ")}
                       </td>
-                      <td>
+                      <td data-field="Count">
                         {row.kind === "schedule"
                           ? "receipt"
                           : (row.count ?? "—")}
@@ -328,16 +331,17 @@ export function SessionHistory({
             <button
               disabled={loading || !page}
               onClick={() => {
-                setPage((p) => p - 1);
+                setPage((p) => (error ? 0 : p - 1));
                 onChoose("");
               }}
             >
-              Previous executions
+              {error && page ? "Refresh executions" : "Previous executions"}
             </button>
             <span>Page {page + 1}</span>
             <button
               disabled={loading || !hasMore}
               onClick={() => {
+                setIndexRevision(listing.value?.revision ?? "");
                 setPage((p) => p + 1);
                 onChoose("");
               }}

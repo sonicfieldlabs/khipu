@@ -729,7 +729,7 @@
               }
             ]
           },
-          "maxProperties": 4,
+          "maxProperties": 3,
           "title": "Specialist Deployments",
           "type": "object"
         },
@@ -739,11 +739,16 @@
               "tag_events",
               "track_beats",
               "transcribe",
-              "speech_quality"
+              "speech_quality",
+              "bioacoustics",
+              "audio_flamingo",
+              "music_flamingo",
+              "omni_3b",
+              "omni_7b"
             ],
             "type": "string"
           },
-          "maxItems": 4,
+          "maxItems": 3,
           "title": "Specialist Tasks",
           "type": "array"
         },
@@ -768,6 +773,15 @@
           ],
           "default": null,
           "title": "Speech Language"
+        },
+        "speech_task": {
+          "default": "transcribe",
+          "enum": [
+            "transcribe",
+            "translate"
+          ],
+          "title": "Speech Task",
+          "type": "string"
         },
         "speech_vad": {
           "default": true,

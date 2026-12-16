@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useModalDialog } from "./dialog";
 
 /**
@@ -21,6 +21,24 @@ export function ConfirmDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useModalDialog(ref);
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
+  useEffect(() => {
+    const dismiss = () => cancel.current();
+    const events = [
+      "offline",
+      "pagehide",
+      "popstate",
+      "hashchange",
+      "khipu-workspace-change",
+    ];
+    events.forEach((name) => window.addEventListener(name, dismiss));
+    document.addEventListener("visibilitychange", dismiss);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, dismiss));
+      document.removeEventListener("visibilitychange", dismiss);
+    };
+  }, []);
   return (
     <dialog
       ref={ref}

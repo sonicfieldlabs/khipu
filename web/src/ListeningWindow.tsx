@@ -1,4 +1,5 @@
 import { useKhipu } from "./KhipuContext";
+import { SpecialistControls, activeDeployment } from "./SpecialistControls";
 import type { Source } from "./khipuSettings";
 
 export function ListeningWindow({
@@ -9,6 +10,9 @@ export function ListeningWindow({
   onChange: (value: Partial<Source>) => void;
 }) {
   const { catalog } = useKhipu();
+  const speech = catalog.specialistTasks?.find((t) => t.id === "transcribe");
+  const whisper =
+    speech && activeDeployment(source, speech)?.adapter === "openai-whisper";
   const registered = catalog.radioSources.find(
     (s) => s.id === source.ref,
   )?.max_seconds;
@@ -70,6 +74,12 @@ export function ListeningWindow({
           />
         </label>
       )}
+      <SpecialistControls
+        source={source}
+        onChange={onChange}
+        tasks={catalog.specialistTasks || []}
+        limit={catalog.specialistLimit ?? 3}
+      />
       {source.specialist_tasks?.includes("transcribe") && (
         <>
           <label>
@@ -89,26 +99,32 @@ export function ListeningWindow({
               ))}
             </select>
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={source.speech_vad ?? true}
-              onChange={(e) => onChange({ speech_vad: e.target.checked })}
-            />
-            Speech detection before transcription
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={source.speech_alignment ?? false}
-              onChange={(e) => onChange({ speech_alignment: e.target.checked })}
-            />
-            Align transcript words to audio
-          </label>
-          <p>
-            Speech detection affects only transcription. Other listening
-            evidence stays active.
-          </p>
+          {!whisper && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={source.speech_vad ?? true}
+                  onChange={(e) => onChange({ speech_vad: e.target.checked })}
+                />
+                Speech detection before transcription
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={source.speech_alignment ?? false}
+                  onChange={(e) =>
+                    onChange({ speech_alignment: e.target.checked })
+                  }
+                />
+                Align transcript words to audio
+              </label>
+              <p>
+                Speech detection affects only transcription. Other listening
+                evidence stays active.
+              </p>
+            </>
+          )}
         </>
       )}
     </fieldset>

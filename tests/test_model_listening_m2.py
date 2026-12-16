@@ -191,6 +191,7 @@ def test_station_preserves_frozen_schema_hashes():
             if tasks:
                 tasks["items"]["enum"] = ["tag_events", "track_beats", "transcribe"]
                 tasks["maxItems"] = 3
+                node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
                 "allow_external_audio",

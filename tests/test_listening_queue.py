@@ -1400,3 +1400,74 @@ def test_what_an_agent_prepares_says_it_is_its_own_proposal(desk, monkeypatch):
     assert prepared["payload"]["options"]["initiator_class"] == "model_proposed_admitted"
     assert '"initiator": "model_proposed_admitted"' in json.dumps(prepared["preview"])
     assert "operator_manual" not in json.dumps(prepared["preview"])
+
+
+@pytest.mark.parametrize("change", ["cancel", "cancel_outage", "expire", "next", "pause", "revoke"])
+def test_queue_rechecks_after_owner_read(world, monkeypatch, change):
+    from khipu import agent_access
+
+    first, _, _ = world.queue.enqueue(
+        request_id="queued_preflight_1",
+        kind="run",
+        body=body(),
+        preset="p",
+        origin={"ingress": "loopback", "agent": "agent:arpa"},
+    )
+    other = order(world, "queued_preflight_2")
+    revoked = False
+
+    def change_while_checking(options):
+        nonlocal revoked
+        if change.startswith("cancel"):
+            world.queue.cancel(first["id"])
+            if change == "cancel_outage":
+                raise HTTPException(503, "owner unavailable")
+        elif change == "next":
+            world.queue.mark_next(other["id"])
+        elif change == "expire":
+            world.clock.now = first["expires"]
+        elif change == "pause":
+            world.transport.mode = "paused"
+            world.transport.epoch += 1
+        else:
+            revoked = True
+
+    monkeypatch.setattr(agent_access, "check_run_options", lambda _: "Revoked" if revoked else None)
+    monkeypatch.setattr(world.control, "preflight", change_while_checking)
+    started = []
+    monkeypatch.setattr(world.control, "start", lambda *a, **kw: started.append(a) or {})
+    world.transport.dispatch_queued()
+    expected = {"expire": "expired", "next": "queued", "pause": "queued", "revoke": "refused"}
+    assert world.queue.get(first["id"])["status"] == expected.get(change, "cancelled")
+    assert not started and world.transport.requests == 0
+    assert not getattr(world.transport, "queue_wait_until", 0)
+
+
+def test_queue_revision_tracks_order_across_connections_and_rolls_back(tmp_path):
+    queue = listening_queue.ListeningQueue(tmp_path)
+    peer = listening_queue.ListeningQueue(tmp_path)
+    assert queue.counts()["revision"] == 0
+
+    def add(i):
+        return queue.enqueue(
+            request_id=f"revision_{i}", kind="run", body={"n": i}, preset=None, origin={}
+        )[0]
+
+    add(1)
+    second = add(2)
+    original = peer.counts()
+    assert original["queued"] == 2
+    assert add(2)["id"] == second["id"]
+    assert queue.counts() == original
+    peer.first(second["id"])
+    reordered = queue.counts()
+    assert reordered["queued"] == 2 and reordered["revision"] > original["revision"]
+    with pytest.raises(RuntimeError), queue.db() as db:
+        db.execute("DELETE FROM items WHERE id=?", (second["id"],))
+        # Monitoring must still be able to read the last committed version during a writer.
+        assert peer.counts() == reordered
+        raise RuntimeError("roll back")
+    assert peer.counts() == reordered
+    queue.cancel(second["id"])
+    assert peer.counts()["revision"] > reordered["revision"]
+    assert peer.counts()["queued"] == 1

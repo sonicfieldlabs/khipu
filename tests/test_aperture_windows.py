@@ -75,7 +75,7 @@ def test_owner_admission_forwarding_and_legacy_wire(monkeypatch, kind, ref):
                 "controls": {"modes": []},
             }
         if path.endswith("/resolve"):
-            return dict(sound_id="tone", path="/tone.wav")
+            return dict(sound_id="tone", path="/tone.wav", sha256="d" * 64)
         if path == "/sources/capture":
             return {"sources": [{"id": "dublab", "max_seconds": 12}]}
         if path.endswith("/status"):

@@ -44,9 +44,9 @@ export type ExecutionRow = {
 export function settledJob(job: OwnerJob): boolean {
   return !!(
     ["done", "error", "cancelled"].includes(job.status) &&
-    !["admitted", "running", "cancellation_requested"].includes(
-      job.metrics?.execution_state ?? "",
-    ) &&
-    (job.metrics?.execution_state !== "settled" || job.metrics?.receipt_ready)
+    job.metrics?.receipt_ready !== false &&
+    (job.metrics?.execution_state == null ||
+      (job.metrics.execution_state === "settled" &&
+        job.metrics.receipt_ready === true))
   );
 }

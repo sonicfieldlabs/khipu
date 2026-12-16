@@ -6,10 +6,13 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
+from .generator_selection import recheck
 from .owners import checked_origin
 from .source_inputs import owner_request
 
@@ -20,7 +23,7 @@ MODEL_CONTROL_TIMEOUT = 60
 AUDIO_SUFFIXES = {".wav", ".flac", ".mp3", ".aif", ".aiff", ".m4a", ".ogg", ".opus", ".webm"}
 
 
-def resolve_library_audio(call, key: str) -> Path:
+def resolve_library_audio(call, key: str, expected: str | None = None) -> Path:
     """The file GERM names for a library key, only inside the configured audio roots.
 
     Shared by the owner audio route and the Listening Station's audio route, so
@@ -29,6 +32,12 @@ def resolve_library_audio(call, key: str) -> Path:
     if not re.fullmatch(r"[a-f0-9]{64}", key or ""):
         raise HTTPException(400, "Invalid sound selection")
     location = call(f"/library/audio/{key}/resolve")
+    if expected and location.get("sha256") != expected:
+        raise HTTPException(409, "Selected audio changed")
+    return admitted_library_path(location)
+
+
+def admitted_library_path(location: dict) -> Path:
     path = Path(location["path"]).resolve()
     # A compromised upstream cannot turn an audio response into arbitrary file disclosure.
     roots = [os.getenv("GERM_OUTPUT_DIR") or os.getenv("GERMINATOR_OUTPUT_DIR", "")]
@@ -85,17 +94,45 @@ def build_router(origins):
         return catalog
 
     @router.get("/library")
-    def library():
-        return call("/workspace/library", response_limit=8 * 1024 * 1024)
+    def library(
+        offset: int = Query(0, ge=0, le=50000),
+        limit: int = Query(5000, ge=1, le=5000),
+        text: str = Query("", max_length=256),
+        kind: str = Query("", max_length=80),
+        sort: Literal["recent", "oldest", "title"] = "recent",
+        compact: bool = False,
+        key: str = Query("", max_length=64),
+        sound_id: str = Query("", max_length=500),
+        parent: str = Query("", max_length=500),
+        sha256: str = Query("", max_length=64),
+        revision: str = Query("", max_length=64),
+        known_revision: str = Query("", max_length=64),
+    ):
+        filters = dict(
+            offset=offset,
+            limit=limit,
+            text=text,
+            kind=kind,
+            sort=sort,
+            compact=compact,
+            key=key,
+            sound_id=sound_id,
+            parent=parent,
+            sha256=sha256,
+            revision=revision,
+            known_revision=known_revision,
+        )
+        query = urlencode({k: v for k, v in filters.items() if v})
+        return call("/workspace/library?" + query, response_limit=8 * 1024 * 1024)
 
     @router.get("/memory-context")
     def memory_context():
         return call("/workspace/memory-context")
 
     @router.get("/audio/{key}")
-    def audio(key: str):
+    def audio(key: str, sha256: str | None = Query(None, pattern="^[a-f0-9]{64}$")):
         return FileResponse(
-            resolve_library_audio(call, key), headers={"Cache-Control": "private, no-store"}
+            resolve_library_audio(call, key, sha256), headers={"Cache-Control": "private, no-store"}
         )
 
     @router.post("/render")
@@ -104,7 +141,15 @@ def build_router(origins):
         from uuid import uuid4
 
         value.setdefault("request_id", uuid4().hex)
-        return await asyncio.to_thread(call, "/workspace/render", json.dumps(value).encode())
+
+        def submit():
+            recheck(lambda path: call(path, timeout=CAPABILITIES_TIMEOUT), value)
+            return call("/workspace/render", json.dumps(value).encode())
+
+        try:
+            return await asyncio.to_thread(submit)
+        except InterruptedError as exc:
+            raise HTTPException(409, "Transport stopped this generation request") from exc
 
     @router.post("/models/{action}")
     async def model(action: str, request: Request):
@@ -117,18 +162,14 @@ def build_router(origins):
         def control():
             # Both owner calls run off the event loop. to_thread carries the admission
             # context so a stop during the lookup still prevents the later mutation.
-            entry = next(
-                (
-                    m
-                    for m in call("/workspace/capabilities", timeout=CAPABILITIES_TIMEOUT)[
-                        "generators"
-                    ]
-                    if m["id"] == value["model"]
-                ),
-                None,
-            )
-            if not entry or not entry["available"]:
-                raise HTTPException(400, "Select an available generation model")
+            try:
+                entry = recheck(
+                    lambda path: call(path, timeout=CAPABILITIES_TIMEOUT), value, control=True
+                )
+            except HTTPException as exc:
+                if exc.status_code == 409:
+                    raise HTTPException(400, exc.detail) from exc
+                raise
             return call(
                 "/models/" + action,
                 json.dumps(
@@ -152,13 +193,9 @@ def build_router(origins):
     def job(identifier: str):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", identifier):
             raise HTTPException(400, "Invalid generation job")
-        try:
-            value = call("/jobs/" + identifier)
-        except HTTPException as exc:
-            if exc.status_code != 404:
-                raise
-            value = call("/jobs/" + identifier + "/receipt")
-            value.setdefault("metrics", {})["receipt_ready"] = True
+        from .job_status import read_generation_job
+
+        value = read_generation_job(call, identifier)
         # Job metadata remains in GERM. Poll lightweight status rather than transporting
         # the whole conditioning context repeatedly.
         return {

@@ -26,6 +26,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import modulation_expr as expressions
+from .specialists import SPECIALIST_TASKS, with_tasks
 
 MAX_SOURCES = 8
 MAX_ROUTES = 24
@@ -38,7 +39,7 @@ MAX_EPOCHS = 20_000
 _TRAJECTORY_CACHE: dict[tuple, list[float]] = {}
 _TRAJECTORY_LOCK = threading.Lock()
 
-SPECIALIST_TASKS = ("tag_events", "track_beats", "transcribe")
+
 ATTENTION_KEYS = ("follow_patterns", "seek_contrast", "trace_recurrence", "widen_field")
 
 #: Numeric source parameters another source may drive, with their ranges.
@@ -1556,9 +1557,7 @@ class Engine:
                 _write(candidate, DESTINATIONS[change.destination], change.after)
                 if change.label:
                     candidate.setdefault("source", {})["label"] = change.label
-        candidate.setdefault("source", {})["specialist_tasks"] = [
-            task for task in SPECIALIST_TASKS if task in specialists
-        ]
+        candidate["source"] = with_tasks(candidate.get("source", {}), specialists)
         if attention is not None:
             candidate["attention"] = attention
         return candidate

@@ -18,7 +18,10 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
-from .job_status import settled_job
+from . import execution_cards, sqlite_util
+from .generator_selection import reason as generator_reason
+from .generator_selection import recheck
+from .job_status import read_generation_job, settled_job
 from .operations import BudgetEnded, observe
 from .owners import checked_origin
 from .run_contracts import Preset as Preset
@@ -26,7 +29,19 @@ from .run_contracts import RunOptions as RunOptions
 from .run_contracts import Start as Start
 from .run_planning import project_preview
 from .source_inputs import COSMO_SOURCES, RADIOS, owner_request, refusal
+from .specialists import check_specialists
 from .transport import bind_worker
+
+
+def _run_card(run):
+    from .model_telemetry import model_telemetry
+
+    summary = {k: v for k, v in run.items() if k not in {"reasoning_settings", "results"}}
+    results = run.get("results") or {}
+    summary["results"] = {
+        k: results[k] for k in ("record_id", "summary", "generation_jobs") if k in results
+    }
+    return [summary, model_telemetry([], [run])["model_activity"]]
 
 
 def now():
@@ -83,8 +98,9 @@ class RunService:
             )
             db.execute("CREATE INDEX IF NOT EXISTS idx_runs_updated ON runs(updated)")
             db.execute("CREATE TABLE IF NOT EXISTS presets (id TEXT PRIMARY KEY, payload TEXT)")
+            execution_cards.install(db, "runs", _run_card)
             for rid, payload in db.execute(
-                "SELECT id,payload FROM runs WHERE json_extract(payload, '$.status') IN ('running', 'stopping')"
+                "SELECT id,payload FROM runs WHERE id IN (SELECT id FROM runs_cards WHERE status IN ('running','stopping'))"
             ).fetchall():
                 run = json.loads(payload)
                 if run["status"] in {"running", "stopping"}:
@@ -93,6 +109,7 @@ class RunService:
                         error="Service restarted during this run. Retained results are below; inspect owners before running it again.",
                     )
                     db.execute("UPDATE runs SET payload=? WHERE id=?", (json.dumps(run), rid))
+                    execution_cards.update(db, "runs", rid, _run_card(run))
 
     @contextmanager
     def db(self):
@@ -100,6 +117,9 @@ class RunService:
 
         with transaction(self.root / "control.sqlite3", timeout=15) as db:
             yield db
+
+    def read_db(self):
+        return sqlite_util.readonly(self.root / "control.sqlite3")
 
     def call(self, owner, path, payload=None, **kwargs):
         if owner not in self.origins:
@@ -122,13 +142,28 @@ class RunService:
                 (run["id"], run["updated_at"], json.dumps(run)),
             )
 
+            execution_cards.update(db, "runs", run["id"], _run_card(run))
+
     def history_get(self, identifier):
         from .history_graph import stored_file
 
         return stored_file(self.root / "control.sqlite3", "runs", identifier)
 
+    def get_many(self, identifiers):
+        keys = list(dict.fromkeys(identifiers))
+        if not keys:
+            return {}
+        with self.read_db() as db:
+            return {
+                rid: json.loads(raw)
+                for rid, raw in db.execute(
+                    "SELECT id,payload FROM runs WHERE id IN (SELECT value FROM json_each(?))",
+                    (json.dumps(keys),),
+                )
+            }
+
     def get(self, identifier):
-        with self.db() as db:
+        with self.read_db() as db:
             row = db.execute("SELECT payload FROM runs WHERE id=?", (identifier,)).fetchone()
         if not row:
             raise HTTPException(404, "Run not found")
@@ -137,34 +172,32 @@ class RunService:
     def index(self, *, limit=None, text="", kind="all"):
         from .execution_index import read_index
 
-        with self.db() as db:
+        with self.read_db() as db:
             return read_index(
                 db,
-                "SELECT id,'run' AS kind,json_extract(payload,'$.options.source.label') AS title,json_extract(payload,'$.status') AS status,json_extract(payload,'$.created_at') AS created_at,1 AS count FROM runs",
+                "SELECT id,kind,title,status,created_at,count FROM runs_cards",
                 limit=limit,
                 text=text,
                 kind=kind,
             )
 
     def state(self, *, summary=False):
-        with self.db() as db:
+        with self.read_db() as db:
+            presets = [json.loads(r[0]) for r in db.execute("SELECT payload FROM presets")]
+            if summary:
+                cards = execution_cards.recent(db, "runs", 30, _run_card)
+                activity = [a for _, events in cards for a in events]
+                activity.sort(key=lambda a: a.get("timestamp") or "", reverse=True)
+                return dict(
+                    runs=[r for r, _ in cards], presets=presets, model_activity=activity[:200]
+                )
             runs = [
                 json.loads(r[0])
-                for r in db.execute("SELECT payload FROM runs ORDER BY updated DESC LIMIT 30")
+                for r in db.execute(
+                    "SELECT payload FROM runs ORDER BY updated DESC,id DESC LIMIT 30"
+                )
             ]
-            presets = [json.loads(r[0]) for r in db.execute("SELECT payload FROM presets")]
-        if summary:
-            from .model_telemetry import model_telemetry
-
-            activity = model_telemetry([], runs)["model_activity"]
-            for run in runs:
-                run["results"] = {
-                    k: v
-                    for k, v in run["results"].items()
-                    if k in {"record_id", "summary", "generation_jobs"}
-                }
-                run.pop("reasoning_settings", None)
-        return dict(runs=runs, presets=presets, **({"model_activity": activity} if summary else {}))
+        return dict(runs=runs, presets=presets)
 
     def preflight(self, options):
         source = options.source.model_copy(
@@ -196,6 +229,7 @@ class RunService:
             if rem <= 0:
                 raise HTTPException(400, "Cloud trial budget is exhausted")
         controls = self.call("oida", "/listening/options")
+        check_specialists(source, controls)
         if source.kind != "cosmic":
             route = next(
                 (
@@ -251,7 +285,9 @@ class RunService:
         if source.kind in {"library", "simulated"}:
             if not re.fullmatch(r"[a-f0-9]{64}", source.ref):
                 raise HTTPException(400, "Choose a library sound")
-            self.call(
+            from .listening import resolved_digest
+
+            location = self.call(
                 "germ",
                 (
                     "/workspace/simulated/sources/"
@@ -261,6 +297,7 @@ class RunService:
                 + source.ref
                 + "/resolve",
             )
+            source.expected_source_sha256 = resolved_digest(location, source.expected_source_sha256)
         if source.kind == "microphone":
             devices = self.call("oida", "/inputs/devices")["devices"]
             if not any(d["id"] == source.ref for d in devices):
@@ -297,6 +334,8 @@ class RunService:
             )
             if not entry or not entry.get("available"):
                 raise HTTPException(503, "The selected generation model is unavailable")
+            if problem := generator_reason(entry):
+                raise HTTPException(409, problem)
             operation = options.generation_edit if options.generation == "audio" else "generate"
             if operation not in entry["operations"]:
                 raise HTTPException(422, "Selected generator does not support this operation")
@@ -315,6 +354,8 @@ class RunService:
             runner = self.call("germ", "/jobs/status")
             if runner["outstanding"] >= runner["capacity"]:
                 raise HTTPException(409, "Generation queue is full")
+
+        return source.expected_source_sha256
 
     def preview_plan(self, options: RunOptions) -> dict:
         """Derive the exact preview of the next admitted operation without starting work or side effects."""
@@ -440,9 +481,19 @@ class RunService:
         request_origin=None,
         window_lease=None,
     ):
+        from .agent_access import require_run_access
         from .run_contracts import checked_request_origin
 
         request_origin = checked_request_origin(request_origin)
+        require_run_access(request_origin, req.options)
+        if request_origin and request_origin.get("agent"):
+            previous_guard = guard
+
+            def guard(operation=None):
+                if previous_guard:
+                    previous_guard(operation)
+                require_run_access(request_origin, req.options)
+
         with self.lock:
             previous = self._admitted(req, owner)
             if previous is not None:
@@ -450,7 +501,7 @@ class RunService:
         # Preflight, the situated policy and its preparation are owner reads. They
         # happen outside the service lock so a slow owner cannot stall `get`, `save`
         # or the monitoring feed; admission is then re-checked under the lock.
-        self.preflight(req.options)
+        admitted_digest = self.preflight(req.options)
         if policy is None and self.situated:
             policy = deepcopy(self.situated.policy())
         if self.situated and hasattr(self.situated, "prepare"):
@@ -461,6 +512,7 @@ class RunService:
             previous = self._admitted(req, owner)
             if previous is not None:
                 return previous
+            require_run_access(request_origin, req.options)
             if guard:
                 self.guards[req.request_id] = guard
             if window_lease is not None:
@@ -478,6 +530,7 @@ class RunService:
             run = dict(
                 id=req.request_id,
                 options=req.options.model_dump(),
+                **({"admitted_source_sha256": admitted_digest} if admitted_digest else {}),
                 execution_owner=owner,
                 initiator_class=initiator,
                 # Where the order entered (loopback or the tailnet origin) and, for a queued
@@ -523,13 +576,7 @@ class RunService:
             outputs = []
             settled = []
             for ticket in tickets:
-                try:
-                    job = self.call("germ", "/jobs/" + ticket["job_id"])
-                except HTTPException as exc:
-                    if exc.status_code != 404:
-                        raise
-                    job = self.call("germ", "/jobs/" + ticket["job_id"] + "/receipt")
-                    job.setdefault("metrics", {})["receipt_ready"] = True
+                job = read_generation_job(lambda path: self.call("germ", path), ticket["job_id"])
                 if job["status"] != "done" or not settled_job(job):
                     raise HTTPException(
                         409, "Generation has not completed; inspect its job receipt"
@@ -689,6 +736,8 @@ class RunService:
 
             source = options.source.model_copy(
                 update={
+                    "expected_source_sha256": run.get("admitted_source_sha256")
+                    or options.source.expected_source_sha256,
                     "retain_library_audio": effective_retention["effective_mode"] == "preserve",
                     "retention_mode": effective_retention["effective_mode"],
                     "buffer_ttl_seconds": effective_retention.get("ttl_seconds"),
@@ -1230,6 +1279,7 @@ class RunService:
                     self.save(
                         run
                     )  # Stable identity precedes dispatch and a possible lost acknowledgement.
+                    recheck(lambda path: self.call("germ", path), payload)
                     uncertain = True
                     if run["id"] in self.guards:
                         self.guards[run["id"]]("generation")
@@ -1250,12 +1300,9 @@ class RunService:
                     for ticket in tickets:
 
                         def get_job(ticket=ticket):
-                            try:
-                                return self.call("germ", "/jobs/" + ticket["job_id"])
-                            except HTTPException as exc:
-                                if exc.status_code != 404:
-                                    raise
-                                return self.call("germ", "/jobs/" + ticket["job_id"] + "/receipt")
+                            return read_generation_job(
+                                lambda path: self.call("germ", path), ticket["job_id"]
+                            )
 
                         job = self.poll(get_job, {"done", "error", "cancelled"}, seconds=1800)
                         run["results"].setdefault("generation_outcomes", []).append(

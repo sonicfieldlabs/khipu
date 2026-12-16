@@ -387,9 +387,13 @@ class Transport:
                             action.update(child)
                         else:
                             actions.append(child)
+                # Oída checks permission and submits. Only GERM owns the worker and receipt.
+                target = "germ" if action.get("settlement") == "processing" else action["owner"]
+                if target not in self.origins:
+                    continue
                 status = poll_owner(
                     action,
-                    lambda path, owner=action["owner"], **kwargs: _owner_request(
+                    lambda path, owner=target, **kwargs: _owner_request(
                         self.origins[owner], path, **kwargs
                     ),
                     cancel=cancel,
@@ -607,6 +611,20 @@ class Transport:
             True if isinstance(origin, dict) and origin.get("queue_item") == item["id"] else "other"
         )
 
+    def _after_preflight(self, item, epoch, status, **detail):
+        from .listening_queue import release_arrivals
+
+        with self.lock:
+            if self.mode != "running" or epoch != self.epoch:
+                return False
+            applied, expired = self.queue.after_preflight(item, status, **detail)
+            if applied and status == "queued":
+                self.queue_wait_until = self.store.clock() + 15.0
+        release_arrivals(expired)
+        if applied and status == "refused":
+            release_arrivals([item])
+        return applied
+
     def dispatch_queued(self):
         """Start the oldest queued listening when Khipu is free and admission is running.
 
@@ -639,7 +657,7 @@ class Transport:
             if digest_of(item["kind"], item["body"]) != item["sha256"]:
                 raise ValueError("The prepared listening changed after it was queued")
             if item["kind"] == "session":
-                return self._dispatch_session(item)
+                return self._dispatch_session(item, epoch)
             if item["kind"] == "run":
                 options = RunOptions.model_validate(item["body"]["options"])
                 steps = [options]
@@ -647,13 +665,18 @@ class Transport:
                 plan = Plan.model_validate(item["body"]["plan"])
                 steps = plan.steps
             # Owner reads. What they refuse is known, and refused before anything is dispatched.
+            from .agent_access import require_run_access
+
             for step in steps:
-                self.control().preflight(step)
-            with self.lock:
-                if self.mode != "running" or epoch != self.epoch:
-                    return  # Held meanwhile: the item stays queued.
+                require_run_access(item["origin"], step)
+                pinned = self.control().preflight(step)
+                if pinned:
+                    step.source.expected_source_sha256 = pinned
+            for step in steps:
+                require_run_access(item["origin"], step)
             origin = dict(item["origin"], dispatched_at=iso(self.store.clock()))
-            self.queue.settle(item["id"], "dispatching", origin=origin)
+            if not self._after_preflight(item, epoch, "dispatching", origin=origin):
+                return
             dispatched = True
             with self.context(epoch):
                 if item["kind"] == "run":
@@ -677,11 +700,9 @@ class Transport:
                 if isinstance(exc, HTTPException) and exc.status_code >= 500:
                     # An owner that did not answer is not a refusal: the item waits, and the
                     # queue asks again in a while rather than every second.
-                    self.queue.settle(item["id"], "queued", deferred=error)
-                    self.queue_wait_until = self.store.clock() + 15.0
+                    self._after_preflight(item, epoch, "queued", deferred=error)
                     return
-                self.queue.settle(item["id"], "refused", error=error)
-                release_arrivals([item])
+                self._after_preflight(item, epoch, "refused", error=error)
                 return
             started = self._started_by(item)
             status = exc.status_code if isinstance(exc, HTTPException) else None
@@ -702,7 +723,7 @@ class Transport:
             with self.lock:
                 self.requests -= 1
 
-    def _dispatch_session(self, item):
+    def _dispatch_session(self, item, epoch):
         """A session item of the line: prepared again (what is refused is known before anything
         starts), then started under the id the item names, once."""
         from .listening_queue import iso, release_arrivals
@@ -710,7 +731,6 @@ class Transport:
         from .sessions import SessionError
 
         sessions = self._sessions()
-        epoch = self.epoch
         dispatched = False
         try:
             if sessions is None:
@@ -723,11 +743,9 @@ class Transport:
                 raise SessionError(
                     409, "The session order prepares differently now; order it again"
                 )
-            with self.lock:
-                if self.mode != "running" or epoch != self.epoch:
-                    return
             origin = dict(item["origin"], dispatched_at=iso(self.store.clock()))
-            self.queue.settle(item["id"], "dispatching", origin=origin)
+            if not self._after_preflight(item, epoch, "dispatching", origin=origin):
+                return
             dispatched = True
             with self.context(epoch):
                 result = sessions.start(
@@ -741,11 +759,9 @@ class Transport:
             status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
             if not dispatched:
                 if status is not None and status >= 500:
-                    self.queue.settle(item["id"], "queued", deferred=error)
-                    self.queue_wait_until = self.store.clock() + 15.0
+                    self._after_preflight(item, epoch, "queued", deferred=error)
                     return
-                self.queue.settle(item["id"], "refused", error=error)
-                release_arrivals([item])
+                self._after_preflight(item, epoch, "refused", error=error)
                 return
             started = self._started_by(item)
             if started is True:
@@ -866,7 +882,9 @@ def mount(app, origins, control, programs, discovery, situated):
     @router.post("/snapshots/save")
     async def save(request: Request):
         value = await request.json()
-        return service().store.save_snapshot(value["name"], value["configuration"])
+        return await asyncio.to_thread(
+            lambda: service().store.save_snapshot(value["name"], value["configuration"])
+        )
 
     @router.get("/snapshots/{identifier}")
     def load(identifier: str):
@@ -881,7 +899,10 @@ def mount(app, origins, control, programs, discovery, situated):
 
     @router.post("/snapshots/{identifier}/{action}")
     async def edit(identifier: str, action: str, request: Request):
-        return service().store.edit_snapshot(identifier, action, (await request.json()).get("name"))
+        name = (await request.json()).get("name")
+        return await asyncio.to_thread(
+            lambda: service().store.edit_snapshot(identifier, action, name)
+        )
 
     @router.get("/agenda")
     def agenda(limit: int = 200, offset: int = 0):
@@ -897,7 +918,8 @@ def mount(app, origins, control, programs, discovery, situated):
 
     @router.post("/agenda/save")
     async def add(request: Request):
-        return service().store.add_entry(await request.json())
+        value = await request.json()
+        return await asyncio.to_thread(lambda: service().store.add_entry(value))
 
     @router.post("/agenda/{identifier}/disable")
     def disable(identifier: str):
@@ -949,6 +971,9 @@ def mount(app, origins, control, programs, discovery, situated):
         reason = (await request.json()).get("reason")
         if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 1000:
             raise HTTPException(422, "Record how you checked the owner (10–1000 characters)")
+        return await asyncio.to_thread(review_station_actions, identifier, reason)
+
+    def review_station_actions(identifier, reason):
         with service().store.db() as db:
             row = db.execute(
                 "SELECT status,payload FROM station_actions WHERE id=?", (identifier,)
@@ -976,6 +1001,9 @@ def mount(app, origins, control, programs, discovery, situated):
             raise HTTPException(
                 422, "Record how you checked the execution and owner (10–1000 characters)"
             )
+        return await asyncio.to_thread(review_occurrences, identifier, scheduled, reason)
+
+    def review_occurrences(identifier, scheduled, reason):
         with service().store.db() as db:
             row = db.execute(
                 "SELECT status,payload FROM occurrences WHERE entry_id=? AND scheduled_utc=?",

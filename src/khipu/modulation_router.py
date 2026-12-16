@@ -16,8 +16,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import modulation as mod
+from .library_pages import library_inventory
 from .operations import now
 from .source_inputs import ANALYSABLE
+from .specialists import registry
 
 
 class Preview(BaseModel):
@@ -67,6 +69,11 @@ def build_router(origins, get_control, get_programs):
             if owner not in origins:
                 return missing()
             try:
+                if owner == "germ" and path == "/workspace/library":
+                    return library_inventory(
+                        lambda url: get_control().call(owner, url, response_limit=8 * 1024 * 1024),
+                        owner=origins.get("germ"),
+                    )
                 return get_control().call(owner, path)
             except Exception:
                 return missing()
@@ -132,7 +139,7 @@ def build_router(origins, get_control, get_programs):
                     "name": task.get("name"),
                     "available": bool(task.get("available")),
                 }
-                for task in controls.get("specialist_tasks", [])
+                for task in registry(controls)[0].values()
                 if isinstance(task, dict) and task.get("id")
             ],
             "generators": [

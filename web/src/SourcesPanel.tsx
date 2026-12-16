@@ -365,7 +365,7 @@ export function SourcesPanel({
                         }}
                         src={file.url}
                         controls
-                        preload="metadata"
+                        preload="none"
                         aria-label={`Preview ${file.name}`}
                         onPlay={(e) => {
                           if (!file.enabled) e.currentTarget.pause();

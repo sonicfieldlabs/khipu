@@ -4,7 +4,7 @@ import { AcousticSearch } from "./AcousticSearch";
 import { useStackVisible } from "./useKhipuFeed";
 import { useKhipu } from "./KhipuContext";
 import { BudgetSummary, defaultBoundaries } from "./AttentionControls";
-import { reasoningApi } from "./ReasoningPanel";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { scoped } from "./api";
 import type { AudioLibraryState } from "./AudioLibrary";
@@ -123,7 +123,11 @@ export function DiscoveryPanel({
   onLibrarySelect: (key: string) => void;
 }) {
   const visible = useStackVisible();
-  const { flushReasoning, options: sharedOptions } = useKhipu();
+  const {
+    flushReasoning,
+    options: sharedOptions,
+    reasoning: policy,
+  } = useKhipu();
   const [options, setOptions] = useState<DiscoveryOptions>(defaults);
   useEffect(() => {
     registerDraft?.(options, setOptions);
@@ -139,22 +143,6 @@ export function DiscoveryPanel({
   const [seeds, setSeeds] = useState<{ akousma_id: string; summary: string }[]>(
     [],
   );
-  const [policy, setPolicy] = useState<any>(null);
-  useEffect(() => {
-    const c = new AbortController();
-    const read = () =>
-      reasoningApi("config", { signal: c.signal, limit: 131072 })
-        .then((v) => {
-          if (!c.signal.aborted) setPolicy(v);
-        })
-        .catch(() => {});
-    void read();
-    window.addEventListener("situated-settings-changed", read);
-    return () => {
-      c.abort();
-      window.removeEventListener("situated-settings-changed", read);
-    };
-  }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [playerKey, setPlayerKey] = useState<string | null>(null);
@@ -173,10 +161,14 @@ export function DiscoveryPanel({
   useEffect(() => {
     if (!visible) return;
     let stopped = false;
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
       try {
-        const value = await api("state", { limit: 4 * 1024 * 1024 });
+        const value = await api("state", {
+          signal: controller.signal,
+          limit: 4 * 1024 * 1024,
+        });
         if (!stopped) {
           setState(value);
           if (!hydrated.current) {
@@ -193,19 +185,24 @@ export function DiscoveryPanel({
     void read();
     return () => {
       stopped = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [visible]);
   useEffect(() => {
+    if (!visible) {
+      setSeeds([]);
+      return;
+    }
     const c = new AbortController();
     scoped("/api/owner/memory", "Memory references unavailable")("?limit=60", {
       signal: c.signal,
       limit: 2 * 1024 * 1024,
     })
-      .then((v) => !c.signal.aborted && setSeeds(v.records))
+      .then((v) => !c.signal.aborted && setSeeds(v.records ?? []))
       .catch((e) => !c.signal.aborted && setError(e.message));
     return () => c.abort();
-  }, []);
+  }, [visible]);
   const start = useCallback(
     async (overrides: Partial<DiscoveryOptions> = {}) => {
       setBusy(true);
@@ -575,7 +572,7 @@ export function DiscoveryPanel({
           <audio
             ref={player}
             controls
-            preload="metadata"
+            preload="none"
             src={`/api/owner/generation/audio/${playerKey}`}
             aria-label="Discovery sound player"
             onPlay={(e) => {

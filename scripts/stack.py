@@ -32,6 +32,20 @@ from khipu.workspace import WorkspaceRegistry, _atomic_json  # noqa: E402
 # What each owner implements. Oída's are its --profile choices; GERM's are the
 # keys of its provider registry. Kept here so a bad value fails in the launcher
 # with the list, rather than inside an owner that has already started.
+# Only explicit configuration may enable specialist models or cross-owner processing.
+ANALYSIS_CONFIG = {
+    "specialists": ("oida", "OIDA_SPECIALISTS_CONFIG"),
+    "speech": ("oida", "OIDA_SPEECH_CONFIG"),
+    "deep": ("oida", "OIDA_DEEP_CONFIG"),
+    "judges": ("oida", "OIDA_JUDGES_CONFIG"),
+    "processing": ("germ", "GERM_PROCESSING_CONFIG"),
+    "embeddings": ("oida akousmata", "AKOUSMATA_EMBEDDINGS_CONFIG"),
+}
+RESOURCE_LIMITS = {
+    "model_budget_mib": ("LISTENINGSTACK_MODEL_BUDGET_MIB", 1),
+    "model_ttl_seconds": ("LISTENINGSTACK_MODEL_TTL_SECONDS", 0),
+    "heavy_residents": ("LISTENINGSTACK_HEAVY_RESIDENTS", 1),
+}
 OIDA_PROFILES = {"stub", "mac-mps", "cuda-server"}
 # Supported FFmpeg kegs, newest first. torchcodec 0.10 links against 4 to 8.
 FFMPEG_FALLBACK_LIBS = (
@@ -178,7 +192,29 @@ def load_config(path: Path) -> dict:
     germ_profile = value.get("profiles", {}).get("germ", "mock")
     if germ_profile not in GERM_PROVIDERS:
         raise ValueError(f"germ profile must be one of {sorted(GERM_PROVIDERS)}")
+    analysis = value.get("analysis", {})
+    if not isinstance(analysis, dict) or set(analysis) - (
+        set(ANALYSIS_CONFIG)
+        | {"handoff", "acoustic_library", "deep_fixtures", "noncommercial_research"}
+    ):
+        raise ValueError("Unknown analysis setting")
+    if analysis.get("deep_fixtures") and oida_profile != "stub":
+        raise ValueError("Simulated deep listening requires the stub profile")
+    for key, entry in analysis.items():
+        if key not in ANALYSIS_CONFIG:
+            if not isinstance(entry, bool):
+                raise ValueError(f"analysis.{key} must be true or false")
+            continue
+        path = Path(str(entry)).expanduser()
+        if not path.is_absolute() or not path.is_file() or path.stat().st_size > 8 * 1024**2:
+            raise ValueError(f"analysis.{key} requires a bounded absolute manifest file")
+        if not isinstance(json.loads(path.read_text(encoding="utf-8")), dict):
+            raise ValueError(f"analysis.{key} requires a JSON object")
+        analysis[key] = str(path.resolve())
     runtime = value.get("runtime", {})
+    for key, (_, minimum) in RESOURCE_LIMITS.items():
+        if key in runtime and (type(runtime[key]) is not int or runtime[key] < minimum):
+            raise ValueError(f"runtime.{key} must be an integer of at least {minimum}")
     for key in ("oida_prewarm", "allow_model_downloads"):
         if key in runtime and not isinstance(runtime[key], bool):
             raise ValueError(f"runtime.{key} must be true or false")
@@ -614,15 +650,6 @@ class Supervisor:
                 "KHIPU_OWNER_OIDA": f"http://127.0.0.1:{p['oida']}",
                 "KHIPU_OWNER_GERM": f"http://127.0.0.1:{p['germ']}",
                 "KHIPU_OWNER_AKOUSMATA": f"http://127.0.0.1:{p['akousmata']}",
-                # Current owners still consume the former spellings. Emit the
-                # same values for one compatibility window; readers reject any
-                # conflicting pair.
-                "LISTENINGSTACK_STATION_ROOT": str(context.paths["station"]),
-                "LISTENINGSTACK_WORKSPACE_ID": context.id,
-                "LISTENINGSTACK_WORKSPACE_GENERATION": generation,
-                "LISTENINGSTACK_OWNER_OIDA": f"http://127.0.0.1:{p['oida']}",
-                "LISTENINGSTACK_OWNER_GERM": f"http://127.0.0.1:{p['germ']}",
-                "LISTENINGSTACK_OWNER_AKOUSMATA": f"http://127.0.0.1:{p['akousmata']}",
                 # Finding P1-03. Khipu has always accepted a cosmoaudition
                 # owner URL; the supervisor never set one, so modulation reported
                 # the observation source unavailable and 30 destinations had
@@ -632,7 +659,6 @@ class Supervisor:
                 **(
                     {
                         "KHIPU_OWNER_COSMOAUDITION": f"http://127.0.0.1:{p['cosmoaudition']}",
-                        "LISTENINGSTACK_OWNER_COSMOAUDITION": f"http://127.0.0.1:{p['cosmoaudition']}",
                     }
                     if p.get("cosmoaudition")
                     else {}
@@ -684,6 +710,10 @@ class Supervisor:
                 ),
             }
         )
+        # Derive transitional owner aliases from the same canonical values.
+        for key in tuple(env):
+            if key == "KHIPU_STATION_ROOT" or key.startswith(("KHIPU_WORKSPACE_", "KHIPU_OWNER_")):
+                env[key.replace("KHIPU_", "LISTENINGSTACK_", 1)] = env[key]
         if ffmpeg_lib:
             env["OIDA_FFMPEG_LIB_DIR"] = str(Path(ffmpeg_lib).resolve())
             existing = env.get("DYLD_FALLBACK_LIBRARY_PATH", "")
@@ -754,6 +784,26 @@ class Supervisor:
             },
         }[owner]
         env = {key: value for key, value in env.items() if key in shared | allowed}
+        analysis = self.config.get("analysis", {})
+        for key, (owners, variable) in ANALYSIS_CONFIG.items():
+            if key in analysis and owner in owners.split():
+                env[variable] = analysis[key]
+        if owner in {"oida", "germ", "akousmata"}:
+            for key, (variable, _) in RESOURCE_LIMITS.items():
+                if key in runtime:
+                    env[variable] = str(runtime[key])
+        if owner == "oida" and analysis.get("deep_fixtures"):
+            env["OIDA_DEEP_MOCK"] = "1"
+        if owner == "oida" and analysis.get("noncommercial_research"):
+            env["OIDA_RESEARCH_PROFILE"] = "noncommercial_research"
+        if owner == "oida" and analysis.get("handoff"):
+            env["OIDA_GERM_URL"] = f"http://127.0.0.1:{p['germ']}"
+            env["OIDA_GERM_OUTPUT_ROOT"] = str(context.paths["germ"])
+        if owner in {"oida", "akousmata"} and analysis.get("acoustic_library"):
+            env["AKOUSMATA_ACOUSTIC_GERM_URL"] = f"http://127.0.0.1:{p['germ']}"
+            env["AKOUSMATA_ACOUSTIC_AUDIO_ROOTS"] = os.pathsep.join(
+                str(context.paths[name]) for name in ("germ", "oida_audio")
+            )
         if owner == "jev":
             # Jev reads local checkpoints and audio only; keep it offline even when
             # allow_model_downloads is enabled for Oída or GERM.
@@ -866,9 +916,17 @@ class Supervisor:
 
     def status(self) -> dict:
         value = self.read_receipts()
+        active = self.registry.active()
+        bindings = {}
+        if active and value.get("processes"):
+            bindings = {
+                name: self.expected_binding(name, active["slug"], active["generation"])
+                for name in ("akousmata", "oida", "germ")
+            }
         return {
             "contract": "centaur/stack-status/v1",
-            "active": self.registry.active(),
+            "active": active,
+            "expected_bindings": bindings,
             "pending": self.registry.pending(),
             "external_services": [
                 {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { request } from "./api";
 
 export type AgentAccess = {
+  unreadable?: boolean;
   contract: string;
   revision: number;
   sources: { radio: boolean; pools: boolean; inputs: boolean };
@@ -170,6 +171,12 @@ export function AgentAccessPanel() {
   return (
     <fieldset disabled={busy}>
       <legend>What agents may reach in this workspace</legend>
+      {value.unreadable && (
+        <p role="alert">
+          Stored access settings could not be read. All permissions are off.
+          Saving will replace the damaged settings.
+        </p>
+      )}
       {ROWS.map((row) => (
         <label key={row.label}>
           <input

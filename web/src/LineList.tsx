@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   itemLabel,
@@ -25,20 +25,40 @@ export function LineList({
   actions?: boolean;
 }) {
   const [removing, setRemoving] = useState<LineItem | null>(null);
+  const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const shown = limit ? line.waiting.slice(0, limit) : line.waiting;
+  const valid =
+    actions &&
+    !!removing &&
+    shown.some(
+      (item) =>
+        item.id === removing.id &&
+        item.kind === removing.kind &&
+        item.state === removing.state &&
+        item.created_at === removing.created_at &&
+        itemLabel(item) === itemLabel(removing),
+    );
+  useEffect(() => {
+    if (!valid) setRemoving(null);
+  }, [valid]);
   async function act(item: LineItem, action: "next" | "cancel") {
+    if (pending || !actions) return;
+    setPending(item.id);
     setError("");
     try {
       await lineAction(item.id, action);
       onChanged();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setPending("");
     }
   }
   return (
     <div className="line-list">
       {error && <p role="alert">{error}</p>}
+      {pending && <p role="status">Updating the line…</p>}
       {shown.length === 0 ? (
         <p className="meta">Nothing waits in the line.</p>
       ) : (
@@ -64,12 +84,19 @@ export function LineList({
                   {!item.next && (index > 0 || line.yielded.length > 0) && (
                     <button
                       type="button"
+                      disabled={!!pending}
+                      aria-label={"Next · " + itemLabel(item)}
                       onClick={() => void act(item, "next")}
                     >
                       Next
                     </button>
                   )}
-                  <button type="button" onClick={() => setRemoving(item)}>
+                  <button
+                    type="button"
+                    disabled={!!pending}
+                    aria-label={"Remove · " + itemLabel(item)}
+                    onClick={() => setRemoving(item)}
+                  >
                     Remove
                   </button>
                 </span>
@@ -96,7 +123,7 @@ export function LineList({
             .join("; ")}
         </p>
       )}
-      {removing && (
+      {valid && removing && (
         <ConfirmDialog
           title="Remove it from the line?"
           confirm="Remove"

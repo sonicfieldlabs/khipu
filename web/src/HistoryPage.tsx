@@ -1,10 +1,23 @@
-import { ConfigurationHistory } from "./ConfigurationHistory";
-import { ResearchHistory } from "./ResearchPanel";
-import { useEffect, useState } from "react";
+import { openStackSection } from "./stackSections";
+const ConfigurationHistory = lazy(() =>
+  import("./ConfigurationHistory").then((m) => ({
+    default: m.ConfigurationHistory,
+  })),
+);
+const ResearchHistory = lazy(() =>
+  import("./ResearchPanel").then((m) => ({ default: m.ResearchHistory })),
+);
+import { lazy, Suspense, useEffect, useState } from "react";
 import { CachedPage } from "./CachedPage";
 import { SessionHistory } from "./SessionHistory";
-import { HistoryRecords } from "./HistoryRecords";
-import { InscriptionHistory } from "./InscriptionHistory";
+const HistoryRecords = lazy(() =>
+  import("./HistoryRecords").then((m) => ({ default: m.HistoryRecords })),
+);
+const InscriptionHistory = lazy(() =>
+  import("./InscriptionHistory").then((m) => ({
+    default: m.InscriptionHistory,
+  })),
+);
 import { historyUrl, readHistoryRoute, type HistoryView } from "./historyState";
 import { scoped } from "./api";
 import { download } from "./RecordDialog";
@@ -12,7 +25,9 @@ import type { Sound } from "./AudioLibrary";
 import { ReasoningPath } from "./ReasoningHistory";
 import type { ReasoningChain } from "./ReasoningHistory";
 import { runtime } from "./runtime";
-import { PublicHistory } from "./PublicHistory";
+const PublicHistory = lazy(() =>
+  import("./PublicHistory").then((m) => ({ default: m.PublicHistory })),
+);
 import { PageHead } from "./ui";
 import { usePrivateAction, usePrivateRead } from "./usePrivateRead";
 type Chain = {
@@ -64,12 +79,26 @@ export function HistoryPage({ route }: { route: string }) {
   const [filter, setFilter] = useState("");
   const [runtimeError, setRuntimeError] = useState("");
   const action = usePrivateAction();
+  const [snapshotPage, setSnapshotPage] = useState(0);
+  const [snapshotRevision, setSnapshotRevision] = useState("");
   const listing = usePrivateRead<{
+    revision?: string;
+    has_more?: boolean;
     snapshots: { id: string; captured_at: string; count: number }[];
   }>({
-    key: "history-snapshots",
+    key: `history-snapshots:${snapshotPage}:${snapshotPage ? snapshotRevision : ""}`,
     enabled: !!local && routeState.view === "snapshots",
-    load: (signal) => api("", { signal, limit: 34 * 1024 * 1024 }),
+    load: (signal) =>
+      api(
+        snapshotPage
+          ? "?" +
+              new URLSearchParams({
+                offset: String(snapshotPage * 100),
+                revision: snapshotRevision,
+              })
+          : "",
+        { signal, limit: 34 * 1024 * 1024 },
+      ),
   });
   const retained = usePrivateRead<Snapshot>({
     key: `snapshot:${selected}`,
@@ -126,7 +155,8 @@ export function HistoryPage({ route }: { route: string }) {
         signal,
         limit: 34 * 1024 * 1024,
       });
-      await listing.refresh();
+      if (snapshotPage) setSnapshotPage(0);
+      else await listing.refresh();
       signal.throwIfAborted();
       setSelected(value.id);
     });
@@ -205,8 +235,14 @@ export function HistoryPage({ route }: { route: string }) {
         )}
         {routeState.view === "snapshots" && (
           <>
-            {local && <ConfigurationHistory />}
-            {local && <ResearchHistory />}
+            <Suspense
+              fallback={
+                <p role="status">Opening configuration and research history…</p>
+              }
+            >
+              {local && <ConfigurationHistory />}
+              {local && <ResearchHistory />}
+            </Suspense>
             <section
               className="history-stage"
               aria-labelledby="snapshots-title"
@@ -238,6 +274,29 @@ export function HistoryPage({ route }: { route: string }) {
                     </option>
                   </select>
                 </label>
+                {snapshotPage > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected("");
+                      setSnapshotPage(listing.error ? 0 : snapshotPage - 1);
+                    }}
+                  >
+                    {listing.error ? "Refresh snapshots" : "Newer snapshots"}
+                  </button>
+                )}
+                {listing.value?.has_more && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected("");
+                      setSnapshotRevision(listing.value?.revision ?? "");
+                      setSnapshotPage(snapshotPage + 1);
+                    }}
+                  >
+                    Older snapshots
+                  </button>
+                )}
               </div>
               {error && <p role="alert">{error}</p>}
               {!selected && (
@@ -388,6 +447,18 @@ export function HistoryPage({ route }: { route: string }) {
                         <h3>Memory</h3>
                         <p>{chain.card.summary}</p>
                         <p className="mono break">{chain.card.akousma_id}</p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openStackSection(
+                              "analysis",
+                              "?asset=record:" +
+                                encodeURIComponent(chain.card.akousma_id),
+                            )
+                          }
+                        >
+                          Analyze retained audio
+                        </button>
                         <div className="control-actions">
                           <button
                             onClick={() =>
@@ -435,6 +506,17 @@ export function HistoryPage({ route }: { route: string }) {
                         {chain.sounds.map((s) => (
                           <article className="history-sound" key={s.key}>
                             <h4>{s.title}</h4>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openStackSection(
+                                  "analysis",
+                                  "?asset=library:" + s.key,
+                                )
+                              }
+                            >
+                              Analyze sound
+                            </button>
                             <p>
                               {s.kind} · {s.relationship} ·{" "}
                               {s.model || s.provider}

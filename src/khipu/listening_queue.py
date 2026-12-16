@@ -78,6 +78,17 @@ class ListeningQueue:
                 "status TEXT, position REAL, created REAL, payload TEXT)"
             )
             db.execute("CREATE INDEX IF NOT EXISTS items_status ON items (status, position)")
+            # The same counts can describe a different order. Include changes made by
+            # another queue connection and roll back the revision with the mutation.
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS queue_revision (id INTEGER PRIMARY KEY, value INTEGER)"
+            )
+            db.execute("INSERT OR IGNORE INTO queue_revision VALUES (1, 0)")
+            for event in ("INSERT", "UPDATE", "DELETE"):
+                db.execute(
+                    f"CREATE TRIGGER IF NOT EXISTS queue_after_{event} AFTER {event} ON items "
+                    "BEGIN UPDATE queue_revision SET value=value+1 WHERE id=1; END"
+                )
 
     @contextmanager
     def db(self):
@@ -269,6 +280,21 @@ class ListeningQueue:
             ).fetchone()
             return (json.loads(row[0]) if row else None), expired
 
+    def after_preflight(self, selected: dict, status: str, **detail) -> tuple[bool, list[dict]]:
+        """Commit an owner read only if the same preparation is still first in line."""
+        with self.db() as db:
+            expired = self._expire(db)
+            row = db.execute(
+                "SELECT payload FROM items WHERE status='queued' ORDER BY position, created LIMIT 1"
+            ).fetchone()
+            if not row or json.loads(row[0]) != selected:
+                return False, expired
+            item = dict(selected, status=status, **detail)
+            if status in SETTLED:
+                item["settled_at"] = iso(self.clock())
+            self._write(db, item)
+            return True, expired
+
     def settle(self, identifier: str, status: str, **detail) -> dict:
         """Record what became of an item. `dispatching` is written before the dispatch."""
         with self.db() as db:
@@ -303,9 +329,23 @@ class ListeningQueue:
             )
 
     def counts(self) -> dict:
-        with self.db() as db:
-            rows = dict(db.execute("SELECT status, count(*) FROM items GROUP BY status"))
-        return {name: rows.get(name, 0) for name in ("queued", "dispatching", "needs_review")}
+        from contextlib import closing
+
+        from .sqlite_util import connect
+
+        with closing(connect(self.path, readonly=True)) as db:
+            db.execute("BEGIN")
+            revision = db.execute("SELECT value FROM queue_revision WHERE id=1").fetchone()[0]
+            rows = dict(
+                db.execute(
+                    "SELECT status, count(*) FROM items "
+                    "WHERE status IN ('queued','dispatching','needs_review') GROUP BY status"
+                )
+            )
+        return dict(
+            revision=revision,
+            **{name: rows.get(name, 0) for name in ("queued", "dispatching", "needs_review")},
+        )
 
 
 _INTERNAL = {"body", "position", "created", "expires"}

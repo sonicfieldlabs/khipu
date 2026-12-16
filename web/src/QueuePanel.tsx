@@ -1,3 +1,4 @@
+import { refreshKhipuFeed } from "./useKhipuFeed";
 import { useState } from "react";
 import {
   decideItem,
@@ -11,12 +12,18 @@ import { usePrivateRead } from "./usePrivateRead";
  * The listening queue in Monitor: prepared listenings that wait until Khipu is free. The
  * transport starts them itself, the oldest first; a held transport keeps them.
  */
-export function QueuePanel() {
+export function QueuePanel({
+  revision,
+  paused = false,
+}: { revision?: number; paused?: boolean } = {}) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const read = usePrivateRead<QueueListing>({
     key: "monitor-listening-queue",
-    interval: (value) => (value?.items.length ? 2000 : 10000),
+    revision,
+    poll: !paused,
+    interval: (value) =>
+      revision !== undefined ? 20000 : value?.items.length ? 2000 : 10000,
     load: (signal) => readQueue(signal),
   });
   const queue = read.value;
@@ -26,7 +33,8 @@ export function QueuePanel() {
     setNotice("");
     try {
       await decideItem(id, action);
-      void read.refresh();
+      refreshKhipuFeed();
+      if (revision === undefined) await read.revalidate();
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : "The queue is unavailable",
@@ -46,6 +54,7 @@ export function QueuePanel() {
         <h3 id="queue-title">Listening queue</h3>
         <span>{queue ? `${queue.items.length} of ${queue.limit}` : "…"}</span>
       </div>
+      {!queue && !read.error && <p role="status">Checking the queue…</p>}
       {queue && queue.transport !== "running" && !!queue.items.length && (
         <p role="status">
           The transport is {queue.transport}: the queue waits and loses nothing.
@@ -61,14 +70,14 @@ export function QueuePanel() {
             <p>
               {index > 0 && (
                 <button
-                  disabled={busy}
+                  disabled={busy || paused}
                   onClick={() => void decide(item.id, "first")}
                 >
                   Move first
                 </button>
               )}{" "}
               <button
-                disabled={busy}
+                disabled={busy || paused}
                 onClick={() => void decide(item.id, "cancel")}
               >
                 Cancel

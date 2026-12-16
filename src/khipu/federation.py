@@ -17,9 +17,11 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter
 
+from .generator_selection import reason
 from .model_contracts import MODEL_FEDERATION_CONTRACT
 from .owners import checked_origin
 from .source_inputs import owner_request
+from .specialists import deployment_issue
 
 CATALOG_DEADLINE_SECONDS = 40
 
@@ -43,6 +45,7 @@ def _listening_rows(catalog):
                 kind="model",
                 deployment=deployment if isinstance(deployment, dict) else None,
                 available=bool(model.get("available")),
+                capability=model.get("capability"),
                 loaded=bool(model.get("loaded")) if model.get("loaded") is not None else None,
                 qualification=model.get("qualification_level"),
                 unavailable_reason=model.get("unavailable_reason"),
@@ -70,6 +73,7 @@ def _listening_rows(catalog):
         for deployment in task.get("deployments") or []:
             if not isinstance(deployment, dict) or not deployment.get("id"):
                 continue
+            problem = deployment_issue(task["id"], deployment)
             rows.append(
                 dict(
                     owner="oida",
@@ -79,10 +83,10 @@ def _listening_rows(catalog):
                     kind="model",
                     task_id=task["id"],
                     deployment_id=deployment["id"],
-                    available=bool(deployment.get("available")),
-                    unavailable_reason=None
-                    if deployment.get("available")
-                    else deployment.get("detail"),
+                    capability=deployment.get("capability"),
+                    catalog_check=deployment.get("catalog_check"),
+                    available=not problem,
+                    unavailable_reason=problem,
                     detail=deployment.get("detail"),
                     catalog_status="ok",
                 )
@@ -179,6 +183,7 @@ def _generation_rows(capabilities, health=None):
         if not isinstance(generator, dict) or not generator.get("id"):
             continue
         provider = str(generator.get("provider") or "")
+        problem = reason(generator)
         rows.append(
             dict(
                 owner="germ",
@@ -187,7 +192,11 @@ def _generation_rows(capabilities, health=None):
                 label=str(generator.get("name") or generator["id"])[:255],
                 # The six CPU synthesis engines are tools, not neural models.
                 kind="tool" if provider == "synthesis" else "model",
-                available=bool(generator.get("available")),
+                capability=generator.get("capability"),
+                provider_id=provider,
+                model_id=generator.get("model"),
+                available=not problem,
+                unavailable_reason=problem,
                 qualification="mock_only" if mock_backend else None,
                 detail=(
                     f"{provider} · operations: {', '.join(generator.get('operations') or [])}"
@@ -265,8 +274,10 @@ def federated_catalog(origins: dict[str, str]) -> dict:
         ("oida", "/reasoning/workspace/options", 30),
         ("germ", "/workspace/capabilities", 30),
         ("germ", "/health", 10),
+        ("germ", "/models", 10),
+        ("germ", "/jobs/status", 10),
         ("germ", "/research/options", 30),
-        ("akousmata", "/api/acoustic/status", 20),
+        ("akousmata", "/api/acoustic/status?catalog_only=true", 20),
         ("oida", "/sources/capture", 8),
         ("oida", "/sources/capture/registered", 8),
     ]
@@ -423,6 +434,26 @@ def federated_catalog(origins: dict[str, str]) -> dict:
                 health = read(origins, "germ", "/health", timeout=10)
             except Exception:
                 health = None
+            if isinstance(capabilities, dict):
+                providers = prefetched.get(("germ", "/models"))
+                ready = providers.get("providers") if isinstance(providers, dict) else None
+                queue = prefetched.get(("germ", "/jobs/status"))
+                generators = []
+                for item in capabilities.get("generators") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    problem = reason(item, ready if item.get("provider") else None)
+                    if item.get("capability") and ready is None:
+                        problem = problem or "Provider readiness unavailable"
+                    generators.append(
+                        {**item, "available": False, "detail": problem} if problem else item
+                    )
+                capabilities = {**capabilities, "generators": generators}
+                if isinstance(queue, dict):
+                    capabilities["queue"] = {
+                        key: queue.get(key) for key in ("outstanding", "capacity")
+                    }
+                prefetched[("germ", "/workspace/capabilities")] = capabilities
             rows.extend(_generation_rows(capabilities, health))
             sources["germ"] = "ok"
         except Exception as exc:
@@ -438,7 +469,9 @@ def federated_catalog(origins: dict[str, str]) -> dict:
             sources["germ_research"] = f"unavailable: {type(exc).__name__}"
     if origins.get("akousmata"):
         try:
-            status = read(origins, "akousmata", "/api/acoustic/status", timeout=20)
+            status = read(
+                origins, "akousmata", "/api/acoustic/status?catalog_only=true", timeout=20
+            )
             rows.extend(_retrieval_rows(status))
             sources["akousmata"] = "ok"
         except Exception as exc:

@@ -4440,4 +4440,165 @@
     color: var(--warn);
     font-size: var(--text-sm);
   }
+
+  /* Retain the table's column headers for assistive technology while stacking
+     the cells in reading order inside a narrow pane, including the inspector. */
+  .history-record-table,
+  .history-execution-table,
+  .jukebox-scroll {
+    container-type: inline-size;
+    container-name: collection;
+  }
+  @container collection (width < 710px) {
+    :is(.history-page, .audio-jukebox, .audio-jukebox.compact)
+      :is(.history-execution-table, .history-record-table, .jukebox-scroll)
+      table,
+    .audio-jukebox.compact .jukebox-scroll table,
+    :is(.history-execution-table, .history-record-table, .jukebox-scroll)
+      :is(caption, tbody) {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+    :is(.history-execution-table, .history-record-table, .jukebox-scroll)
+      thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    :is(.history-execution-table, .history-record-table, .jukebox-scroll)
+      tbody
+      tr {
+      display: grid;
+      gap: 6px 10px;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      align-items: center;
+    }
+    :is(.history-execution-table, .history-record-table, .jukebox-scroll)
+      tbody
+      tr
+      td,
+    .audio-jukebox:not(.compact) .jukebox-scroll tbody td:nth-child(3) {
+      min-width: 0;
+      max-width: 100%;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :is(.history-execution-table, .history-record-table)
+      td[data-field]::before {
+      content: attr(data-field) " · ";
+      color: var(--muted);
+    }
+    .audio-jukebox .jukebox-scroll tbody tr {
+      grid-template-columns: 36px minmax(0, 1fr);
+    }
+    .audio-jukebox .jukebox-scroll tbody td:nth-child(n + 3) {
+      grid-column: 1/-1;
+    }
+    .audio-jukebox .jukebox-scroll .sound-title {
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .audio-jukebox .jukebox-scroll .sound-preview audio {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .audio-jukebox .jukebox-scroll td button {
+      min-height: 40px;
+    }
+  }
+  @media (max-width: 420px) {
+    .shell .topbar-workspace {
+      display: none;
+    }
+    .topbar .wordmark-sub {
+      display: none;
+    }
+    .shell-main .topbar {
+      gap: 6px;
+    }
+  }
+  @media (max-width: 620px) {
+    .history-page .view-switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .history-page .view-switch a {
+      min-height: 42px;
+      text-align: center;
+      align-content: center;
+      overflow-wrap: anywhere;
+    }
+    .history-page .history-toolbar,
+    .audio-jukebox .jukebox-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    .audio-jukebox .jukebox-toolbar input {
+      width: 100%;
+    }
+    :is(
+        .history-page,
+        .audio-jukebox,
+        .line-row,
+        .now-actions,
+        .monitoring-tools,
+        .transport-actions
+      )
+      button {
+      min-height: 42px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .line-list .line-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+    .line-row .line-what {
+      flex-basis: calc(100% - 4ch);
+    }
+    .line-row .status-chip {
+      max-width: 100%;
+    }
+    .listening-console audio {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .line-list .meta,
+    .monitor-block,
+    .listening-console,
+    .specialist-tasks {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .dashboard :focus-visible {
+      scroll-margin-block: 80px 200px;
+    }
+  }
+  .reservation-summary {
+    margin-block: 10px;
+    overflow-wrap: anywhere;
+  }
+  .reservation-summary meter {
+    display: block;
+    width: 100%;
+    height: 12px;
+    accent-color: var(--accent);
+  }
+  .line-failure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
 }

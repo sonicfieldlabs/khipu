@@ -22,6 +22,7 @@ export type Current =
       id: string;
       title: string;
       background: boolean;
+      run?: string | null;
       yielding: boolean;
       state: string;
       current?: {
@@ -68,8 +69,8 @@ export const lineAction = (id: string, action: "next" | "cancel") =>
     method: "POST",
   });
 
-export const skipThisAudio = () =>
-  request("/api/owner/line/skip", { method: "POST" });
+export const skipThisAudio = (run: string, session?: string) =>
+  request("/api/owner/line/skip", { method: "POST", body: { run, session } });
 
 export const lineStateText: Record<string, string> = {
   waiting: "Waiting",
@@ -321,7 +322,7 @@ export async function readChoices(signal?: AbortSignal): Promise<Choices> {
     request<any>("/api/owner/routing/options", { signal }).catch(() => ({
       providers: [],
     })),
-    request<any>("/api/owner/sources/mic/devices", { signal }).catch(() => ({
+    request<any>("/api/owner/sources/devices", { signal }).catch(() => ({
       devices: [],
     })),
   ]);

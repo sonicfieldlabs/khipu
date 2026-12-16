@@ -20,7 +20,7 @@ Object.assign(globalThis, {
   requestAnimationFrame: (f: () => void) => setTimeout(f, 0),
   IS_REACT_ACT_ENVIRONMENT: true,
 });
-const { default: NowPage } = await import("../web/src/NowPage");
+const { default: NowPage, Listening } = await import("../web/src/NowPage");
 const { SessionOrderForm } = await import("../web/src/SessionOrderForm");
 const { RelayPanel } = await import("../web/src/RelayPanel");
 const { SessionDecisions } = await import("../web/src/SessionDecisions");
@@ -86,6 +86,7 @@ const LINE = {
   current: {
     kind: "session",
     id: SESSION.id,
+    run: "window-four",
     title: SESSION.title,
     background: false,
     yielding: false,
@@ -130,6 +131,36 @@ const BRIEF = {
   elapsed_seconds: 600,
 };
 
+test("An open skip confirmation never transfers to the next audio window", async () => {
+  const original = globalThis.fetch;
+  const sent = owner(() => ({}));
+  const render = (run: string) => (
+    <Listening
+      line={{ ...LINE, current: { ...LINE.current, run } } as any}
+      session={SESSION as any}
+      onChanged={() => {}}
+    />
+  );
+  const root = await mount(render("window-four"));
+  try {
+    await act(async () => button("Skip this audio").click());
+    assert.ok(document.querySelector("dialog"));
+    await act(async () => root.render(render("window-five")));
+    assert.equal(document.querySelector("dialog"), null);
+    assert.equal(sent.length, 0);
+    await act(async () => button("Skip this audio").click());
+    await act(async () => button("Skip").click());
+    await settle();
+    assert.deepEqual(
+      sent.map((s) => s.body),
+      [{ session: SESSION.id, run: "window-five" }],
+    );
+  } finally {
+    await act(async () => root.unmount());
+    globalThis.fetch = original;
+  }
+});
+
 test("Now says what is heard, what waits, and skips only after asking", async () => {
   const original = globalThis.fetch;
   const sent = owner((method, path) =>
@@ -169,6 +200,10 @@ test("Now says what is heard, what waits, and skips only after asking", async ()
       ).length,
       1,
     );
+    assert.deepEqual(sent.find((s) => s.path.endsWith("/line/skip"))?.body, {
+      session: SESSION.id,
+      run: "window-four",
+    });
     // Removing an item asks too, then cancels that item.
     await act(async () => button("Remove").click());
     await act(async () =>

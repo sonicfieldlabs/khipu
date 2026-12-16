@@ -43,6 +43,7 @@ from fastapi import HTTPException
 
 from . import sqlite_util
 from . import station_projection as sp
+from .library_pages import library_inventory
 from .operations import now, safe_error
 
 try:
@@ -468,7 +469,10 @@ class OwnerReads:
 
     def library(self, *, fresh: bool = False) -> list[dict]:
         def load():
-            value = self.call("germ", "/workspace/library", limit=16 * 1024 * 1024)
+            value = library_inventory(
+                lambda path: self.call("germ", path, limit=16 * 1024 * 1024),
+                owner=self.origins.get("germ"),
+            )
             return [
                 i
                 for i in value.get("items", [])
@@ -767,11 +771,15 @@ def load_receipts(
         try:
             conn = _open(workspace / relative)
             try:
+                from .session_ledger import hydrate
+
+                conn.execute("BEGIN")
                 for name in listening:
                     table = sp.STORES[name][1]
                     listening[name] = sp.read_payloads(
                         conn, table, f"{relative}#{table}", stores["problems"]
                     )
+                hydrate(conn, listening["listening_sessions"], stores["problems"])
             finally:
                 conn.close()
         except sqlite3.Error:

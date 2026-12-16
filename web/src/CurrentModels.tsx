@@ -10,9 +10,32 @@ import { StatusChip } from "./ui";
 export function CurrentModels() {
   const { options, catalog } = useKhipu();
   const rows = currentModelRows(options, catalog);
+  const passes = catalog.routes.find(
+    (r) => r.id === options.source.route_preset,
+  )?.moss_passes?.length;
   const chips = extendedAnalysisChips(options, catalog);
   return (
     <section className="current-models" aria-label="Current models">
+      <p className="meta">
+        {options.source.seconds
+          ? options.source.seconds + " s window"
+          : "Window set by source"}
+        {" · "}
+        {options.source.kind === "cosmic"
+          ? "Observation"
+          : passes != null
+            ? String(passes) +
+              (passes === 1
+                ? " planned audio model pass"
+                : " planned audio model passes")
+            : "Pass count unavailable"}
+        {" · "}
+        {options.reasoning ? "Reasoning on" : "Reasoning off"}
+        {" · "}
+        {options.generation === "off"
+          ? "Generation off"
+          : "Generation by " + options.generation}
+      </p>
       <ul className="current-model-rows">
         {rows.map((row) => (
           <li key={row.key}>
@@ -35,7 +58,7 @@ export function CurrentModels() {
             <a
               href={chip.href}
               title={chip.detail}
-              aria-disabled={chip.status === "unavailable"}
+              aria-label={chip.label + " · " + chip.status}
             >
               {chip.label}
             </a>

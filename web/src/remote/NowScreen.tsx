@@ -91,7 +91,7 @@ export function NowScreen({
         </article>
       ))}
       {brief.program && (
-        <article className="remote-card">
+        <article key={brief.program.id} className="remote-card">
           <h2 className="remote-card-title">
             {brief.program.name || brief.program.kind || "Program"}
           </h2>
@@ -144,6 +144,13 @@ export function NowScreen({
         )}
         {mode !== "stopped" && (
           <Confirmed
+            key={JSON.stringify([
+              mode,
+              brief.transport.needs_review,
+              brief.program?.id,
+              brief.running.map((r) => r.id),
+              brief.queue.revision,
+            ])}
             label="Stop transport"
             confirm="Stop admission"
             tone="bad"

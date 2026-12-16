@@ -516,6 +516,7 @@ def test_frozen_schema_hashes_m3():
             if tasks:
                 tasks["items"]["enum"] = ["tag_events", "track_beats", "transcribe"]
                 tasks["maxItems"] = 3
+                node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
                 "allow_external_audio",

@@ -6,6 +6,7 @@ import json
 import logging
 import queue
 import re
+import select
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -35,6 +36,23 @@ def _pool_for(host: str, port: int) -> queue.LifoQueue:
         return pool
 
 
+def _idle_connection(pool):
+    # An idle HTTP/1.1 connection must have no unread bytes. Readability
+    # between requests usually means the owner closed its keep-alive socket.
+    for _ in range(_POOL_MAX_PER_ORIGIN):
+        try:
+            conn = pool.get_nowait()
+        except queue.Empty:
+            break
+        try:
+            if conn.sock is not None and not select.select([conn.sock], [], [], 0)[0]:
+                return conn
+        except (OSError, ValueError):
+            pass
+        conn.close()
+    return None
+
+
 def _pooled_http_request(
     origin: str,
     path: str,
@@ -51,12 +69,11 @@ def _pooled_http_request(
     idempotent = method.upper() in {"GET", "HEAD"}
     attempts = 2 if idempotent else 1
     for attempt in range(attempts):
-        conn = None
-        reused = False
-        try:
-            conn = pool.get_nowait()
-            reused = True
-        except queue.Empty:
+        # A close can race the readiness check. A safe read gets one
+        # fresh connection, never a second socket from the same stale pool.
+        conn = _idle_connection(pool) if attempt == 0 else None
+        reused = conn is not None
+        if not reused:
             conn = http.client.HTTPConnection(host, port, timeout=timeout)
         try:
             conn.timeout = timeout
@@ -69,6 +86,7 @@ def _pooled_http_request(
             status = resp.status
             keep_alive = (
                 len(raw) <= limit
+                and conn.sock is not None
                 and resp.version == 11
                 and (resp.getheader("connection") or "").lower() != "close"
             )

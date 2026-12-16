@@ -54,6 +54,7 @@ export type Brief = {
   /** The latest programs, newest first (absent from a Khipu before they were named here). */
   programs?: BriefProgram[];
   queue: {
+    revision?: number;
     queued: number;
     dispatching: number;
     needs_review: number;
@@ -231,7 +232,22 @@ export const refusedForGood = (error: unknown) =>
  * The same key answers with the first receipt, so a delivery cut by a bad signal is sent
  * again as it is and never duplicated.
  */
+// A foreground retry and the automatic receipt check share the same delivery.
+const uploads = new WeakMap<AbortSignal, Map<string, Promise<Arrival>>>();
 export function sendArrival(
+  ...args: Parameters<typeof upload>
+): Promise<Arrival> {
+  const key = args[2];
+  const generation = workspaceRequestSignal();
+  const active = uploads.get(generation) ?? new Map<string, Promise<Arrival>>();
+  uploads.set(generation, active);
+  const inflight = active.get(key);
+  if (inflight) return inflight;
+  const pending = upload(...args).finally(() => active.delete(key));
+  active.set(key, pending);
+  return pending;
+}
+function upload(
   file: Blob,
   sheet: DeclaredSheet,
   key: string,

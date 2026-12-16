@@ -109,7 +109,7 @@ def test_three_real_control_lanes_share_one_analysis_and_stop(service, tmp_path)
         if route == "/listening":
             return {"sha256": "covenant"}
         if route.endswith("/resolve"):
-            return {"path": str(path), "sound_id": "same"}
+            return {"path": str(path), "sound_id": "same", "sha256": "d" * 64}
         return original(owner, route, payload, **kwargs)
 
     control.call = call

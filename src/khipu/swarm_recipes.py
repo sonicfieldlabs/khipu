@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 
+from .specialists import registry, with_tasks
+
 ROLES = {
     "field": (
         "Field",
@@ -33,7 +35,7 @@ def recipes(options, controls):
         raise ValueError(
             "Choose a retained Library sound or an indexed folder sweep for three perspectives"
         )
-    available = {t["id"] for t in controls.get("specialist_tasks", []) if t.get("available")}
+    available = {t["id"] for t in registry(controls)[0].values() if t.get("available")}
     if not {"tag_events", "track_beats"} <= available:
         raise ValueError("Field and Material require available event and beat specialists")
     # Two of the three roles listen on the signal route; say so here rather than
@@ -55,10 +57,10 @@ def recipes(options, controls):
             acoustic_retrieval="off",
             review_generation=False,
         )
-        common["source"]["specialist_tasks"] = []
+        common["source"] = with_tasks(common["source"], [])
         focused = deepcopy(common)
         focused.update(reasoning=options.reasoning, attention=attention)
-        focused["source"]["specialist_tasks"] = [task] if task else []
+        focused["source"] = with_tasks(options.source.model_dump(), [task] if task else [])
         if task:
             focused["source"]["route_preset"] = "signal"
         if role == "archive":

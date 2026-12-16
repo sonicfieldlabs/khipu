@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Monitor and other owner responses with no routing dependencies no longer
+  wait for a free worker to perform an empty disclosure check. Responses
+  that depend on routing decisions still verify them with Oída before delivery.
+- Session setup reads the same input device endpoint as Stack. Idle owner
+  sockets are checked before reuse. If a peer closes during a read, that
+  read can retry once on a fresh connection. Writes are never replayed.
+
+- Sessions now recheck stop requests, remaining time and the disk floor during a
+  critical-memory pause. A recovery refreshes the recorded memory state before
+  any further listening.
+- The operational feed is shared across Stack and Monitor. Quick Setup requests
+  32 recent sounds and resolves an older saved GERM selection independently.
+  History, Library, Now, Line and Remote support narrow displays and keyboard
+  recovery. Unacknowledged takes retry only in their original workspace.
+- The integrated local profile checks exact shared package bytes. The selected
+  Oída and GERM capabilities expose specialist evidence, evaluation, bounded
+  processing and provenance. Additional models and external routing remain opt-in.
+
 - **The relay says what happened on the other side** (#16). A hand-off keeps the receiver's
   `woven` and `weave_reason`; the relay page shows "Handed, not woven" with the reason. Closed
   sessions are noticed by a cursor, an owner's "hand it again" during an attempt is kept, and a

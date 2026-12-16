@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { scoped } from "./api";
-import { usePanelActive } from "./PanelActivity";
+import { useStackVisible } from "./useKhipuFeed";
 import { canPreviewPlan, type Options } from "./khipuSettings";
 
 const api = scoped(
@@ -118,19 +118,21 @@ export function EffectivePlanPreview({
   options: Options;
   flushedRevision?: number;
 }) {
-  const panelActive = usePanelActive();
+  const panelActive = useStackVisible();
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!panelActive) return;
-    if (!canPreviewPlan(options)) {
+    setPreview(null);
+    setError(null);
+    if (!panelActive || !canPreviewPlan(options)) {
       setPreview(null);
       setLoading(false);
       setError(null);
       return;
     }
+    setLoading(true);
     let active = true;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
@@ -141,6 +143,18 @@ export function EffectivePlanPreview({
           body: options,
           signal: controller.signal,
         })) as PlanPreview;
+        if (
+          res?.contract !== "centaur/plan-preview/v1" ||
+          !["admissible", "refused"].includes(res.status) ||
+          !Array.isArray(res.refusal_reasons) ||
+          !Number.isFinite(res.source_window?.start_seconds) ||
+          !Number.isFinite(res.source_window?.seconds) ||
+          !res.model_route ||
+          !res.effective_retention ||
+          !res.action_authority ||
+          !res.generation
+        )
+          throw new Error("Incomplete plan response. Recheck the draft.");
         if (active) {
           setPreview(res);
         }

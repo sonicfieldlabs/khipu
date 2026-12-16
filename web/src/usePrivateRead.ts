@@ -26,7 +26,7 @@ const workspaceIdentity = () => {
 // Tab-local only. Keys identify the complete request (filters, revisions and workspace).
 // No grants or payloads are retained after the last active subscriber leaves.
 type SubscriberOptions = {
-  load: (signal: AbortSignal) => Promise<unknown>;
+  load: (signal: AbortSignal, previous: unknown) => Promise<unknown>;
   interval: number | ((value: unknown) => number);
   poll: boolean;
 };
@@ -46,13 +46,15 @@ export function usePrivateRead<T>({
   poll = true,
   interval = 10000,
   delay = 0,
+  revision,
 }: {
   key: string;
-  load: (signal: AbortSignal) => Promise<T>;
+  load: (signal: AbortSignal, previous: T | null) => Promise<T>;
   enabled?: boolean;
   poll?: boolean;
   interval?: number | ((value: T | null) => number);
   delay?: number;
+  revision?: string | number;
 }) {
   const panelActive = usePanelActive();
   enabled = enabled && panelActive;
@@ -101,12 +103,16 @@ export function usePrivateRead<T>({
       updatePolling.current = null;
       change({ value: null, error: null, loading: false, expiresAt: 0 });
     };
-    const visibility = () => {
+    const visibility = (event?: Event) => {
       if (!active() || switched) {
         detach();
         return;
       }
-      if (entry) return;
+      if (entry) {
+        if (event?.type === "visibilitychange" && options.current.poll)
+          void entry.reader.refresh().catch(() => {});
+        return;
+      }
       entry = sharedReads.get(sharedKey);
       const created = !entry;
       if (!entry) {
@@ -119,7 +125,8 @@ export function usePrivateRead<T>({
           return first ? first.current : options.current;
         };
         const current = new PrivateRead<unknown>({
-          load: (signal) => activeOptions().load(signal),
+          load: (signal, previous) =>
+            activeOptions().load(signal, previous as T | null),
           interval: (value) => {
             const i = activeOptions().interval;
             return typeof i === "function"
@@ -150,6 +157,11 @@ export function usePrivateRead<T>({
       );
       if (created) entry.reader.resume();
     };
+    const resume = () => {
+      if (!entry) visibility();
+      else if (active() && options.current.poll)
+        void entry.reader.refresh().catch(() => {});
+    };
     const workspaceChanged = () => {
       switched = true;
       detach();
@@ -163,14 +175,20 @@ export function usePrivateRead<T>({
     };
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("popstate", visibility);
+    window.addEventListener("online", resume);
+    window.addEventListener("pagehide", detach);
+    window.addEventListener("pageshow", visibility);
     window.addEventListener("khipu-workspace-change", workspaceChanged);
-    const timer = delay ? setTimeout(visibility, delay) : undefined;
+    const timer = delay ? setTimeout(() => visibility(), delay) : undefined;
     if (!delay) visibility();
     return () => {
       clearTimeout(timer);
       detach();
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("popstate", visibility);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pagehide", detach);
+      window.removeEventListener("pageshow", visibility);
       window.removeEventListener("khipu-workspace-change", workspaceChanged);
     };
   }, [scope, enabled, delay]);
@@ -183,6 +201,21 @@ export function usePrivateRead<T>({
       ),
     [],
   );
+  const revalidate = useCallback(
+    () => reader.current?.revalidate().catch(() => undefined),
+    [],
+  );
+  const observed = useRef({ scope, revision });
+  useEffect(() => {
+    const previous = observed.current;
+    observed.current = { scope, revision };
+    if (
+      previous.scope === scope &&
+      previous.revision !== revision &&
+      revision !== undefined
+    )
+      void revalidate();
+  }, [scope, revision, revalidate]);
   const value =
     state.scope === scope && enabled && state.expiresAt > Date.now()
       ? state.value
@@ -192,6 +225,7 @@ export function usePrivateRead<T>({
     error: state.scope === scope && enabled ? state.error : null,
     loading: state.scope === scope && enabled && state.loading,
     refresh,
+    revalidate,
   };
 }
 

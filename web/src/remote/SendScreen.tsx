@@ -6,6 +6,7 @@ import {
   type Arrival,
   type DeclaredSheet,
 } from "../arrivals";
+import { workspaceContext } from "../workspaceContext";
 import type { QueuePreset } from "../listeningQueue";
 import { OrderControls } from "./OrderControls";
 import {
@@ -32,6 +33,7 @@ import {
   message,
   Notice,
   readDevice,
+  retryHere,
   saveDevice,
   type Tab,
 } from "./remoteShared";
@@ -61,7 +63,11 @@ function keptLine(take: PendingTake): string {
   const size = bytesText(take.blob.size);
   switch (stateOf(take)) {
     case "sent":
-      return `${size} · sent, Khipu's receipt has not arrived; it is sent again when this page opens`;
+      return retryHere(take)
+        ? size +
+            " · waiting for the receipt. Reconnecting retries this delivery."
+        : size +
+            " · destination unverified here. Choose to send to this workspace.";
     case "refused":
       return `${size} · Khipu refused it: ${take.error ?? "no reason given"}`;
     default:
@@ -99,18 +105,16 @@ export function SendScreen({
     step: "idle",
   });
   shown.current = { item, step: delivery.step };
-  const sendRef = useRef<() => Promise<void>>(async () => {});
-  const reread = () =>
-    void pendingTakes().then((list) => {
-      setKept(list);
-      const { item: current, step } = shown.current;
-      if (
-        current?.kept &&
-        step === "failed" &&
-        !list.some((take) => take.key === current.key)
-      )
-        void sendRef.current();
-    });
+  const reread = () => void pendingTakes().then(setKept);
+  useEffect(() => {
+    const received = (event: Event) => {
+      const { key, arrival } = (event as CustomEvent).detail;
+      if (shown.current.item?.key === key && shown.current.step === "failed")
+        setDelivery({ step: "received", arrival, replayed: true });
+    };
+    window.addEventListener("khipu-remote-received", received);
+    return () => window.removeEventListener("khipu-remote-received", received);
+  }, []);
   useEffect(() => {
     // A take whose page was closed while it was recorded comes back from its kept parts.
     void recoverTakes().then((count) => {
@@ -237,6 +241,7 @@ export function SendScreen({
           sheet,
           sha256,
           state: "sent",
+          destination: workspaceContext()?.id ?? null,
           error: undefined,
         });
       if (current.signal.aborted) return;
@@ -274,7 +279,7 @@ export function SendScreen({
       });
     }
   };
-  sendRef.current = send;
+
   const received = delivery.step === "received" ? delivery.arrival : null;
   const moving = delivery.step === "checking" || delivery.step === "sending";
   return (

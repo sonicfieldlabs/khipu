@@ -39,7 +39,7 @@ function Audio({ manifest }: { manifest: Manifest }) {
   ) : src ? (
     <audio
       controls
-      preload="metadata"
+      preload="none"
       src={src}
       aria-label="Synthetic pulse audio"
     />

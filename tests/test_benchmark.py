@@ -460,3 +460,29 @@ def test_activity_names_a_local_model_path_by_its_last_component():
     assert rows[0]["requested_model"] == "OpenMOSS/MOSS-Audio-4B-Instruct"
     summary = summarize([{"status": "complete", "activities": rows}])
     assert "/Users/" not in repr(summary)
+
+
+def test_incremental_inventory_rechecks_permissions_and_changed_stores(tmp_path, monkeypatch):
+    from khipu.benchmark import sources
+
+    reads = Reads()
+    svc = BenchmarkService(tmp_path, reads)
+    put(tmp_path, "runs", "r", run("r", record_id="rec"))
+    put(tmp_path, "operations", "op", {"id": "op"})
+    assert svc.activity()["total"] == 2
+    assert "payload" not in svc.inventory["runs"][3][0]
+    opened = []
+    read = sources.read_only
+
+    def opening(path):
+        opened.append(path.name)
+        return read(path)
+
+    monkeypatch.setattr(sources, "read_only", opening)
+    reads.denied = True
+    assert svc.activity()["total"] == 1
+    assert opened == []
+    put(tmp_path, "runs", "r", dict(run("r", record_id="rec"), status="failed"))
+    reads.denied = False
+    assert {r["status"] for r in svc.activity()["rows"]} >= {"failed"}
+    assert opened == ["control.sqlite3"]

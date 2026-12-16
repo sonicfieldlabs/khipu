@@ -33,6 +33,27 @@ own processes, receipts and workspaces.
 - Real models in an experiment: change the experiments configuration's profiles, not yours. With
   real models, run one stack at a time for memory.
 
+## Working at the desk
+
+- **Quick Setup** starts with the 32 newest sounds. A saved sound outside that group is
+  looked up separately. Use **Show all** to browse the full library. History and Library
+  keep long tables scrollable within the page on a narrow screen.
+- **Stack and Monitor** share the live transport state. The queue refreshes when its
+  revision changes and checks periodically for changes to presets. **Freeze live view**
+  holds a private snapshot for at most 30 seconds. It does not pause listening. Use
+  **Resume live view** to see current activity and enable transport controls again.
+- **Additional evidence** shows task availability, input limits and how many selected
+  tasks report peak memory. The highest measured peak belongs to one deployment.
+  It cannot predict the combined memory use of a run. Check Monitor for reservations.
+  Retrying a generation status check reads the existing job without submitting it again.
+- **Enable playback for 15 minutes** opens a temporary session. Starting another native
+  preview pauses the previous one. Khipu keeps at most one previous preview ready to
+  resume and releases previews when their panels close or playback locks. The Station
+  mixer and microphone capture have separate controls.
+- Keyboard navigation moves focus into the destination view. Press Escape to dismiss
+  a confirmation. Recheck the current item if a pending action clears after a change
+  in the queue, a workspace switch or a return from the background.
+
 ## Khipu Remote on a phone
 
 `/remote` is a view of this same Khipu for a phone: what runs and at which stage, the queue and
@@ -75,10 +96,11 @@ awake.
   so a page that Safari closes mid-take leaves what was recorded until then; opening Send again
   recovers it. A finished take waits, unsent, until you choose it, write its note and send it:
   nothing sends a take you have not sent. One you sent whose answer did not arrive (the signal
-  dropped, the phone locked) is sent again with the same key when the page opens or is shown,
-  and is never received twice. One Khipu refused (not audio, too large) is never sent again: Send
-  says why and offers to discard it. The Home Screen shortcut and Safari keep their takes apart:
-  a take recorded in one is listed only there.
+  dropped, the phone locked) can retry with the same key when the page opens, returns to the
+  foreground or reconnects. Automatic retries run only in the original workspace. If a take
+  belongs to another workspace or an older copy has no saved destination, check the destination
+  in Send before choosing to send it yourself. A permanent refusal stops retries and Send
+  offers to discard the take. The Home Screen shortcut and Safari keep separate lists.
 - **Sending a voice memo.** In Voice Memos, share the memo and save it to Files; then choose it
   in Send. A chosen file declares when it was last modified, never a capture time.
 - **While something is sent or recorded,** the other screens can be opened: the delivery goes

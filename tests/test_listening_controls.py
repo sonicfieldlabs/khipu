@@ -382,11 +382,13 @@ def test_selection_forwards_deployment_ids_to_the_owner(monkeypatch):
     from khipu.listening import Selection
 
     captured = {}
+    advertised = {}
 
     def fake_owner_request(origin, path, data=None, **kwargs):
         payload = json.loads(data) if data is not None else None
         if path == "/listening/options":
             return {
+                **advertised,
                 "route_presets": [
                     dict(
                         id="basic",
@@ -399,7 +401,7 @@ def test_selection_forwards_deployment_ids_to_the_owner(monkeypatch):
                 "models": [{"id": "instruct", "available": True}],
             }
         if path.startswith("/library/audio/"):
-            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1"}
+            return {"path": "/tmp/fixture.wav", "sound_id": "sound-1", "sha256": "d" * 64}
         captured["listen"] = payload
         return {"akousma_id": "akm_t5", "status": "complete"}
 
@@ -413,7 +415,23 @@ def test_selection_forwards_deployment_ids_to_the_owner(monkeypatch):
             seconds=10.0,
         )
     )
+    # Older owners can still receive task-only requests. A pin requires a matching row.
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException, match="tag_events"):
+        router.execute_selection(source)
+    assert not captured
+    router.execute_selection(Selection(**selection()))
+    assert "specialist_deployments" not in captured.pop("listen")
+    advertised["specialist_tasks"] = [
+        dict(
+            id="tag_events",
+            available=True,
+            deployments=[dict(id="efficientat-mn04", available=True, default=True)],
+        )
+    ]
     result = router.execute_selection(source)
+    assert captured["listen"]["specialist_deployments"] == {"tag_events": "efficientat-mn04"}
     settings = result["selection"]
     assert settings["specialist_deployments"] == {"tag_events": "efficientat-mn04"}
 

@@ -86,7 +86,7 @@ def accessible(receipts, reads):
     Permission failures exclude entire dependent receipts from every projection,
     filter and aggregate. No content-bearing derived cache needs to be purged.
     """
-    deps = [dependencies(r["payload"]) for r in receipts]
+    deps = [r["deps"] if "deps" in r else dependencies(r["payload"]) for r in receipts]
     all_records = set().union(*(d[0] for d in deps)) if deps else set()
     all_decisions = set().union(*(d[1] for d in deps)) if deps else set()
     try:

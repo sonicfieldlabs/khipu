@@ -1651,3 +1651,51 @@ test("History collection continuation keeps its revision and can recover from a 
     await h.close();
   }
 });
+
+test("sound menus traverse all pages and revalidate the same revision before reuse", async () => {
+  const paths: string[] = [];
+  let changed = false;
+  const h = await mount(
+    <Library />,
+    (url) => {
+      if (!url.includes("/library")) return answer({});
+      paths.push(url);
+      if (url.includes("known_revision=rev1"))
+        return changed
+          ? answer({ detail: "withdrawn" }, 403)
+          : answer({ unchanged: true, revision: "rev1" });
+      const last = url.includes("offset=1");
+      return answer({
+        revision: "rev1",
+        offset: last ? 1 : 0,
+        total_count: 2,
+        has_more: !last,
+        items: [
+          last
+            ? {
+                ...sound,
+                key: "b".repeat(64),
+                sound_id: "other",
+                title: "PAGE_TWO_TONE",
+              }
+            : sound,
+        ],
+      });
+    },
+    "/stack",
+  );
+  try {
+    assert.match(text(), /PAGE_TWO_TONE/);
+    assert.equal(paths.length, 2);
+    assert.match(paths[1], /revision=rev1/);
+    await h.advance(15000);
+    assert.match(text(), /PAGE_TWO_TONE/);
+    assert.equal(paths.length, 3);
+    changed = true;
+    await h.advance(15000);
+    assert.doesNotMatch(text(), /PAGE_TWO_TONE/);
+    assert.equal(document.querySelector("audio"), null);
+  } finally {
+    await h.close();
+  }
+});

@@ -8,7 +8,7 @@ export type PrivateReadState<T> = {
   expiresAt: number;
 };
 type Options<T> = {
-  load: (signal: AbortSignal) => Promise<T>;
+  load: (signal: AbortSignal, previous: T | null) => Promise<T>;
   change: (state: PrivateReadState<T>) => void;
   interval?: number | ((value: T | null) => number);
   lease?: number;
@@ -28,6 +28,7 @@ export class PrivateRead<T> {
   private suspended = false;
   private polling = true;
   private failures = 0;
+  private invalidated = false;
   private controller: AbortController | null = null;
   private pending: Promise<T> | null = null;
   private timer?: ReturnType<typeof setTimeout>;
@@ -46,6 +47,7 @@ export class PrivateRead<T> {
     this.options.change({ ...this.state });
   }
   private abort() {
+    this.invalidated = false;
     this.controller?.abort();
     this.controller = null;
     this.pending = null;
@@ -68,6 +70,13 @@ export class PrivateRead<T> {
     this.state = { value: null, error, loading: !!this.pending, expiresAt: 0 };
     this.emit();
   }
+  // Mutation and revision hints need a read started *after* the change.
+  // Join a single trailing read without publishing the superseded snapshot.
+  revalidate() {
+    if (!this.pending) return this.refresh();
+    this.invalidated = true;
+    return this.pending.catch(() => undefined).then(() => this.refresh());
+  }
   refresh(): Promise<T> {
     if (this.stopped || this.suspended)
       return Promise.reject(
@@ -81,11 +90,17 @@ export class PrivateRead<T> {
     this.emit();
     // Start in a microtask so pending is set before synchronous failures/finalizers run.
     const pending = Promise.resolve()
-      .then(() => this.options.load(controller.signal))
+      .then(() =>
+        this.options.load(
+          controller.signal,
+          this.state.expiresAt > this.now() ? this.state.value : null,
+        ),
+      )
       .then((value) => {
         controller.signal.throwIfAborted();
         if (this.controller !== controller)
           throw new DOMException("Private read cancelled", "AbortError");
+        if (this.invalidated) return value;
         this.failures = 0;
         this.cancel(this.expiry);
         this.state = {
@@ -117,6 +132,7 @@ export class PrivateRead<T> {
         if (this.controller !== controller) return;
         this.controller = null;
         this.pending = null;
+        this.invalidated = false;
         this.state = { ...this.state, loading: false };
         this.emit();
         this.next();

@@ -305,7 +305,7 @@ test("SessionOrderForm parses comma decimals and submits held live-window lease_
     if (path === "/api/owner/routing/options") {
       return { providers: [] };
     }
-    if (path === "/api/owner/sources/mic/devices") {
+    if (path === "/api/owner/sources/devices") {
       return { devices: [] };
     }
     if (path === "/api/owner/decisions/admissions") {
@@ -345,6 +345,7 @@ test("SessionOrderForm parses comma decimals and submits held live-window lease_
     const stationsSelect = [...document.querySelectorAll("select")].find(
       (s) => s.multiple,
     ) as HTMLSelectElement | undefined;
+    assert.ok(sent.some((s) => s.path === "/api/owner/sources/devices"));
     assert.ok(stationsSelect, "stations multi-select rendered");
     await act(async () => {
       stationsSelect.options[0].selected = true;

@@ -4,12 +4,7 @@ import { SessionOrderForm } from "../SessionOrderForm";
 import { usePrivateRead } from "../usePrivateRead";
 import { NowScreen } from "./NowScreen";
 import { QueueScreen, RemoteListening } from "./QueueScreen";
-import {
-  briefInterval,
-  readBrief,
-  transportText,
-  type Brief,
-} from "./remoteApi";
+import { briefInterval, readBrief, transportText } from "./remoteApi";
 import {
   Notice,
   routeFromHash,
@@ -41,9 +36,11 @@ export { RunsScreen } from "./RunsScreen";
  */
 export default function RemotePage({
   workspace,
+  connected = true,
   playback = null,
 }: {
   workspace?: string;
+  connected?: boolean;
   /** Khipu's playback session control, which the app holds. */
   playback?: ReactNode;
 }) {
@@ -60,44 +57,36 @@ export default function RemotePage({
     if (location.hash.slice(1) !== hash) location.hash = hash;
     setRoute({ tab: next, run: next === "runs" ? id : "" });
     window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      const main = document.getElementById("main");
+      if (main) {
+        main.tabIndex = -1;
+        main.focus({ preventScroll: true });
+      }
+    });
   };
   const brief = usePrivateRead({
     key: "remote-brief",
+    enabled: connected,
     load: readBrief,
     interval: briefInterval,
   });
-  const [lastBrief, setLastBrief] = useState<Brief | null>(null);
   const [lineBadge, setLineBadge] = useState(0);
-  useEffect(() => {
-    if (brief.value) setLastBrief(brief.value);
-  }, [brief.value]);
-  useEffect(() => {
-    const clear = () => {
-      setLastBrief(null);
-      setLineBadge(0);
-    };
-    const onVis = () => {
-      if (document.visibilityState === "hidden") setLastBrief(null);
-    };
-    window.addEventListener("khipu-workspace-change", clear);
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.removeEventListener("khipu-workspace-change", clear);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, []);
+  useEffect(() => setLineBadge(0), [tab, connected, brief.error]);
   const queue = usePrivateRead({
     key: "remote-queue",
     load: readQueue,
-    enabled: tab === "send" || tab === "line",
-    interval: 5000,
+    enabled: connected && (tab === "send" || tab === "line"),
+    revision: brief.value?.queue.revision,
+    interval: brief.value?.queue.revision === undefined ? 5000 : 20000,
   });
-  const value = brief.value ?? (brief.error ? lastBrief : null);
-  const lineCount = Math.max(value?.queue.queued ?? 0, lineBadge);
+  const value = brief.value;
+  const lineCount = value ? Math.max(value.queue.queued, lineBadge) : 0;
   // Takes kept on this phone are sent again, with their first keys, when the page opens and
   // whenever it is shown again (the phone unlocked, the app came back).
   const [kept, setKept] = useState<KeptCount | null>(null);
   useEffect(() => {
+    if (!connected) return;
     let live = true;
     const again = () => {
       if (document.visibilityState === "hidden") return;
@@ -106,12 +95,14 @@ export default function RemotePage({
       });
     };
     again();
+    window.addEventListener("online", again);
     document.addEventListener("visibilitychange", again);
     return () => {
       live = false;
       document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("online", again);
     };
-  }, []);
+  }, [connected]);
   return (
     <div className="remote">
       <header className="remote-head">
@@ -151,13 +142,18 @@ export default function RemotePage({
         </div>
         {tab === "send" ? null : !value ? (
           <section className="remote-screen">
-            {brief.error ? (
+            {!connected ? (
+              <Notice>
+                Waiting for the workspace to reconnect. You can still record in
+                Send.
+              </Notice>
+            ) : brief.error ? (
               <>
                 <Notice tone="bad">{brief.error.message}</Notice>
                 <button
                   type="button"
                   className="remote-button"
-                  onClick={brief.refresh}
+                  onClick={brief.revalidate}
                 >
                   Try again
                 </button>
@@ -170,7 +166,7 @@ export default function RemotePage({
           <>
             <NowScreen
               brief={value}
-              refresh={brief.refresh}
+              refresh={brief.revalidate}
               open={open}
               kept={kept}
             />
@@ -184,7 +180,9 @@ export default function RemotePage({
             <SessionOrderForm
               compact
               workspace={workspace}
-              onPlaced={brief.refresh}
+              onPlaced={() => {
+                void brief.revalidate();
+              }}
             />
           </section>
         ) : tab === "line" ? (
@@ -193,8 +191,8 @@ export default function RemotePage({
             queueError={queue.error?.message ?? ""}
             onLineCount={setLineBadge}
             refreshQueue={() => {
-              queue.refresh();
-              brief.refresh();
+              void queue.revalidate();
+              void brief.revalidate();
             }}
           />
         ) : (
@@ -203,12 +201,6 @@ export default function RemotePage({
             selected={run}
             select={(id) => open("runs", id)}
           />
-        )}
-        {value && brief.error && (
-          <Notice tone="bad">
-            Khipu stopped answering: {brief.error.message}. What is shown is the
-            last answer.
-          </Notice>
         )}
       </main>
       <nav className="remote-tabs" aria-label="Khipu Remote">

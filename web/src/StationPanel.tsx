@@ -34,6 +34,7 @@ export function StationPanel() {
   const [activeSeconds, setActiveSeconds] = useState("");
   const [idleSeconds, setIdleSeconds] = useState("");
 
+  const focused = useRef<"active" | "idle" | null>(null);
   const loading = useRef<AbortController | null>(null);
   const sessionReadAt = useRef(0);
   async function reload(force = false) {
@@ -53,8 +54,10 @@ export function StationPanel() {
       ]);
       if (controller.signal.aborted) return;
       setValue(settings);
-      setActiveSeconds(String(settings.pacing.projector_active_seconds));
-      setIdleSeconds(String(settings.pacing.projector_idle_seconds));
+      if (focused.current !== "active")
+        setActiveSeconds(String(settings.pacing.projector_active_seconds));
+      if (focused.current !== "idle")
+        setIdleSeconds(String(settings.pacing.projector_idle_seconds));
       setPackages(listing.packages);
       if (index) {
         setSessions(index.sessions);
@@ -68,13 +71,27 @@ export function StationPanel() {
     }
   }
   useEffect(() => {
-    void reload();
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") void reload();
-    }, 10000);
+    let timer: ReturnType<typeof setTimeout>;
+    let cycle = 0;
+    async function check() {
+      const current = ++cycle;
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") {
+        loading.current?.abort();
+        loading.current = null;
+        return;
+      }
+      await reload();
+      if (current === cycle) timer = setTimeout(check, 10000);
+    }
+    void check();
+    document.addEventListener("visibilitychange", check);
     return () => {
-      clearInterval(timer);
+      cycle++;
+      document.removeEventListener("visibilitychange", check);
+      clearTimeout(timer);
       loading.current?.abort();
+      loading.current = null;
     };
   }, []);
 
@@ -207,6 +224,12 @@ export function StationPanel() {
               min={1}
               max={60}
               value={activeSeconds}
+              onFocus={() => {
+                focused.current = "active";
+              }}
+              onBlurCapture={() => {
+                focused.current = null;
+              }}
               onChange={(e) => setActiveSeconds(e.target.value)}
               onBlur={() => {
                 const next = Number(activeSeconds);
@@ -239,6 +262,12 @@ export function StationPanel() {
               min={5}
               max={600}
               value={idleSeconds}
+              onFocus={() => {
+                focused.current = "idle";
+              }}
+              onBlurCapture={() => {
+                focused.current = null;
+              }}
               onChange={(e) => setIdleSeconds(e.target.value)}
               onBlur={() => {
                 const next = Number(idleSeconds);

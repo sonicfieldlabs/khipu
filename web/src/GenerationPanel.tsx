@@ -1,10 +1,12 @@
+import { generatorIssue, generatorControls } from "./generatorChoice";
+import type { Generator } from "./catalog";
+import { CapabilityDetail } from "./SpecialistControls";
 import { SpectralGeneration } from "./SpectralGeneration";
 import { ResearchPanel } from "./ResearchPanel";
 import { usePrivateRead } from "./usePrivateRead";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useKhipu, useKhipuOption } from "./KhipuContext";
 import {
-  clampDuration,
   isSynth,
   maximumDuration,
   minimumDuration,
@@ -53,15 +55,16 @@ export function GenerationPanel({
   });
   const options = optionsRead.value;
   const model = settings.generation_model;
-  const generator =
-    catalog.generators.find((m) => m.id === model) ??
-    options?.generators?.find((m: any) => m.id === model);
-  const setModel = (m: GenerationModel) => {
-    const targetGenerator =
-      catalog.generators.find((g) => g.id === m) ??
-      options?.generators?.find((g: any) => g.id === m);
-    setSettings((o) => selectGenerator(o, m, targetGenerator));
-  };
+  const generators: Generator[] = options?.generators ?? catalog.generators;
+  const generator = generators.find((m) => m.id === model);
+  const setModel = (m: GenerationModel) =>
+    setSettings((o) =>
+      selectGenerator(
+        o,
+        m,
+        generators.find((g) => g.id === m),
+      ),
+    );
   const [prompt, setPrompt] = useKhipuOption("direction");
   const [negative, setNegative] = useKhipuOption("generation_negative");
   const [duration, setDuration] = useKhipuOption("duration");
@@ -81,18 +84,32 @@ export function GenerationPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const { jobs, setJobs, active } = useGenerationJobs(
-    library.refresh,
-    setError,
-  );
+  const { jobs, setJobs, active, retry } = useGenerationJobs(library.refresh);
   const synth = isSynth(model);
   const ace = model === "ace-turbo";
   const plannerDefaults = usesPlannerDefaults(model);
   const provider = options?.providers?.find(
     (p: any) => p.id === (generator?.provider ?? "stable_audio_mlx"),
   );
-  const maxDuration = maximumDuration(model, generator);
-  const minDuration = minimumDuration(model, generator);
+  const { limits, can, operations, fixed, min, max, useSeed } =
+    generatorControls(generator);
+  const maxDuration = Math.min(max, maximumDuration(model, generator));
+  const minDuration = min || minimumDuration(model);
+  const fixedSteps =
+    fixed?.steps ?? (!can("steps", !plannerDefaults) ? 8 : undefined);
+  const fixedGuidance =
+    fixed?.cfg_scale ?? (!can("cfg_scale", !plannerDefaults) ? 1 : undefined);
+  const negativeAllowed =
+    can("negative_prompt", !plannerDefaults) &&
+    limits?.negative_prompt !== false;
+  const modelIssue = optionsRead.error
+    ? "Model catalog unavailable. Refresh before generating."
+    : !options?.providers || !options.generators
+      ? "Checking generator readiness…"
+      : generatorIssue(generator, options.providers);
+  const queue = options?.runner;
+  const requiredSlots = mode === "audio" ? Math.max(1, selected.length) : 1;
+  const full = queue && queue.outstanding + requiredSlots > queue.capacity;
   const edit = settings.generation_edit ?? "variation";
   const music = settings.generation_music ?? {};
   const synthesis = settings.generation_synthesis ?? {};
@@ -107,9 +124,6 @@ export function GenerationPanel({
       ...o,
       generation_synthesis: { ...o.generation_synthesis, ...value },
     }));
-  useEffect(() => {
-    setDuration((d) => clampDuration(model, d, generator));
-  }, [model, maxDuration, minDuration]);
   async function control(action: string) {
     setBusy(true);
     setError("");
@@ -139,6 +153,7 @@ export function GenerationPanel({
   }
   async function generate(e: React.FormEvent) {
     e.preventDefault();
+    if (generateReason || busy) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -151,16 +166,16 @@ export function GenerationPanel({
           record_ids: mode === "listening" ? [latestRecord] : [],
           model,
           prompt,
-          negative_prompt: plannerDefaults ? "" : negative,
+          negative_prompt: negativeAllowed ? negative : "",
           edit: mode === "audio" ? edit : "variation",
           inpaint_ranges: mode === "audio" && edit === "inpaint" ? ranges : [],
           synthesis: synth ? synthesis : {},
           music: ace ? music : {},
           duration,
           mutation,
-          steps: plannerDefaults ? 8 : steps,
-          cfg_scale: plannerDefaults ? 1 : guidance,
-          seed,
+          steps: fixedSteps ?? steps,
+          cfg_scale: fixedGuidance ?? guidance,
+          seed: useSeed ? seed : -1,
           sound_keys: mode === "audio" ? selected : [],
         },
       });
@@ -181,17 +196,25 @@ export function GenerationPanel({
         Connect the local GERM gateway to generate sounds.
       </p>
     );
-  const generateReason = !provider?.available
-    ? (provider?.detail ?? "Generation provider unavailable")
-    : mode === "memory" && (!context || contextBusy)
-      ? "Reading listening memories…"
-      : mode === "listening" && !latestRecord
-        ? "Listen to a source first"
-        : mode === "audio" && synth
-          ? "Choose Prompt, Current listening or Memory for CPU synthesis"
-          : mode === "audio" && !selected.length
-            ? "Select up to four input sounds"
-            : "";
+  const generateReason =
+    modelIssue ||
+    (full
+      ? "Insufficient generation queue capacity"
+      : !operations.includes(mode === "audio" ? edit : "generate")
+        ? "Choose a supported operation"
+        : duration < minDuration || duration > maxDuration
+          ? "Duration outside the selected model’s range"
+          : !provider?.available
+            ? (provider?.detail ?? "Generation provider unavailable")
+            : mode === "memory" && (!context || contextBusy)
+              ? "Reading listening memories…"
+              : mode === "listening" && !latestRecord
+                ? "Listen to a source first"
+                : mode === "audio" && synth
+                  ? "Choose Prompt, Current listening or Memory for CPU synthesis"
+                  : mode === "audio" && !selected.length
+                    ? "Select up to four input sounds"
+                    : "");
   return (
     <div className="generation-workspace">
       <div className="generation-gateway">
@@ -201,29 +224,38 @@ export function GenerationPanel({
             value={model}
             onChange={(e) => setModel(e.target.value as GenerationModel)}
           >
-            {(catalog.generators.length
-              ? catalog.generators
-              : (options?.generators ?? [])
-            ).map((m: any) => (
-              <option key={m.id} value={m.id} disabled={!m.available}>
-                {m.name}
-                {!m.available ? " · unavailable" : ""}
+            {!generator && (
+              <option value={model} disabled>
+                {model} · saved model unavailable
               </option>
-            ))}
+            )}
+            {generators.map((m) => {
+              const issue = generatorIssue(m, options?.providers);
+              return (
+                <option key={m.id} value={m.id} disabled={!!issue}>
+                  {m.name}
+                  {issue ? " · " + issue : ""}
+                </option>
+              );
+            })}
           </select>
         </label>
+        <CapabilityDetail info={generator?.capability} />
+        {queue && (
+          <small>
+            Queue {queue.outstanding} / {queue.capacity}
+          </small>
+        )}
         <div className="generation-actions">
-          <StatusChip active={!!provider?.available}>
-            {provider?.available
-              ? `Ready · ${provider.loaded_model ?? "no model prepared"}`
-              : (provider?.detail ?? "Connecting…")}
+          <StatusChip active={!modelIssue}>
+            {modelIssue ||
+              (provider?.available
+                ? `Ready · ${provider.loaded_model ?? "no model prepared"}`
+                : (provider?.detail ?? "Connecting…"))}
           </StatusChip>
           <button
             disabled={
-              busy ||
-              active ||
-              !provider?.available ||
-              options?.runner?.outstanding > 0
+              busy || active || !!modelIssue || options?.runner?.outstanding > 0
             }
             onClick={() => control("load")}
           >
@@ -231,10 +263,7 @@ export function GenerationPanel({
           </button>
           <button
             disabled={
-              busy ||
-              active ||
-              !provider?.available ||
-              options?.runner?.outstanding > 0
+              busy || active || !!modelIssue || options?.runner?.outstanding > 0
             }
             onClick={() => control("reboot")}
           >
@@ -268,7 +297,11 @@ export function GenerationPanel({
                 name="generation-mode"
                 value={value}
                 checked={mode === value}
-                disabled={value === "audio" && synth}
+                disabled={
+                  value === "audio"
+                    ? synth || !operations.some((op) => op !== "generate")
+                    : !operations.includes("generate")
+                }
                 onChange={() => setMode(value)}
               />
               {label}
@@ -296,7 +329,7 @@ export function GenerationPanel({
                 <option
                   key={value}
                   value={value}
-                  disabled={!generator?.operations.includes(value)}
+                  disabled={!operations.includes(value)}
                 >
                   {label}
                 </option>
@@ -394,7 +427,7 @@ export function GenerationPanel({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               required={mode === "prompt" && !synth}
-              maxLength={10000}
+              maxLength={limits?.max_prompt_chars ?? 10000}
               placeholder="Rain on a metal roof, distant low resonance, slowly changing texture…"
             />
           </label>
@@ -405,7 +438,7 @@ export function GenerationPanel({
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              maxLength={10000}
+              maxLength={limits?.max_prompt_chars ?? 10000}
               placeholder="Optional direction for the memory-conditioned sound"
             />
           </label>
@@ -519,8 +552,8 @@ export function GenerationPanel({
               Tempo (BPM, optional)
               <input
                 type="number"
-                min={30}
-                max={300}
+                min={limits?.bpm?.[0] ?? 30}
+                max={limits?.bpm?.[1] ?? 300}
                 value={music.bpm ?? ""}
                 onChange={(e) => {
                   if (!e.target.value) changeMusic({ bpm: undefined });
@@ -540,7 +573,7 @@ export function GenerationPanel({
             <label>
               Lyrics (optional)
               <textarea
-                maxLength={4096}
+                maxLength={limits?.max_lyrics_chars ?? 4096}
                 value={music.lyrics ?? ""}
                 onChange={(e) => changeMusic({ lyrics: e.target.value })}
               />
@@ -566,7 +599,9 @@ export function GenerationPanel({
                   setDuration(e.target.valueAsNumber);
               }}
               onBlur={() =>
-                setDuration((d) => clampDuration(model, d, generator))
+                setDuration((d) =>
+                  Math.min(maxDuration, Math.max(minDuration, d)),
+                )
               }
             />
           </label>
@@ -575,8 +610,8 @@ export function GenerationPanel({
               Mutation · {Math.round(mutation * 100)}%
               <input
                 type="range"
-                min={0}
-                max={1}
+                min={limits?.variation_noise?.[0] ?? 0}
+                max={limits?.variation_noise?.[1] ?? 1}
                 step={0.01}
                 value={mutation}
                 onChange={(e) => setMutation(Number(e.target.value))}
@@ -598,8 +633,8 @@ export function GenerationPanel({
                 min={1}
                 max={250}
                 required
-                disabled={plannerDefaults}
-                value={steps}
+                disabled={fixedSteps != null}
+                value={fixedSteps ?? steps}
                 onChange={(e) => {
                   if (Number.isFinite(e.target.valueAsNumber))
                     setSteps(e.target.valueAsNumber);
@@ -614,8 +649,8 @@ export function GenerationPanel({
                 max={25}
                 step={0.1}
                 required
-                disabled={plannerDefaults}
-                value={guidance}
+                disabled={fixedGuidance != null}
+                value={fixedGuidance ?? guidance}
                 onChange={(e) => {
                   if (Number.isFinite(e.target.valueAsNumber))
                     setGuidance(e.target.valueAsNumber);
@@ -629,20 +664,25 @@ export function GenerationPanel({
                 min={-1}
                 max={4294967294}
                 required
-                value={seed}
+                disabled={!useSeed}
+                value={useSeed ? seed : -1}
                 onChange={(e) => {
                   if (Number.isFinite(e.target.valueAsNumber))
                     setSeed(e.target.valueAsNumber);
                 }}
               />
-              <small>−1 chooses a random seed.</small>
+              <small>
+                {useSeed
+                  ? "−1 chooses a random seed."
+                  : "This model does not use a seed."}
+              </small>
             </label>
           </div>
           <label>
             Negative prompt
             <textarea
-              disabled={plannerDefaults}
-              value={negative}
+              disabled={!negativeAllowed}
+              value={negativeAllowed ? negative : ""}
               onChange={(e) => setNegative(e.target.value)}
               maxLength={10000}
               placeholder="Sounds or qualities to avoid"
@@ -667,7 +707,12 @@ export function GenerationPanel({
       {(error || optionsRead.error) && (
         <p role="alert">{error || optionsRead.error?.message}</p>
       )}
-      <GenerationJobs jobs={jobs} fallbackModel={model} setError={setError} />
+      <GenerationJobs
+        retry={retry}
+        jobs={jobs}
+        fallbackModel={model}
+        setError={setError}
+      />
       <Help summary="About generation">
         <p>
           {synth

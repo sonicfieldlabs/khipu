@@ -27,6 +27,16 @@ test("cancel acknowledgement stays active until the owner proves worker settleme
     }),
     true,
   );
+  assert.equal(
+    settledJob({ ...job, metrics: { receipt_ready: false } }),
+    false,
+  );
+  for (const execution_state of ["interrupted", "unknown", "future"]) {
+    assert.equal(
+      settledJob({ ...job, metrics: { execution_state, receipt_ready: true } }),
+      false,
+    );
+  }
   assert.equal(settledJob({ ...job, status: "needs_review" }), false);
   assert.equal(settledJob({ ...job, status: "unknown" }), false);
 });

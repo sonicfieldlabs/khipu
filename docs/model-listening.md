@@ -20,3 +20,26 @@ Use `scripts/generate_qualification_matrix.py --output /absolute/private/matrix.
 to record owner availability. The output must be outside the repository.
 Software tests and synthetic fixtures cannot establish physical-device access,
 accelerator behavior, semantic quality or a rights-cleared evaluation corpus.
+
+## Saved specialists and generation
+
+Listening accepts up to three tasks within the owner's smaller limit. A
+saved deployment ID must match exactly one current option. An unavailable
+pin remains visible until an operator removes or replaces it. A task with
+no pin retains the owner default. With an older owner that publishes no
+specialist list, ordinary task-only listening remains available. Translation
+and explicit pins require supporting catalog data.
+
+The Models view timestamps its inventory. Inspect reservation estimates,
+observed worker peaks and device peaks separately. When two models cannot
+stay resident together, sequential work may evict an idle model. The owner
+checks its budget and eligibility again on use. Inspect evidence at the
+reported source offset. Repeated words do not prove acoustic recurrence.
+Only recorded disagreements are attributed. An abstention leaves the
+interval undetermined.
+
+Generation uses the workspace model ID and its provider checkpoint.
+Manual and automated submissions recheck the model, operation and
+duration. Newer owners also expose queue capacity, fixed controls,
+allowed input ranges and checkpoint readiness. A busy or missing model
+never authorizes another one. Hosted generation remains unavailable.

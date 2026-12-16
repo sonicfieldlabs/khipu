@@ -1,6 +1,6 @@
 {
   "contract": "centaur/inventory/v1",
-  "generated_at": "2026-12-08T17:56:54.368849+00:00",
+  "generated_at": "2026-12-12T15:57:54.592815+00:00",
   "generated_by": "scripts/generate_inventory.py",
   "note": "Regenerated from the app's own route registration, not from a previous count. An HTTP route, a listening route and an argumentative stage in the paper are three different things and are never summed together.",
   "http": {
@@ -142,15 +142,15 @@
           "oida": "http://127.0.0.1:8865"
         }
       },
-      "total_path_method_pairs": 400,
+      "total_path_method_pairs": 410,
       "by_method": {
         "DELETE": 6,
-        "GET": 216,
+        "GET": 221,
         "PATCH": 1,
-        "POST": 158,
+        "POST": 163,
         "PUT": 19
       },
-      "distinct_paths": 366,
+      "distinct_paths": 376,
       "routes": [
         {
           "path": "/",
@@ -187,6 +187,46 @@
         {
           "path": "/api/owner/agents/access",
           "method": "PUT"
+        },
+        {
+          "path": "/api/owner/analysis/catalog",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/analysis/embeddings/jobs/{job_id}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/analysis/embeddings/status",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/analysis/embeddings/{action}",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/analysis/evaluate",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/analysis/process",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/analysis/processing",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/analysis/processing/{identifier}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/analysis/processing/{identifier}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/analysis/sources/{key}",
+          "method": "GET"
         },
         {
           "path": "/api/owner/arrivals",
@@ -1758,7 +1798,7 @@
   "listening": {
     "akouo": {
       "source": "akouo/skills/",
-      "observed_at": "2026-12-08T17:56:55.177780+00:00",
+      "observed_at": "2026-12-12T15:57:55.269355+00:00",
       "scope": "External owner catalogue observation; not a Khipu source-tree invariant",
       "skill_directories": 19,
       "listening_modes": 17,

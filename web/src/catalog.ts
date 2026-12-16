@@ -3,7 +3,72 @@ import { request } from "./api";
 import { useStackVisible } from "./useKhipuFeed";
 import type { ModulationCatalog } from "./modulation";
 
+export type CatalogCheck = {
+  age_seconds: number;
+  refreshing: boolean;
+  stale: boolean;
+};
+export type ModelControls = {
+  operations?: string[];
+  fixed?: { steps?: number; cfg_scale?: number };
+  adjustable?: string[];
+  seed_mode?: string;
+  max_input_seconds?: number | null;
+  min_duration?: number | null;
+  max_duration?: number | null;
+  constraints?: {
+    negative_prompt?: boolean;
+    max_prompt_chars?: number;
+    max_lyrics_chars?: number;
+    max_inpaint_ranges?: number;
+    max_input_seconds?: number;
+    variation_noise?: number[];
+    bpm?: number[];
+    meter?: string[];
+  };
+};
+export type Capability = {
+  identity?: {
+    family?: string;
+    variant?: string;
+    provider?: string;
+    model?: string;
+    deployment?: string;
+    task?: string;
+  };
+  state?: {
+    available: boolean;
+    reason?: string | null;
+    reason_code?: string;
+    simulated?: boolean;
+  };
+  usage?: {
+    research_required?: boolean;
+    research_enabled?: boolean;
+    execution?: string;
+    confirmation_required?: boolean;
+    restrictions?: string;
+  };
+  resources?: {
+    reservation_mib?: number;
+    budget_mib?: number;
+    measured_peak_mib?: number;
+    device_peak_mib?: number;
+    observed_peak_mib?: number;
+    residency?: string;
+    busy?: boolean;
+    backend?: string;
+    min_ram_gb?: number;
+    heavy_threshold_mib?: number;
+    heavy_limit?: number;
+    platforms?: string[];
+    dependencies?: string[];
+    required_dtype?: string;
+  };
+  controls?: ModelControls;
+};
 export type Model = {
+  capability?: Capability;
   audio_model?: import("./khipuSettings").AudioModel;
   unavailable_reason?: string;
   qualification_level?: string;
@@ -32,18 +97,39 @@ export type Route = {
   enabled_by_default: boolean;
 };
 export type SpecialistDeployment = {
+  capability?: Capability;
+  catalog_check?: CatalogCheck;
+  tasks?: string[];
+  adapter?: string;
+  revision?: string;
+  measured_peak_memory_mib?: number;
+  max_input_seconds?: number;
+  license_review?: string;
+  validated?: boolean;
+  simulated?: boolean;
+  profile?: { commercial_ok?: boolean };
   id: string;
   available: boolean;
   default: boolean;
   detail: string;
 };
 export type SpecialistTask = {
-  id: "tag_events" | "track_beats" | "transcribe" | "speech_quality";
+  id:
+    | "tag_events"
+    | "track_beats"
+    | "transcribe"
+    | "speech_quality"
+    | "bioacoustics"
+    | "audio_flamingo"
+    | "music_flamingo"
+    | "omni_3b"
+    | "omni_7b";
   name: string;
   available: boolean;
   detail: string;
   /** T5: admitted deployments for the task; the first listed default. */
   deployments?: SpecialistDeployment[];
+  variants?: Capability[];
 };
 export type Engine = {
   state: string;
@@ -98,6 +184,10 @@ export type Signal = {
 };
 export type Device = { id: string; label: string };
 export type Generator = {
+  capability?: Capability;
+  model?: string;
+  detail?: string;
+  controls?: ModelControls;
   id: string;
   name: string;
   provider: string;
@@ -125,6 +215,10 @@ export type FederatedRole =
   | "retrieval"
   | "analysis";
 export type FederatedModelRow = {
+  capability?: Capability;
+  catalog_check?: CatalogCheck;
+  task_id?: string;
+  deployment_id?: string;
   owner: "oida" | "germ" | "akousmata" | "cosmoaudition";
   roles: FederatedRole[];
   id: string;
@@ -159,6 +253,7 @@ export type Catalog = {
   allRoutes: Route[];
   modalities: string[];
   commands: { command: string; modes: string[]; summary: string }[];
+  specialistLimit?: number;
   specialistTasks: SpecialistTask[];
   engine: Engine | null;
   radioSources: { id: string; consent: string; max_seconds?: number }[];
@@ -227,12 +322,14 @@ export function useCatalog(): Catalog {
   const [revision, setRevision] = useState(0);
   const owners = useRef<string[] | null>(null);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
-  const refreshDevices = useCallback(async () => {
+  const refreshDevices = useCallback(async (signal?: AbortSignal) => {
     if (!owners.current?.includes("oida")) return;
     const value = await request<{ devices: Device[] }>(
       "/api/owner/sources/devices",
+      { signal },
     );
-    setState((s) => ({ ...s, devices: value.devices }));
+    if (!signal?.aborted)
+      setState((s) => ({ ...s, devices: value.devices ?? [] }));
   }, []);
   const setProviders = useCallback(
     (providers: Provider[]) => setState((s) => ({ ...s, providers })),
@@ -260,13 +357,20 @@ export function useCatalog(): Catalog {
         routes: allRoutes.filter((r) => r.enabled_by_default),
         modalities: value.controls?.modes ?? [],
         commands: value.controls?.commands ?? [],
-        specialistTasks: value.specialist_tasks ?? [],
+        specialistLimit: Math.min(3, value.specialist_registry?.max_tasks ?? 3),
+        specialistTasks: (value.specialist_tasks ?? []).filter(
+          (task: SpecialistTask) => String(task.id) !== "aesthetics",
+        ),
         engine: value.engine ?? null,
         radioSources: value.radio_sources ?? [],
         captureError: value.capture_error ?? null,
         ...(first
           ? {}
-          : { error: s.error.replace(/listening options; ?/, "") }),
+          : {
+              error: s.error
+                .replace("Listening availability unknown. ", "")
+                .replace(/listening options; ?/, ""),
+            }),
       }));
     }
     async function load() {
@@ -310,7 +414,7 @@ export function useCatalog(): Catalog {
       ];
       if (have.includes("oida"))
         jobs.push(
-          refreshDevices().catch(() => {
+          refreshDevices(c.signal).catch(() => {
             failed.push("Mac inputs");
           }),
         );
@@ -323,7 +427,15 @@ export function useCatalog(): Catalog {
             if (c.signal.aborted) return;
             const catalogs = value.catalogs ?? {};
             if (catalogs.listening) applyListening(catalogs.listening, true);
-            else if (have.includes("oida")) failed.push("listening options");
+            else if (have.includes("oida")) {
+              failed.push("listening options");
+              setState((s) => ({
+                ...s,
+                models: [],
+                specialistTasks: [],
+                engine: null,
+              }));
+            }
             for (const [owner, key] of [
               ["oida", "reasoning"],
               ["germ", "generation"],
@@ -334,7 +446,10 @@ export function useCatalog(): Catalog {
             }
             setState((s) => ({
               ...s,
-              modelFederation: value,
+              modelFederation: {
+                ...value,
+                rows: Array.isArray(value.rows) ? value.rows : [],
+              },
               providers: (catalogs.reasoning?.providers ?? []).filter(
                 (p: Provider) => p.id !== "oida_moss",
               ),
@@ -368,6 +483,12 @@ export function useCatalog(): Catalog {
         })
           .then((value) => {
             if (c.signal.aborted) return;
+            if (
+              !Array.isArray(value.destinations) ||
+              !value.choices ||
+              !value.parameters
+            )
+              throw new Error("Incomplete modulation catalog");
             setState((s) => ({ ...s, modulation: value }));
           })
           .catch(() => {
@@ -388,7 +509,34 @@ export function useCatalog(): Catalog {
           try {
             await readListening(false);
           } catch {
-            /* keep the last good catalog; the next tick retries */
+            if (!c.signal.aborted)
+              setState((s) => ({
+                ...s,
+                models: [],
+                specialistTasks: [],
+                engine: null,
+                modelFederation: s.modelFederation
+                  ? {
+                      ...s.modelFederation,
+                      rows: s.modelFederation.rows.map((row) =>
+                        row.owner === "oida" &&
+                        (row.roles.includes("analysis") ||
+                          row.roles.includes("listening"))
+                          ? {
+                              ...row,
+                              available: false,
+                              catalog_status: "unavailable" as const,
+                              unavailable_reason:
+                                "Last listening catalog is stale. Reload options.",
+                            }
+                          : row,
+                      ),
+                    }
+                  : null,
+                error: s.error.includes("Listening availability")
+                  ? s.error
+                  : "Listening availability unknown. " + s.error,
+              }));
           }
           if (!c.signal.aborted) timer = setTimeout(tick, 15000);
         };

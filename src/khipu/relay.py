@@ -451,8 +451,20 @@ class RelayService:
         if not path.is_file():
             return None
         with readonly(path, timeout=5) as conn:
+            conn.execute("BEGIN")
             row = conn.execute("SELECT payload FROM sessions WHERE id=?", (identifier,)).fetchone()
-        return json.loads(row[0]) if row else None
+            if not row:
+                return None
+            value = json.loads(row[0])
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='session_records'").fetchone():
+                value["moves"] = [
+                    dict(record=r, source=s)
+                    for r, s in conn.execute(
+                        "SELECT record,source FROM session_records WHERE session=? AND record IS NOT NULL ORDER BY seq",
+                        (identifier,),
+                    )
+                ] or value.get("moves", [])
+            return value
 
     def notice(self) -> int:
         """Sessions that closed since the relay was turned on and have no hand-off yet."""
