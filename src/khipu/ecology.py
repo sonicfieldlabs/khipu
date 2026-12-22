@@ -39,6 +39,8 @@ def listen_shared(service, source, run, operation_id):
     # Never reuse live acquisitions, mutable upload paths, or a result from another execution.
     if (
         options.get("share_analysis")
+        and not source.external
+        and not source.allow_external_audio
         and run.get("execution_owner")
         and source.kind in {"library", "simulated"}
     ):
@@ -64,6 +66,7 @@ def listen_shared(service, source, run, operation_id):
             listening_mode=source.listening_mode,
             model_id=source.model_id,
             audio_model=source.audio_model,
+            harness=source.harness,
             specialist_tasks=source.specialist_tasks,
             specialist_deployments=source.specialist_deployments,
             speech_vad=source.speech_vad,
@@ -190,6 +193,8 @@ def generated_review_source(call, source, output, parent_record_id, duration):
         kind="library",
         ref=output["key"],
         label="Generated response review",
+        external=None,
+        allow_external_audio=False,
         start_seconds=0.0,
         seconds=min(float(seconds), float(duration), 60.0),
         live_end_seconds=None,

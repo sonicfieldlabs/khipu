@@ -1,3 +1,6 @@
+import { DirectAudition } from "./DirectAudition";
+import { ExternalPermissions } from "./ExternalPermissions";
+import { externalFor, type Disclosure } from "./khipuSettings";
 import { catalogueState } from "./catalogueState";
 import { ListeningWindow } from "./ListeningWindow";
 import { SpecialistEvidence } from "./SpecialistEvidence";
@@ -33,6 +36,8 @@ export function ListeningPanel({
     flushReasoning,
     catalog,
   } = useKhipu();
+  const [access, setAccess] = useState<Disclosure>({});
+  useEffect(() => setAccess({}), [source?.kind, source?.ref]);
   const ready_catalog = catalog.engine !== null;
   const modelId =
       catalog.models.find(
@@ -165,7 +170,7 @@ export function ListeningPanel({
           settings.buffer_ttl_seconds
             ? { buffer_ttl_seconds: settings.buffer_ttl_seconds }
             : {}),
-          allow_external_audio: !!settings.source.allow_external_audio,
+          ...externalFor(source, access),
           model_id: !cosmic && !settings.source.audio_model ? modelId : null,
           ...(!cosmic && settings.source.audio_model
             ? { audio_model: settings.source.audio_model }
@@ -218,6 +223,7 @@ export function ListeningPanel({
   const window = settings.source.seconds ?? 10;
   return (
     <div className="listening-console">
+      <DirectAudition saved={onMemoryChange} />
       {event?.listening_task_status?.map((task: any) => (
         <p key={task.task}>
           {task.task}: {task.status}
@@ -312,22 +318,13 @@ export function ListeningPanel({
                     />
                   </label>
                 )}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!settings.source.allow_external_audio}
-                  onChange={(e) =>
-                    setSettings((o) => ({
-                      ...o,
-                      source: {
-                        ...o.source,
-                        allow_external_audio: e.target.checked,
-                      },
-                    }))
-                  }
+              {source && (
+                <ExternalPermissions
+                  source={source}
+                  value={access}
+                  change={setAccess}
                 />
-                Permit cloud audio for this source and its re-listenings
-              </label>
+              )}
               <label>
                 Audio understanding model{" "}
                 <small className="shared-chip">Shared</small>

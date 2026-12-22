@@ -3,6 +3,7 @@ import { withEvidence } from "./evidenceModel";
 import { EvidenceInspector } from "./EvidenceInspector";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuditumModal } from "./MemoryPanel";
+import { harnessName } from "./ListeningAccounts";
 import type { Card } from "./MemoryPanel";
 import { request } from "./api";
 import { usePrivateRead } from "./usePrivateRead";
@@ -430,6 +431,12 @@ function Evidence({
       {node.kind === "memory" && !node.stub && (
         <div className="obs-account-note">
           <strong>{node.accounts || 0} listening accounts</strong>
+          {node.card?.harness_id && (
+            <span>
+              {harnessName(node.card.harness_id)} ·{" "}
+              {node.card.model_id || "model unconfirmed"} · external audio
+            </span>
+          )}
           <span>{node.listeners || 0} distinct listener identities</span>
           <span>
             {node.absences || 0} acknowledged absences ·{" "}
@@ -443,6 +450,9 @@ function Evidence({
           {node.kind === "listening" ? "Configured model" : "Attributed model"}:{" "}
           <strong>{node.model}</strong>
           {node.provider ? " · " + node.provider : ""}
+          {node.harness_id &&
+            " · " + harnessName(node.harness_id) + " · external text"}
+          {node.effort && " · " + node.effort + " effort"}
         </p>
       )}
       {node.modality && (

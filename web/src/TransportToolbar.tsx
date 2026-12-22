@@ -1,3 +1,6 @@
+import { runSteps, directRoles } from "./harness";
+import { ReviewSteps } from "./DirectRoles";
+import { useHarnesses } from "./HarnessControls";
 import { configurationValue } from "./draftStorage";
 import { useState, type ReactNode } from "react";
 import { scoped } from "./api";
@@ -54,6 +57,33 @@ export function TransportToolbar({
   const snapshots: any[] = saved.value?.snapshots ?? [];
   const entries: any[] = agenda.value?.entries ?? [];
   const [selected, setSelected] = useState("");
+  const current = usePrivateRead<{
+    configuration: Configuration;
+    sha256: string;
+  }>({
+    key: "agenda-review:" + selected,
+    enabled: open && !!selected,
+    load: (signal) =>
+      api("snapshots/" + encodeURIComponent(selected), { signal }),
+  });
+  const [authorization, authorize] = useState("");
+  const selectedSteps = current.value
+    ? runSteps(current.value.configuration)
+    : [];
+  const direct = selectedSteps.some((s) => directRoles(s).length);
+  const ctx = useHarnesses();
+  const registered = selectedSteps.every((s) =>
+    [s?.reasoning_harness, s?.decision_harness].every(
+      (pin) =>
+        !pin ||
+        ctx?.allowances.some(
+          (a) =>
+            a.harness_id === pin.harness_id &&
+            a.provider === pin.provider_id &&
+            a.remaining,
+        ),
+    ),
+  );
   const [name, setName] = useState("Listening configuration");
   const [zone, setZone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -81,6 +111,19 @@ export function TransportToolbar({
     }
   }
   const snapshot = snapshots.find((s) => s.id === selected);
+  const approval = JSON.stringify([
+    selected,
+    current.value?.sha256,
+    time,
+    zone,
+    overlap,
+    windowSeconds,
+  ]);
+  const maySave =
+    !!snapshot &&
+    !!current.value &&
+    current.value.sha256 === snapshot.sha256 &&
+    (!direct || (registered && authorization === approval));
   return (
     <section className="run-bar" aria-label="Khipu transport">
       <div className="transport-actions">
@@ -156,8 +199,8 @@ export function TransportToolbar({
           <details>
             <summary>Snapshots</summary>
             <p>
-              Loading changes the draft. Playback and capture permissions are
-              excluded.
+              Loading changes the draft. Playback, capture and external
+              permissions are excluded.
             </p>
             <label>
               Name
@@ -188,7 +231,10 @@ export function TransportToolbar({
               Saved configuration
               <select
                 value={selected}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  authorize("");
+                  setSelected(e.target.value);
+                }}
               >
                 <option value="">Choose a snapshot</option>
                 {snapshots.map((s) => (
@@ -268,7 +314,10 @@ export function TransportToolbar({
               Pinned snapshot
               <select
                 value={selected}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  authorize("");
+                  setSelected(e.target.value);
+                }}
               >
                 <option value="">Choose a snapshot</option>
                 {snapshots.map((s) => (
@@ -278,6 +327,32 @@ export function TransportToolbar({
                 ))}
               </select>
             </label>
+            {current.error && <p role="alert">{current.error.message}</p>}
+            {direct && (
+              <>
+                <ReviewSteps steps={selectedSteps} />
+                {!registered && (
+                  <p role="alert">
+                    Check each selected provider and its limits on the station.
+                  </p>
+                )}
+                <label className="h-check">
+                  <input
+                    type="checkbox"
+                    disabled={!registered}
+                    checked={registered && approval === authorization}
+                    onChange={(e) =>
+                      authorize(e.target.checked ? approval : "")
+                    }
+                  />
+                  Allow these direct stages to send listening text, questions,
+                  possible speech and memory at every scheduled occurrence.
+                  Providers may retain text and use quota. Use a persistent
+                  source and local audio. Disable or delete the schedule to stop
+                  future occurrences.
+                </label>
+              </>
+            )}
             <div className="transport-fields">
               <label>
                 Daily local time
@@ -321,13 +396,16 @@ export function TransportToolbar({
               Enable this schedule
             </label>
             <button
-              disabled={busy || !snapshot}
+              disabled={busy || !maySave}
               onClick={() =>
                 act(async () => {
                   const saved = await api(`snapshots/${selected}`);
+                  if (!maySave || saved.sha256 !== current.value?.sha256)
+                    throw Error("Review the pinned snapshot again.");
                   await api("agenda/save", {
                     body: {
                       name: saved.name,
+                      ...(direct ? { direct_text: true } : {}),
                       snapshot_id: saved.id,
                       snapshot_hash: saved.sha256,
                       revision: saved.revision,
@@ -339,6 +417,7 @@ export function TransportToolbar({
                       enabled,
                     },
                   });
+                  authorize("");
                   setMessage("Schedule saved with an immutable snapshot pin.");
                 })
               }
@@ -347,7 +426,11 @@ export function TransportToolbar({
             </button>
             {entries.map((e) => (
               <p key={e.id}>
-                {e.name} · {e.timezone} · {e.enabled ? "enabled" : "disabled"} ·{" "}
+                {e.name}{" "}
+                {e.direct_text && (
+                  <strong>· external text each occurrence </strong>
+                )}
+                · {e.timezone} · {e.enabled ? "enabled" : "disabled"} ·{" "}
                 {e.next_occurrence
                   ? new Date(e.next_occurrence * 1000).toLocaleString()
                   : "finished"}{" "}

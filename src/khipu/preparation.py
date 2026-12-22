@@ -16,7 +16,9 @@ from copy import deepcopy
 #: no generation, no discovery, no microphone; programs bounded in wall time.
 LOCAL_PROVIDERS = {"local_structured", "rules"}
 LOCAL_CONTEXTS = {"record", "memory"}
+# Kept for older MCP clients. New providers are outside the local envelope by default.
 CLOUD_AUDIO = {"google", "alibaba"}
+LOCAL_AUDIO = frozenset({"oida_moss", "local_audio", "local"})
 SOURCE_KINDS = {"radio", "library", "file", "simulated"}
 #: What names a source in a Selection; replacing the source drops them all.
 SOURCE_FIELDS = {
@@ -31,6 +33,8 @@ SOURCE_FIELDS = {
     "expected_source_sha256",
     "declared_lineage",
     "context_refs",
+    "allow_external_audio",
+    "external",
 }
 #: A whole sound is heard as a chain of windows, one step each; a plan holds 24 steps.
 MAX_WINDOWS = 24
@@ -223,14 +227,19 @@ def envelope_problems(payload, oida_profile, expected_profile, max_minutes, *, b
     for i, o in enumerate(steps):
         at = f"step {i + 1}: " if payload["kind"] == "program" else ""
         source = o.get("source") or {}
+        for pin in (source.get("harness"), o.get("reasoning_harness"), o.get("decision_harness")):
+            if pin is not None and (not isinstance(pin, dict) or pin.get("harness_id") != "oida"):
+                problems.append(f"{at}a direct harness is outside the local listening envelope")
         if o.get("provider_id", "local_structured") not in LOCAL_PROVIDERS:
             problems.append(f"{at}reasoning provider '{o.get('provider_id')}' is not local")
         if o.get("reasoning_context", "memory") not in LOCAL_CONTEXTS:
             problems.append(f"{at}reasoning context '{o.get('reasoning_context')}' reads the web")
+        if source.get("external"):
+            problems.append(f"{at}external processing is outside the local listening envelope")
         if o.get("allow_external_audio") or source.get("allow_external_audio"):
             problems.append(f"{at}external audio is allowed")
         model = source.get("audio_model") or {}
-        if isinstance(model, dict) and model.get("provider_id") in CLOUD_AUDIO:
+        if model and isinstance(model, dict) and model.get("provider_id") not in LOCAL_AUDIO:
             problems.append(
                 f"{at}audio model provider '{model.get('provider_id')}' is a cloud provider"
             )

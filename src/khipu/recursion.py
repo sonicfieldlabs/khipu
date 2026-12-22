@@ -7,6 +7,7 @@ planner (`local_ecology`), or another enabled provider. Khipu checks the answer 
 move with its arguments unchanged, and records every candidate, the choice, the decider and any
 fallback (``khipu/decision-record/v1``). When the decider cannot answer, `akouo` decides; when
 Oída cannot, the session's fixed rotation does, and the record says so.
+A direct harness instead proposes one candidate ID or abstains. It has no fallback.
 
 The moves:
 
@@ -113,13 +114,23 @@ def _lease_active(lease: dict | None, *, ref: str | None = None) -> bool:
     if ref is not None and lease.get("ref") not in {None, ref}:
         return False
     expires = lease.get("expires_at")
-    if isinstance(expires, str) and expires:
-        try:
-            if datetime.fromisoformat(expires.replace("Z", "+00:00")) <= datetime.now(UTC):
-                return False
-        except ValueError:
-            return False
-    return True
+    if not isinstance(expires, str):
+        return False
+    try:
+        until = datetime.fromisoformat(expires)
+    except ValueError:
+        return False
+    return until.tzinfo is not None and until > datetime.now(UTC)
+
+
+def require_held_window(lease, ref, arguments):
+    """Time may pass while a decider is answering or the session is resting."""
+    if (
+        not _lease_active(lease, ref=ref)
+        or lease["id"] != arguments.get("lease_id")
+        or lease["sha256"] != arguments.get("lease_sha256")
+    ):
+        raise ValueError("The held radio window expired or changed")
 
 
 def _relisten_modes(
@@ -346,11 +357,19 @@ def routing_request(
     from .model_contracts import DECISION_CONTEXT_CONTRACT, DecisionSettings
 
     actions = sorted({c["action"] for c in offered})
-    fallback = (
-        dict(fallback="provider", fallback_provider_id="akouo") if provider != "akouo" else {}
-    )
+    rec = (value.get("order") or {}).get("recursion") or {}
+    primary = provider == provider_of(rec.get("decider"))
+    direct = bool(rec.get("decision_harness"))
+    fallback = provider != "akouo" and not direct
     settings = DecisionSettings(
-        enabled=True, provider_id=provider, allowed_actions=actions, **fallback
+        enabled=True,
+        provider_id=provider,
+        allowed_actions=actions,
+        model_id=rec.get("model_id") if primary else None,
+        allow_external_text=primary and rec.get("allow_external_text") is True,
+        fallback="provider" if fallback else "stop",
+        fallback_provider_id="akouo" if fallback else None,
+        limits=(rec.get("decision_limits") or {}) if direct else {},
     )
     request_id = f"{value['id'][4:]}-d{step:05d}"
     return dict(
@@ -369,8 +388,12 @@ def routing_request(
             owner_generation=_generation(),
             candidates=offered,
             last_actions=[m.get("move") for m in (value.get("decisions_tail") or [])][-3:],
-            remaining={"windows": 10**6},
-            fresh_until=datetime.fromtimestamp(time.time() + 120, UTC).isoformat(),
+            # A direct turn selects only the next move. Hours and sounds do not
+            # determine a window count. Keep the older owner wire value unchanged.
+            remaining={"steps": 1} if direct else {"windows": 10**6},
+            fresh_until=datetime.fromtimestamp(
+                time.time() + settings.limits.deadline_seconds, UTC
+            ).isoformat(),
             **({"circuit": circuit} if circuit else {}),
         ),
     )

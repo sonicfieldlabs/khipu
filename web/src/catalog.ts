@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 import { useStackVisible } from "./useKhipuFeed";
 import type { ModulationCatalog } from "./modulation";
+import type {
+  HarnessBinding,
+  HarnessRole,
+  HarnessTarget,
+} from "./khipuSettings";
 
 export type CatalogCheck = {
   age_seconds: number;
@@ -215,6 +220,20 @@ export type FederatedRole =
   | "retrieval"
   | "analysis";
 export type FederatedModelRow = {
+  harness?:
+    | (HarnessBinding & {
+        role: HarnessRole;
+        target: HarnessTarget | null;
+        provider_available: boolean | null;
+        authenticated: boolean | null;
+        audio_input: boolean | null;
+        text_input: boolean | null;
+        locality: "local" | "external" | "unknown";
+        operations: string[] | null;
+        qualification: string | null;
+        verified: boolean | null;
+      })
+    | null;
   capability?: Capability;
   catalog_check?: CatalogCheck;
   task_id?: string;
@@ -238,6 +257,10 @@ export type FederatedModelRow = {
   catalog_status: "ok" | "unavailable";
 };
 export type ModelFederation = {
+  harnesses?: (HarnessBinding & {
+    enabled: boolean;
+    available: boolean | null;
+  })[];
   catalogs?: Record<string, any>;
   contract: "telar/model-federation/v1";
   observed_at: string;

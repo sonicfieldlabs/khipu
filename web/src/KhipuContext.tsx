@@ -54,15 +54,12 @@ const reasoningKeys = [
 ] as const;
 const resolve = <T,>(value: SetStateAction<T>, current: T): T =>
   typeof value === "function" ? (value as (v: T) => T)(current) : value;
-function withReasoning(options: Options, config: SituatedSettings): Options {
+function ownerReasoning(config: SituatedSettings): Partial<Options> {
   return {
-    ...options,
     reasoning: config.enabled,
     provider_id: config.provider_id,
     model_id: config.model_id,
-    generation_model: config.rules
-      .generation_model as Options["generation_model"],
-    duration: config.rules.generation_seconds,
+
     reasoning_sound: config.context.sound,
     reasoning_context: config.context.memories
       ? config.context.web
@@ -73,9 +70,24 @@ function withReasoning(options: Options, config: SituatedSettings): Options {
         : "record",
   };
 }
+function withReasoning(options: Options, config: SituatedSettings): Options {
+  return {
+    ...options,
+    ...(!options.reasoning_harness && ownerReasoning(config)),
+    generation_model: config.rules
+      .generation_model as Options["generation_model"],
+    duration: config.rules.generation_seconds,
+  };
+}
 function configured(state: State): SituatedSettings | null {
   if (!state.details) return null;
-  const o = state.options;
+  const o = state.options.reasoning_harness
+    ? {
+        ...state.options,
+        ...state.ownerDefaults,
+        decision: state.options.decision,
+      }
+    : state.options;
   return {
     ...state.details,
     enabled: o.reasoning,
@@ -95,6 +107,7 @@ function configured(state: State): SituatedSettings | null {
 }
 type State = {
   options: Options;
+  ownerDefaults?: Partial<Options>;
   choices: Partial<Record<Source["kind"], Choice>>;
   swarm: boolean;
   details: SituatedSettings | null;
@@ -124,6 +137,36 @@ function changed(state: State, options: Options): State {
     decision: decisionSettings(options.decision ?? initial.decision),
     ...(options.circuit ? { circuit: circuitSettings(options.circuit) } : {}),
   };
+  // A role override is a run choice. Never autosave it as an Oída provider.
+  const ownerDefaults = { ...state.ownerDefaults };
+  if (next.reasoning_harness && !state.options.reasoning_harness) {
+    const {
+      reasoning,
+      provider_id,
+      model_id,
+      reasoning_sound,
+      reasoning_context,
+    } = state.options;
+    Object.assign(ownerDefaults, {
+      reasoning,
+      provider_id,
+      model_id,
+      reasoning_sound,
+      reasoning_context,
+    });
+  }
+  if (next.decision_harness && !state.options.decision_harness)
+    ownerDefaults.decision = state.options.decision;
+  if (
+    next.source.external &&
+    (next.source.external.kind !== next.source.kind ||
+      next.source.external.ref !== next.source.ref)
+  )
+    next.source = {
+      ...next.source,
+      external: null,
+      allow_external_audio: false,
+    };
   if (!next.source.ref.startsWith("folder:")) delete next.source.folder_sweep;
   if (next.source.kind === "radio" && next.source.ref.startsWith("radio_")) {
     if (next.retention_mode === "preserve") {
@@ -144,28 +187,36 @@ function changed(state: State, options: Options): State {
   return {
     ...state,
     options: next,
-    dirtyDecision: [
-      ...new Set([
-        ...state.dirtyDecision,
-        ...Object.keys(next.decision).filter(
-          (key) =>
-            key !== "limits" &&
-            JSON.stringify(next.decision[key as keyof Options["decision"]]) !==
-              JSON.stringify(
-                state.options.decision[key as keyof Options["decision"]],
+    ownerDefaults,
+    dirtyDecision:
+      next.decision_harness || state.options.decision_harness
+        ? state.dirtyDecision
+        : [
+            ...new Set([
+              ...state.dirtyDecision,
+              ...Object.keys(next.decision).filter(
+                (key) =>
+                  key !== "limits" &&
+                  JSON.stringify(
+                    next.decision[key as keyof Options["decision"]],
+                  ) !==
+                    JSON.stringify(
+                      state.options.decision[key as keyof Options["decision"]],
+                    ),
               ),
-        ),
-        ...Object.keys(next.decision.limits)
-          .filter(
-            (key) =>
-              next.decision.limits[key as keyof typeof next.decision.limits] !==
-              state.options.decision.limits[
-                key as keyof typeof next.decision.limits
-              ],
-          )
-          .map((key) => `limits.${key}`),
-      ]),
-    ],
+              ...Object.keys(next.decision.limits)
+                .filter(
+                  (key) =>
+                    next.decision.limits[
+                      key as keyof typeof next.decision.limits
+                    ] !==
+                    state.options.decision.limits[
+                      key as keyof typeof next.decision.limits
+                    ],
+                )
+                .map((key) => `limits.${key}`),
+            ]),
+          ],
     choices: {
       ...state.choices,
       [next.source.kind]: {
@@ -185,13 +236,37 @@ function changed(state: State, options: Options): State {
         : state.swarm,
     dirtyReasoning:
       state.dirtyReasoning ||
-      reasoningKeys.some((k) => next[k] !== state.options[k]),
+      reasoningKeys.some(
+        (k) =>
+          next[k] !== state.options[k] &&
+          (k === "duration" ||
+            k === "generation_model" ||
+            (!next.reasoning_harness && !state.options.reasoning_harness)),
+      ),
     generationMode:
       next.generation === "off" ? state.generationMode : next.generation,
   };
 }
 export function reducer(state: State, action: Action): State {
   if (action.type === "hydrateDecision") {
+    if (state.options.decision_harness) {
+      const base = state.ownerDefaults?.decision ?? initial.decision;
+      const loaded = reducer(
+        {
+          ...state,
+          options: { ...state.options, decision_harness: null, decision: base },
+        },
+        action,
+      );
+      return {
+        ...state,
+        decisionLoaded: true,
+        ownerDefaults: {
+          ...state.ownerDefaults,
+          decision: loaded.options.decision,
+        },
+      };
+    }
     const decision = {
       ...decisionSettings(action.value),
       enabled: state.options.decision.enabled,
@@ -228,6 +303,10 @@ export function reducer(state: State, action: Action): State {
       ...state,
       details: action.value,
       options: withReasoning(state.options, action.value),
+      ownerDefaults: {
+        ...state.ownerDefaults,
+        ...ownerReasoning(action.value),
+      },
       dirtyReasoning: false,
     };
   if (action.type === "ack") return state;
@@ -240,6 +319,9 @@ export function reducer(state: State, action: Action): State {
       ...state,
       details:
         state.dirtyReasoning && state.details ? state.details : action.value,
+      ownerDefaults: state.dirtyReasoning
+        ? state.ownerDefaults
+        : { ...state.ownerDefaults, ...ownerReasoning(action.value) },
       options: state.dirtyReasoning
         ? state.options
         : withReasoning(state.options, action.value),
@@ -250,6 +332,7 @@ export function reducer(state: State, action: Action): State {
       ? {
           ...changed(state, withReasoning(state.options, config)),
           details: config,
+          ownerDefaults: { ...state.ownerDefaults, ...ownerReasoning(config) },
           dirtyReasoning: true,
         }
       : state;

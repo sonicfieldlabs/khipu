@@ -12,8 +12,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .acoustics import Aperture, require_owner
+from .external_access import ExternalAccess, check_audio, check_budget, check_policy, same_source
 from .folders import FolderSweep
-from .model_contracts import AudioModel
+from .harnesses import adapter_for, bind_listeners, check_listener
+from .model_contracts import AudioModel, HarnessTarget
 from .operations import owner_deadline
 from .owners import checked_origin
 from .source_inputs import (
@@ -43,6 +45,9 @@ LEASE_LISTEN_FIELDS = frozenset(
     {
         "audio_model",
         "allow_external_audio",
+        "allow_external_speech",
+        "allow_external_text",
+        "allow_external_memory",
         "passes",
         "context_refs",
         "focus_question",
@@ -154,6 +159,7 @@ class Selection(BaseModel):
     live_end_seconds: float | None = Field(default=None, gt=0, le=86400000)
     start_seconds: float = Field(default=0.0, ge=0, le=86400)
     audio_model: AudioModel | None = None
+    harness: HarnessTarget | None = Field(default=None, exclude_if=lambda value: value is None)
     model_id: str | None = Field(default=None, min_length=1, max_length=256)
     route_preset: str = Field(default="basic", min_length=1, max_length=80)
     listening_mode: str | None = Field(default=None, min_length=1, max_length=100)
@@ -161,6 +167,7 @@ class Selection(BaseModel):
     retention_mode: Literal["preserve", "temp_buffer", "do_not_preserve"] | None = None
     buffer_ttl_seconds: float | None = Field(default=None, ge=1.0, le=86400.0)
     allow_external_audio: bool = False
+    external: ExternalAccess | None = Field(default=None, exclude_if=lambda value: value is None)
     explicit_passes: list[Literal["transcribe", "events", "caption", "speech", "music"]] | None = (
         Field(default=None, max_length=5)
     )
@@ -196,6 +203,18 @@ class Selection(BaseModel):
 
     @model_validator(mode="after")
     def bounds(self):
+        if pin := self.harness:
+            if pin.role != "listening" or self.kind == "cosmic":
+                raise ValueError("An audio source requires a listening harness")
+            if self.model_id is not None:
+                raise ValueError("A listening pin cannot select a legacy profile")
+            if pin.harness_id == "oida":
+                selector = pin.audio_selector()
+                if self.audio_model is not None and self.audio_model != selector:
+                    raise ValueError("Listening pin and audio deployment disagree")
+                self.audio_model = selector
+            elif self.audio_model is not None:
+                raise ValueError("A direct harness cannot also select an Oída deployment")
         if self.explicit_passes is not None and len(set(self.explicit_passes)) != len(
             self.explicit_passes
         ):
@@ -264,8 +283,12 @@ def calibrated_pass_limits(req) -> dict | None:
     return dict(CALIBRATED_PASS_LIMITS["informed" if req.context_refs else "first"])
 
 
-def prepare_relistening(source, policy, controls):
+def prepare_relistening(source, policy, controls, *, budget=None, call=None):
     """Resolve the model for the whole initial/comparative sequence before capture."""
+    adapter_for(source.harness)
+    check_policy(source, policy, call=call)
+    if check_audio(source, controls) and budget:
+        check_budget(budget())
     if source.kind == "cosmic":
         return source
     modes = [source.route_preset]
@@ -290,25 +313,15 @@ def prepare_relistening(source, policy, controls):
     if any(mode not in routes for mode in modes):
         raise HTTPException(400, "Choose available initial and re-listening modalities")
 
-    if comparative.get("enabled") and steps:
-        available_models = [m["id"] for m in controls["models"] if m["available"]]
-        for step in steps:
-            step_audio = step.get("audio_model")
-            step_model = step.get("model_id")
-            if step_audio is not None:
-                step_audio_dict = (
-                    step_audio.model_dump() if hasattr(step_audio, "model_dump") else step_audio
-                )
-                if not any(
-                    m.get("audio_model") == step_audio_dict and m["available"]
-                    for m in controls["models"]
-                ):
-                    raise HTTPException(400, "Selected audio deployment is unavailable")
-            elif step_model is not None and step_model not in available_models:
-                raise HTTPException(
-                    400, "Choose an available audio model for the listening sequence"
-                )
-    needing_model = [mode for mode in modes if routes[mode]["moss_passes"]]
+    needing_model = [
+        mode
+        for mode in modes
+        if (
+            source.explicit_passes
+            if source.explicit_passes is not None
+            else routes[mode]["moss_passes"]
+        )
+    ]
     added = [mode for mode in needing_model if mode != source.route_preset]
     if needing_model:
         # A refusal that says "choose a model" when the requested route needs
@@ -319,21 +332,57 @@ def prepare_relistening(source, policy, controls):
             if added
             else f"the {source.route_preset} route uses a model"
         )
-        if source.audio_model is not None:
-            if not any(
-                m.get("audio_model") == source.audio_model.model_dump() and m["available"]
-                for m in controls["models"]
+        if source.audio_model is None and source.harness is None:
+            from .external_access import remote_audio_row
+
+            available = [
+                m["id"] for m in controls["models"] if m["available"] and not remote_audio_row(m)
+            ]
+            model = source.model_id or (available[0] if available else None)
+            if model not in available:
+                raise HTTPException(
+                    400, f"Choose an available audio model for the listening sequence: {why}"
+                )
+            source = source.model_copy(update={"model_id": model})
+
+    check_listener(source, routes[source.route_preset], controls)
+    for step in steps:
+        try:
+            selected = comparative_selection(source, step)
+            if (
+                check_audio(selected, controls, informed=step.get("context_policy") == "informed")
+                and budget
             ):
-                raise HTTPException(400, "Selected audio deployment is unavailable")
-            return source
-        available = [m["id"] for m in controls["models"] if m["available"]]
-        model = source.model_id or (available[0] if available else None)
-        if model not in available:
+                check_budget(budget())
+            route = routes[selected.route_preset]
+            if (
+                selected.listening_mode
+                and selected.listening_mode not in controls["controls"]["modes"]
+            ):
+                raise HTTPException(400, "Choose an available listening modality")
+            check_listener(selected, route, controls)
+        except HTTPException as exc:
             raise HTTPException(
-                400, f"Choose an available audio model for the listening sequence: {why}"
-            )
-        return source.model_copy(update={"model_id": model})
+                exc.status_code, f"Re-listening {step['id']}: {exc.detail}"
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(400, f"Invalid re-listening selection for {step['id']}") from exc
     return source
+
+
+def comparative_selection(source, step):
+    """Build the same selection for preflight and execution, including inherited passes."""
+    update = dict(
+        route_preset=step.get("route_preset") or "basic",
+        listening_mode=step.get("listening_mode"),
+        focus_question=step.get("focus"),
+    )
+    if step.get("audio_model") is not None or step.get("model_id") is not None:
+        # An explicitly selected comparative model is a separate Oída request.
+        update.update(model_id=step.get("model_id"), audio_model=step.get("audio_model"))
+        if source.harness and step.get("audio_model") != source.audio_model.model_dump():
+            update["harness"] = None
+    return Selection.model_validate({**source.model_dump(), **update})
 
 
 def build_router(origins):
@@ -383,6 +432,7 @@ def build_router(origins):
     def execute(req, *, operation_id=None):
         identifier = operation_id or "dashboard-" + uuid4().hex
         requested_seconds = req.seconds
+        check_audio(req)
         if req.aperture is not None:
             require_owner(call("/sources/agent-native/capabilities"), req.aperture)
             if req.kind == "cosmic":
@@ -419,12 +469,11 @@ def build_router(origins):
             if req.kind == "simulated":
                 designed_receipt = location["receipt"]
             library_parent = location["sound_id"]
-            req = req.model_copy(
-                update={
-                    "kind": "file",
-                    "ref": location["path"],
-                    "expected_source_sha256": resolved_digest(location, req.expected_source_sha256),
-                }
+            req = same_source(
+                req,
+                kind="file",
+                ref=location["path"],
+                expected_source_sha256=resolved_digest(location, req.expected_source_sha256),
             )
         controls = call("/listening/options")
         check_specialists(req, controls)
@@ -443,18 +492,7 @@ def build_router(origins):
             and req.listening_mode not in controls["controls"]["modes"]
         ):
             raise HTTPException(400, "Choose an available AKOÚŌ modality")
-        if (
-            req.explicit_passes if req.explicit_passes is not None else preset["moss_passes"]
-        ) and not any(
-            (
-                m.get("audio_model") == req.audio_model.model_dump()
-                if req.audio_model
-                else m["id"] == req.model_id
-            )
-            and m["available"]
-            for m in controls["models"]
-        ):
-            raise HTTPException(400, "Choose an available audio model")
+        check_listener(req, preset, controls)
         settings = dict(
             specialist_tasks=req.specialist_tasks,
             speech_vad=req.speech_vad,
@@ -478,7 +516,17 @@ def build_router(origins):
             }
         if req.expected_source_sha256:
             settings["expected_source_sha256"] = req.expected_source_sha256
-        settings["allow_external_audio"] = req.allow_external_audio
+        # A local profile may have a cloud role in the owner settings. Never
+        # pass blanket consent through a legacy or DSP-only selection.
+        settings["allow_external_audio"] = False
+        if check_audio(req, controls):
+            check_budget(call("/reasoning/budget"))
+            settings.update(
+                allow_external_audio=True,
+                allow_external_speech=req.external.speech,
+                allow_external_text=req.external.text,
+                allow_external_memory=req.external.memory,
+            )
         if req.audio_model is not None and (
             req.explicit_passes if req.explicit_passes is not None else preset["moss_passes"]
         ):
@@ -783,12 +831,20 @@ def build_router(origins):
             req = Selection.model_validate_json(raw)
         except ValidationError as exc:
             raise HTTPException(422, "Invalid listening selection") from exc
+        adapter_for(req.harness)
+        from .operation_policy import agent_of, require_local
+
+        if req.external or req.allow_external_audio:
+            require_local(request)
+            if agent_of(request):
+                raise HTTPException(403, "An agent cannot grant external access")
+        check_audio(req)
         policy = None
         if getattr(router, "situated", None):
             policy = await asyncio.to_thread(router.situated.policy)
             req = await asyncio.to_thread(router.situated.prepare, req, policy)
         result = await asyncio.to_thread(
-            execute_guarded, req, operation_id="dashboard-" + uuid4().hex
+            router.execute_selection, req, operation_id="dashboard-" + uuid4().hex
         )
         if getattr(router, "after_listen", None):
             router.after_listen(req, result, policy)
@@ -843,12 +899,11 @@ def build_router(origins):
             ):
                 # A decoded window is its own file: it is heard from its start, and where it lies
                 # in the arrival is kept by Khipu below.
-                selected = req.model_copy(
-                    update={
-                        "ref": path,
-                        "seconds": excerpt["seconds"] if excerpt else seconds,
-                        **({"start_seconds": 0.0} if excerpt else {}),
-                    }
+                selected = same_source(
+                    req,
+                    ref=path,
+                    seconds=excerpt["seconds"] if excerpt else seconds,
+                    start_seconds=0.0 if excerpt else req.start_seconds,
                 )
                 arrivals.listening_begins(
                     row["id"],
@@ -904,6 +959,7 @@ def build_router(origins):
         from .operations import observe
         from .resources import listening_slot
 
+        check_audio(req)
         with listening_slot():
             with observe(
                 "listening", owner="oida", model=req.model_id, reference=operation_id
@@ -916,8 +972,8 @@ def build_router(origins):
                             remaining = indexed["duration"] - req.start_seconds
                             if remaining <= 0:
                                 raise ValueError("Requested window starts beyond this sound")
-                            selected = req.model_copy(
-                                update={"ref": path, "seconds": min(req.seconds, remaining)}
+                            selected = same_source(
+                                req, ref=path, seconds=min(req.seconds, remaining)
                             )
                             result = execute(selected, operation_id=operation_id)
                             result["folder_receipt"] = {
@@ -949,7 +1005,7 @@ def build_router(origins):
                 return result
 
     # Discovery shares the exact validation, inference pipeline and concurrency gate.
-    router.execute_selection = execute_guarded
+    router.execute_selection = bind_listeners({"oida": execute_guarded})
     router.call = call
     router.link_note = link_note
     return router

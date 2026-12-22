@@ -1,3 +1,4 @@
+import { roleLabel } from "./harness";
 /**
  * The Listen group's reads and orders (DESIGN.md §6): the line, sessions, their preview, saved
  * orders and orders in plain words. The desk's Now, Sessions and Line pages and the phone's
@@ -231,6 +232,13 @@ export type SessionOrder = {
     enabled: boolean;
     context?: string;
     decider?: string;
+    model_id?: string;
+    decision_harness?: import("./khipuSettings").HarnessTarget<"decision">;
+    decision_effort?: string;
+    decision_limits?: { deadline_seconds: number; max_output_tokens: number };
+    allow_external_text?: boolean;
+    allow_external_speech?: boolean;
+    allow_external_memory?: boolean;
     lease_seconds?: number | null;
   };
   listening: { preset: string };
@@ -392,6 +400,12 @@ export function orderSummary(order: SessionOrder): [string, string][] {
       order.recursion?.enabled
         ? [
             `on · ${order.recursion.decider ?? "akouo"}`,
+            order.recursion.decision_harness
+              ? roleLabel(
+                  order.recursion.decision_harness,
+                  order.recursion.decision_effort,
+                ) + " · external text · stop on failure"
+              : (order.recursion.model_id ?? ""),
             order.recursion.context && order.recursion.context !== "session"
               ? `${order.recursion.context} context`
               : "",

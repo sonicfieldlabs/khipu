@@ -1,3 +1,6 @@
+import { StepRoles } from "./DirectRoles";
+import { directRoles } from "./harness";
+import { Providers } from "./HarnessControls";
 import { CircuitReadinessView } from "./CircuitPanel";
 import { openStackSection, stackPath } from "./stackSections";
 import { readDraft, writeDraft } from "./draftStorage";
@@ -366,6 +369,7 @@ export function useControlPrograms(
   );
   const chainSection = (
     <>
+      <Providers />
       <div className="control-presets">
         <label>
           Chain name
@@ -395,6 +399,12 @@ export function useControlPrograms(
         <button disabled={busy || !nodes.length} onClick={save}>
           Save chain preset
         </button>
+        {nodes.some((n) => directRoles(n.options).length > 0) && (
+          <small>
+            Chain presets keep source permissions. Use a snapshot to save the
+            choices without permission.
+          </small>
+        )}
       </div>
       <ol className="chain-editor" aria-label="Ordered listening runs">
         {nodes.map((n, index) => (
@@ -438,6 +448,14 @@ export function useControlPrograms(
             </button>
             <div>
               <strong>{n.options.source.label}</strong>
+              <StepRoles
+                options={n.options}
+                update={(options) =>
+                  setNodes((old) =>
+                    old.map((v) => (v.id === n.id ? { ...v, options } : v)),
+                  )
+                }
+              />
               <p>
                 {n.options.source.route_preset} · memory{" "}
                 {n.options.memory === "record_audio" ? "+ audio" : "record"} ·
@@ -489,16 +507,22 @@ export function useControlPrograms(
   );
   const loopSection = (
     <>
+      <Providers />
       <div className="control-grid">
         <label>
           Loop material
           <select
-            value={target}
+            value={restoredLoopSteps ? "edited" : target}
             onChange={(e) => {
               setRestoredLoopSteps(null);
               setTarget(e.target.value);
             }}
           >
+            {restoredLoopSteps && (
+              <option value="edited" disabled>
+                Independent loop steps
+              </option>
+            )}
             <option value="current_chain">Current chain</option>
             <option value="current_preset">Current Quick Setup</option>
             {runPresets.length > 0 && (
@@ -536,11 +560,28 @@ export function useControlPrograms(
           />
         </label>
       </div>
+      {restoredLoopSteps && (
+        <small>
+          This loop uses its own steps. Choose a different material to replace
+          them.
+        </small>
+      )}
       {(() => {
         // The circuit the loop's runs carry: its first run's, as the loop would start it.
         const material = plan("loop").steps[0];
         return material ? (
           <div className="loop-circuit">
+            {plan("loop").steps.map((step, index) => (
+              <StepRoles
+                key={index}
+                options={step}
+                update={(value) =>
+                  setRestoredLoopSteps(
+                    plan("loop").steps.map((s, i) => (i === index ? value : s)),
+                  )
+                }
+              />
+            ))}
             <CircuitReadinessView
               options={material}
               title="The circuit this loop's runs carry"

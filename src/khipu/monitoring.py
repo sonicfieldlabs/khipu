@@ -125,11 +125,18 @@ def build_router(
                     }
             swarm.pop("request", None)
         decisions = [d for c in paths for d in c.get("decisions", [])]
-        from .model_telemetry import model_telemetry
+        from .model_telemetry import direct_activity, model_telemetry
 
         telemetry = model_telemetry(paths, control["runs"])
+        import sqlite3
+
+        try:
+            direct = direct_activity(request, origins)
+        except (OSError, ValueError, sqlite3.Error):
+            direct = []
+            telemetry["direct_activity_state"] = "unavailable"
         telemetry["model_activity"] = sorted(
-            telemetry["model_activity"] + control.pop("model_activity", []),
+            telemetry["model_activity"] + control.pop("model_activity", []) + direct,
             key=lambda row: row.get("timestamp") or "",
             reverse=True,
         )[:200]

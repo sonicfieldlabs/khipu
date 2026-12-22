@@ -1,3 +1,4 @@
+import { HarnessProvider } from "./HarnessControls";
 import { PanelActivity, usePanelActive } from "./PanelActivity";
 import { AcousticsPanel } from "./AcousticsPanel";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
@@ -64,7 +65,9 @@ const panels = [
 export default function Dashboard() {
   return (
     <KhipuProvider>
-      <DashboardContent />
+      <HarnessProvider>
+        <DashboardContent />
+      </HarnessProvider>
     </KhipuProvider>
   );
 }

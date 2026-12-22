@@ -10,6 +10,8 @@ oida_python = "/absolute/path/to/oida/.venv/bin/python"
 germ_python = "/absolute/path/to/germ/.venv/bin/python"
 akousmata_python = "/absolute/path/to/akousmata/.venv/bin/python"
 
+# Set planner_enabled = false here to leave the planner configured but stopped.
+# Switch it to true to restore the configured planner after checking admission.
 # The admitted local planner is optional: `planning_config` (its deployment manifest) with
 # `[ports] planner`. Its admission names the worker it evaluated by its path, so when Oída runs
 # from another checkout the planner is still served from the admitted one:
@@ -53,6 +55,8 @@ germ = "mock"
 oida_prewarm = false
 # "single" keeps one model in memory: loading a second evicts the first.
 oida_resident = "single"
+# Allow extra time for Oída to verify large specialist files on a slow disk.
+# oida_startup_timeout_seconds = 180  # 25 by default, maximum 300
 # Opening the Hugging Face hub does not download anything by itself; it stops
 # the refusal, so an operator can add a model deliberately.
 allow_model_downloads = false

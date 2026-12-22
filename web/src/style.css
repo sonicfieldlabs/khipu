@@ -2589,6 +2589,7 @@
   }
   .run-bar-more {
     position: relative;
+    margin-inline-start: auto;
   }
   .run-bar-more > summary {
     font-size: var(--text-sm);
@@ -2604,6 +2605,7 @@
     overflow: auto;
     margin: 0;
     padding: 16px;
+    border: 1px solid var(--line);
     border-radius: var(--radius-overlay);
     background: var(--bg);
     box-shadow: var(--shadow-overlay);
@@ -2679,6 +2681,14 @@
     gap: 0.4rem;
     margin-block: 0.6rem;
   }
+  .transport-configurations label.h-check {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .transport-configurations .h-check input {
+    flex: none;
+  }
   .run-bar p {
     overflow-wrap: anywhere;
   }
@@ -2707,6 +2717,14 @@
     }
     .run-bar-status {
       flex-basis: auto;
+    }
+    /* Keep the popover anchored to the full row when the controls wrap. */
+    .run-bar-more {
+      flex-basis: 100%;
+      min-width: 0;
+    }
+    .run-bar-more[open] > .transport-configurations {
+      width: 100%;
     }
     .transport-fields {
       display: block;

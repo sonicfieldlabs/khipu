@@ -31,6 +31,10 @@ const privateKeys = new Set([
   "session_id",
   "microphone_session_id",
   "capture_grant",
+  "allow_external_audio",
+  "allow_external_text",
+  "allow_external_speech",
+  "allow_external_memory",
   "permission_ref",
   "expires_at",
   "operation_id",
@@ -52,6 +56,7 @@ export function configurationValue(value: unknown, depth = 0): any {
         .map(([k, v]) => [k, configurationValue(v, depth + 1)]),
     );
     if (["microphone", "remote"].includes(String(object.kind))) result.ref = "";
+    if ("kind" in object && "ref" in object) delete result.external;
     if ("retention" in result) {
       delete result.retention;
       result.views = [];

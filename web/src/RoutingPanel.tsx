@@ -1,3 +1,4 @@
+import { RunRoles } from "./DirectRoles";
 import { usePrivateRead } from "./usePrivateRead";
 import { useLocalControls } from "./useLocalControls";
 import { useEffect, useState } from "react";
@@ -646,170 +647,83 @@ export function RoutingPanel({ connected }: { connected: boolean }) {
         aria-labelledby="routing-core-title"
       >
         <h3 id="routing-core-title">Decision routing</h3>
-        <p id="routing-core-detail" className="source-detail">
-          Chooses the text/API router used for run-level decisions (such as
-          TypeSafe). Local audio-route decisions (Qwen-Audio-3.1-Jev-Tiny) live
-          in <a href="/connections">Connections</a>.
-        </p>
-        <div className="situated-grid">
-          <label>
-            Router <small className="shared-chip">Shared</small>
-            <select
-              value={draftProvider}
-              disabled={!saved || busy}
-              aria-describedby="routing-core-detail"
-              onChange={(event) => {
-                const provider = event.target.value;
-                const model = provider === "typesafe" ? "jev-1.13.0" : null;
-                setOptions((current) => ({
-                  ...current,
-                  decision: {
-                    ...current.decision,
-                    provider_id: provider,
-                    model_id: model,
-                  },
-                }));
-                setSaved(
-                  saved && {
-                    ...saved,
-                    provider_id: provider,
-                    model_id: model,
-                    fallback:
-                      saved.fallback_provider_id === provider
-                        ? "stop"
-                        : saved.fallback,
-                    fallback_provider_id:
-                      saved.fallback_provider_id === provider
-                        ? null
-                        : saved.fallback_provider_id,
-                    fallback_model_id:
-                      saved.fallback_provider_id === provider
-                        ? null
-                        : saved.fallback_model_id,
-                  },
-                );
-              }}
-            >
-              {providers.map((p) => (
-                <option
-                  key={p.id}
-                  value={p.id}
-                  disabled={!p.available}
-                  title={p.detail}
-                >
-                  {p.name}
-                  {!p.available ? " · unavailable" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draftProvider !== "rules" && (
-            <label>
-              Decision model
-              <select
-                value={draftModel ?? ""}
-                disabled={!saved || busy}
-                onChange={(event) => {
-                  const model = event.target.value || null;
-                  setOptions((current) => ({
-                    ...current,
-                    decision: { ...current.decision, model_id: model },
-                  }));
-                  setSaved(saved && { ...saved, model_id: model });
-                }}
-              >
-                <option value="">Provider default</option>
-                {routingModels(draftProvider).map((model) => (
-                  <option
-                    key={model.id}
-                    value={model.id}
-                    disabled={!model.available}
-                  >
-                    {model.label}
-                    {!model.available ? " · unavailable" : ""}
-                  </option>
-                ))}
-                {draftModel &&
-                  !routingModels(draftProvider).some(
-                    (model) => model.id === draftModel,
-                  ) && (
-                    <option value={draftModel} disabled>
-                      {draftModel} · unavailable
-                    </option>
-                  )}
-              </select>
-            </label>
-          )}
-          <label>
-            Fallback
-            <select
-              value={saved?.fallback ?? "stop"}
-              disabled={!saved || busy}
-              onChange={(event) =>
-                setSaved(
-                  saved && {
-                    ...saved,
-                    fallback: event.target.value as SavedRouting["fallback"],
-                    fallback_provider_id:
-                      event.target.value === "provider"
-                        ? (eligibleFallbacks[0]?.id ?? null)
-                        : null,
-                    fallback_model_id:
-                      event.target.value === "provider" &&
-                      eligibleFallbacks[0]?.id === "typesafe"
-                        ? "jev-1.13.0"
-                        : null,
-                  },
-                )
-              }
-            >
-              <option value="stop">Stop when the router fails</option>
-              <option value="provider" disabled={!eligibleFallbacks.length}>
-                Fall back to a named provider
-              </option>
-            </select>
-          </label>
-          {saved?.fallback === "provider" && (
-            <label>
-              Fallback provider
-              <select
-                value={saved.fallback_provider_id ?? ""}
-                disabled={busy}
-                onChange={(event) =>
-                  setSaved({
-                    ...saved,
-                    fallback_provider_id: event.target.value,
-                    fallback_model_id:
-                      event.target.value === "typesafe" ? "jev-1.13.0" : null,
-                  })
-                }
-              >
-                {eligibleFallbacks.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {saved?.fallback === "provider" &&
-            !!saved.fallback_provider_id &&
-            saved.fallback_provider_id !== "rules" && (
+        <RunRoles role="decision" />
+        {!options.decision_harness && (
+          <>
+            <p id="routing-core-detail" className="source-detail">
+              Chooses the text/API router used for run-level decisions (such as
+              TypeSafe). Local audio-route decisions (Qwen-Audio-3.1-Jev-Tiny)
+              live in <a href="/connections">Connections</a>.
+            </p>
+            <div className="situated-grid">
               <label>
-                Fallback model
+                Router <small className="shared-chip">Shared</small>
                 <select
-                  value={saved.fallback_model_id ?? ""}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setSaved({
-                      ...saved,
-                      fallback_model_id: event.target.value || null,
-                    })
-                  }
+                  value={draftProvider}
+                  disabled={!saved || busy}
+                  aria-describedby="routing-core-detail"
+                  onChange={(event) => {
+                    const provider = event.target.value;
+                    const model = provider === "typesafe" ? "jev-1.13.0" : null;
+                    setOptions((current) => ({
+                      ...current,
+                      decision: {
+                        ...current.decision,
+                        provider_id: provider,
+                        model_id: model,
+                      },
+                    }));
+                    setSaved(
+                      saved && {
+                        ...saved,
+                        provider_id: provider,
+                        model_id: model,
+                        fallback:
+                          saved.fallback_provider_id === provider
+                            ? "stop"
+                            : saved.fallback,
+                        fallback_provider_id:
+                          saved.fallback_provider_id === provider
+                            ? null
+                            : saved.fallback_provider_id,
+                        fallback_model_id:
+                          saved.fallback_provider_id === provider
+                            ? null
+                            : saved.fallback_model_id,
+                      },
+                    );
+                  }}
                 >
-                  <option value="">Provider default</option>
-                  {routingModels(saved.fallback_provider_id ?? "rules").map(
-                    (model) => (
+                  {providers.map((p) => (
+                    <option
+                      key={p.id}
+                      value={p.id}
+                      disabled={!p.available}
+                      title={p.detail}
+                    >
+                      {p.name}
+                      {!p.available ? " · unavailable" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {draftProvider !== "rules" && (
+                <label>
+                  Decision model
+                  <select
+                    value={draftModel ?? ""}
+                    disabled={!saved || busy}
+                    onChange={(event) => {
+                      const model = event.target.value || null;
+                      setOptions((current) => ({
+                        ...current,
+                        decision: { ...current.decision, model_id: model },
+                      }));
+                      setSaved(saved && { ...saved, model_id: model });
+                    }}
+                  >
+                    <option value="">Provider default</option>
+                    {routingModels(draftProvider).map((model) => (
                       <option
                         key={model.id}
                         value={model.id}
@@ -818,123 +732,218 @@ export function RoutingPanel({ connected }: { connected: boolean }) {
                         {model.label}
                         {!model.available ? " · unavailable" : ""}
                       </option>
-                    ),
-                  )}
+                    ))}
+                    {draftModel &&
+                      !routingModels(draftProvider).some(
+                        (model) => model.id === draftModel,
+                      ) && (
+                        <option value={draftModel} disabled>
+                          {draftModel} · unavailable
+                        </option>
+                      )}
+                  </select>
+                </label>
+              )}
+              <label>
+                Fallback
+                <select
+                  value={saved?.fallback ?? "stop"}
+                  disabled={!saved || busy}
+                  onChange={(event) =>
+                    setSaved(
+                      saved && {
+                        ...saved,
+                        fallback: event.target
+                          .value as SavedRouting["fallback"],
+                        fallback_provider_id:
+                          event.target.value === "provider"
+                            ? (eligibleFallbacks[0]?.id ?? null)
+                            : null,
+                        fallback_model_id:
+                          event.target.value === "provider" &&
+                          eligibleFallbacks[0]?.id === "typesafe"
+                            ? "jev-1.13.0"
+                            : null,
+                      },
+                    )
+                  }
+                >
+                  <option value="stop">Stop when the router fails</option>
+                  <option value="provider" disabled={!eligibleFallbacks.length}>
+                    Fall back to a named provider
+                  </option>
                 </select>
               </label>
+              {saved?.fallback === "provider" && (
+                <label>
+                  Fallback provider
+                  <select
+                    value={saved.fallback_provider_id ?? ""}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setSaved({
+                        ...saved,
+                        fallback_provider_id: event.target.value,
+                        fallback_model_id:
+                          event.target.value === "typesafe"
+                            ? "jev-1.13.0"
+                            : null,
+                      })
+                    }
+                  >
+                    {eligibleFallbacks.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {saved?.fallback === "provider" &&
+                !!saved.fallback_provider_id &&
+                saved.fallback_provider_id !== "rules" && (
+                  <label>
+                    Fallback model
+                    <select
+                      value={saved.fallback_model_id ?? ""}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setSaved({
+                          ...saved,
+                          fallback_model_id: event.target.value || null,
+                        })
+                      }
+                    >
+                      <option value="">Provider default</option>
+                      {routingModels(saved.fallback_provider_id ?? "rules").map(
+                        (model) => (
+                          <option
+                            key={model.id}
+                            value={model.id}
+                            disabled={!model.available}
+                          >
+                            {model.label}
+                            {!model.available ? " · unavailable" : ""}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                )}
+            </div>
+            <Toggle
+              label="Permit listening text to reach an external router"
+              detail="Audio permission alone is not text permission (§7.3)"
+              checked={!!saved?.allow_external_text}
+              disabled={!saved || busy}
+              onChange={(value) =>
+                setSaved(saved && { ...saved, allow_external_text: value })
+              }
+            />
+            <div className="situated-grid">
+              <label>
+                Decision deadline (seconds)
+                <input
+                  type="number"
+                  min="5"
+                  max="900"
+                  value={saved?.limits?.deadline_seconds ?? 120}
+                  disabled={!saved || busy}
+                  onChange={(event) =>
+                    setSaved(
+                      saved && {
+                        ...saved,
+                        limits: {
+                          ...saved.limits,
+                          deadline_seconds: Number(event.target.value) || 120,
+                        },
+                      },
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Routing budget per run or swarm (USD; blank is unset)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={saved?.limits?.max_cost_usd ?? ""}
+                  disabled={!saved || busy}
+                  onChange={(event) =>
+                    setSaved(
+                      saved && {
+                        ...saved,
+                        limits: {
+                          ...saved.limits,
+                          max_cost_usd:
+                            event.target.value === ""
+                              ? null
+                              : Number(event.target.value),
+                        },
+                      },
+                    )
+                  }
+                />
+              </label>
+            </div>
+            <div className="control-actions">
+              <button
+                disabled={!saved || busy}
+                onClick={() => void saveRouting({})}
+              >
+                {busy ? "Saving…" : "Save routing settings"}
+              </button>
+              <StatusChip tone={saved ? undefined : "muted"}>
+                {saved
+                  ? "Shared draft · defaults loaded"
+                  : "Reading saved settings…"}
+              </StatusChip>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void routingApi("config")
+                    .then((value) => {
+                      setSavedRevision(value._revision);
+                      hydrateDecision(
+                        {
+                          ...initialDecision,
+                          ...value,
+                          revision: value._revision ?? null,
+                        },
+                        true,
+                      );
+                      setError("");
+                    })
+                    .catch((cause) => setError((cause as Error).message))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                Reload saved routing settings
+              </button>
+            </div>
+            {!saved && (
+              <Reason>
+                The saved routing configuration answers when the owner is
+                connected; the browser never holds a provider key.
+              </Reason>
             )}
-        </div>
-        <Toggle
-          label="Permit listening text to reach an external router"
-          detail="Audio permission alone is not text permission (§7.3)"
-          checked={!!saved?.allow_external_text}
-          disabled={!saved || busy}
-          onChange={(value) =>
-            setSaved(saved && { ...saved, allow_external_text: value })
-          }
-        />
-        <div className="situated-grid">
-          <label>
-            Decision deadline (seconds)
-            <input
-              type="number"
-              min="5"
-              max="900"
-              value={saved?.limits?.deadline_seconds ?? 120}
-              disabled={!saved || busy}
-              onChange={(event) =>
-                setSaved(
-                  saved && {
-                    ...saved,
-                    limits: {
-                      ...saved.limits,
-                      deadline_seconds: Number(event.target.value) || 120,
-                    },
-                  },
-                )
+            <Toggle
+              label="Use decision routing in new runs"
+              shared
+              detail="Each run carries its own snapshot of these settings"
+              checked={!!options.decision?.enabled}
+              disabled={!saved}
+              onChange={(value) =>
+                setOptions((o) => ({
+                  ...o,
+                  decision: { ...o.decision, enabled: value },
+                }))
               }
             />
-          </label>
-          <label>
-            Routing budget per run or swarm (USD; blank is unset)
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={saved?.limits?.max_cost_usd ?? ""}
-              disabled={!saved || busy}
-              onChange={(event) =>
-                setSaved(
-                  saved && {
-                    ...saved,
-                    limits: {
-                      ...saved.limits,
-                      max_cost_usd:
-                        event.target.value === ""
-                          ? null
-                          : Number(event.target.value),
-                    },
-                  },
-                )
-              }
-            />
-          </label>
-        </div>
-        <div className="control-actions">
-          <button
-            disabled={!saved || busy}
-            onClick={() => void saveRouting({})}
-          >
-            {busy ? "Saving…" : "Save routing settings"}
-          </button>
-          <StatusChip tone={saved ? undefined : "muted"}>
-            {saved
-              ? "Shared draft · defaults loaded"
-              : "Reading saved settings…"}
-          </StatusChip>
-          <button
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void routingApi("config")
-                .then((value) => {
-                  setSavedRevision(value._revision);
-                  hydrateDecision(
-                    {
-                      ...initialDecision,
-                      ...value,
-                      revision: value._revision ?? null,
-                    },
-                    true,
-                  );
-                  setError("");
-                })
-                .catch((cause) => setError((cause as Error).message))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Reload saved routing settings
-          </button>
-        </div>
-        {!saved && (
-          <Reason>
-            The saved routing configuration answers when the owner is connected;
-            the browser never holds a provider key.
-          </Reason>
-        )}
-        <Toggle
-          label="Use decision routing in new runs"
-          shared
-          detail="Each run carries its own snapshot of these settings"
-          checked={!!options.decision?.enabled}
-          disabled={!saved}
-          onChange={(value) =>
-            setOptions((o) => ({
-              ...o,
-              decision: { ...o.decision, enabled: value },
-            }))
-          }
-        />
+          </>
+        )}{" "}
       </section>
       <CircuitGroup connected={connected} />
       <TypeSafeCredential

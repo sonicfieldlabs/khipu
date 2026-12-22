@@ -287,3 +287,54 @@ def test_interrupted_generation_is_reviewable_and_cannot_claim_settlement():
     result = {"status": "error", "metrics": {"execution_state": "interrupted"}}
     assert not settled_job(result)
     assert settlement({"owner": "germ", "settlement": "germ"}, result) == "needs_review"
+
+
+def test_scheduled_direct_text_grant_and_reactivation_are_operator_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("AKOUSMATA_PATH", str(tmp_path / "store"))
+    app = create_app(owner_urls={"germ": "http://127.0.0.1:9998"})
+    client = TestClient(app, client=("127.0.0.1", 5842))
+    route = "/api/owner/transport/"
+    agent = {"X-Khipu-Agent": "fixture"}
+    step = {
+        "source": {"kind": "library", "ref": "a" * 64, "label": "Test"},
+        "reasoning": True,
+        "model_id": "test",
+        "provider_id": "openai",
+        "reasoning_effort": "medium",
+        "reasoning_harness": {
+            "role": "reasoning",
+            "transport": "codex_app_server",
+            "harness_id": "codex",
+            "provider_id": "openai",
+            "model_id": "test",
+            "deployment_id": "example",
+        },
+    }
+    saved = client.post(
+        route + "snapshots/save",
+        json={"name": "Direct", "configuration": {"target": "quick", "options": step}},
+    ).json()
+    data = dict(
+        name="Scheduled",
+        snapshot_id=saved["id"],
+        revision=saved["revision"],
+        snapshot_hash=saved["sha256"],
+        target="quick",
+        timezone="UTC",
+        schedule=dict(kind="once", at="2099-01-01T00:00:00+00:00"),
+        enabled=False,
+    )
+    assert client.post(route + "agenda/save", json=[]).status_code == 422
+    assert client.post(route + "agenda/save", json=data).status_code == 422
+    data["direct_text"] = True
+    assert TestClient(app).post(route + "agenda/save", json=data).status_code == 403
+    assert client.post(route + "agenda/save", json=data, headers=agent).status_code == 403
+    response = client.post(route + "agenda/save", json=data)
+    assert response.status_code == 200, response.text
+    item = response.json()
+    assert item["direct_text"] and not item["enabled"]
+    enable = route + "agenda/" + item["id"] + "/enable"
+    assert client.post(enable, json={}, headers=agent).status_code == 403
+    assert client.post(enable, json={}).json()["enabled"]
+    assert not client.post(route + "agenda/" + item["id"] + "/disable", json={}).json()["enabled"]
+    app.state.transport().close()

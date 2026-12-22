@@ -41,6 +41,9 @@ export function CurrentModels() {
           <li key={row.key}>
             <a href={row.href}>{roleTitle(row.key)}</a>
             <strong data-unavailable={row.unavailable || undefined}>
+              {row.key === "listening" &&
+                row.status !== "no audio model" &&
+                "Oída · "}
               {row.label}
             </strong>
             <small>{row.status}</small>

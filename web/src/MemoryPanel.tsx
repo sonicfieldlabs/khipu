@@ -1,3 +1,6 @@
+import { DirectInquiry } from "./DirectInquiry";
+import { useHarnesses } from "./HarnessControls";
+import { ListeningAccounts, modelNames } from "./ListeningAccounts";
 import { AcousticSearch } from "./AcousticSearch";
 import { EvidenceInspector } from "./EvidenceInspector";
 import { SpecialistEvidence } from "./SpecialistEvidence";
@@ -104,7 +107,10 @@ function AuditumDetail({ id }: { id: string }) {
     );
   if (!record) return <p role="status">Reading the stored Auditum…</p>;
   const report = record.listening?.["oida.listen"]?.payload;
-  const models: string[] = report?.apparatus?.model_ids ?? [];
+  const attributed = modelNames(retained.value?.accounts);
+  const models: string[] = attributed.length
+    ? attributed
+    : (report?.apparatus?.model_ids ?? []);
   const listenings: any[] = record.auditum?.listenings ?? [];
   const absences: any[] = record.auditum?.honest_absences ?? [];
   return (
@@ -149,6 +155,7 @@ function AuditumDetail({ id }: { id: string }) {
             : undefined
         }
       />
+      <ListeningAccounts accounts={retained.value?.accounts} />
       <AuditumStack id={id} />
       <h4>Attributable listenings</h4>
       <ul>
@@ -268,6 +275,8 @@ export function MemoryPanel({
   const [oldest, setOldest] = useState(false);
   const [page, setPage] = useState(0);
 
+  const [ids, setIds] = useState<string[]>([]);
+  const harnesses = useHarnesses();
   const [openId, setOpenId] = useState<string | null>(null);
   const pageSize = 25;
   useEffect(() => {
@@ -429,6 +438,7 @@ export function MemoryPanel({
               Refresh
             </button>
           </div>
+          <DirectInquiry ids={ids} change={setIds} />
           <AcousticSearch
             scope="memory"
             seeds={records.map((r) => ({
@@ -522,6 +532,31 @@ export function MemoryPanel({
                       </time>
                     </td>
                     <td>
+                      {!!harnesses?.allowances.length && (
+                        <label onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={"Include account " + record.akousma_id}
+                            checked={ids.includes(record.akousma_id)}
+                            disabled={
+                              !ids.includes(record.akousma_id) &&
+                              ids.length >= 9
+                            }
+                            onChange={(e) =>
+                              setIds(
+                                e.target.checked
+                                  ? [...ids, record.akousma_id]
+                                  : ids.filter(
+                                      (id) => id !== record.akousma_id,
+                                    ),
+                              )
+                            }
+                          />
+                          {ids.includes(record.akousma_id)
+                            ? " A" + (ids.indexOf(record.akousma_id) + 1)
+                            : " Include"}
+                        </label>
+                      )}
                       <button
                         className="memory-record-link"
                         onClick={(e) => {

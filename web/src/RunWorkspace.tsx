@@ -1,3 +1,14 @@
+import { ConfirmDialog } from "./ConfirmDialog";
+import { RunRoles, ReviewSteps, StageSummary } from "./DirectRoles";
+import { Operation } from "./HarnessHistory";
+import { useHarnesses } from "./HarnessControls";
+import {
+  budgetProblem,
+  directProblem,
+  directRoles,
+  changeToOwner,
+} from "./harness";
+import { ExternalPermissions } from "./ExternalPermissions";
 import { TransportToolbar, type Configuration } from "./TransportToolbar";
 import { PanelActivity, usePanelActive } from "./PanelActivity";
 import EvalPresets from "./benchmark/Presets";
@@ -67,6 +78,7 @@ export type Run = {
   results: {
     record_id?: string;
     summary?: string;
+    direct_inquiries?: { operation: string; effective_model: string }[];
     reasoning_answer?: string;
     reasoner?: { provider_id: string; model_id: string };
     reasoning_chain?: any;
@@ -112,6 +124,7 @@ export default function RunWorkspace({
   const {
     options,
     setOptions,
+    ownerDefaults,
     uploadFile,
     sourceMode,
     setSourceMode,
@@ -229,7 +242,7 @@ export default function RunWorkspace({
           },
         };
   useEffect(() => {
-    if (!activeQuickSetup) return;
+    if (!activeQuickSetup || options.reasoning_harness) return;
     const c = new AbortController();
     setReasoningModels([]);
     api(
@@ -246,7 +259,7 @@ export default function RunWorkspace({
         if (!c.signal.aborted) setError((e as Error).message);
       });
     return () => c.abort();
-  }, [options.provider_id, activeQuickSetup]);
+  }, [options.provider_id, options.reasoning_harness, activeQuickSetup]);
   const requestRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const row = runs.find((r) => r.id === selectedRun) || runs[0];
   const run =
@@ -282,7 +295,16 @@ export default function RunWorkspace({
     setOptions((o) => ({ ...o, [key]: value }));
   }
   function sourcePatch(value: Partial<Source>) {
-    setOptions((o) => ({ ...o, source: { ...o.source, ...value } }));
+    setOptions((o) => ({
+      ...o,
+      source: {
+        ...o.source,
+        ...value,
+        ...(value.ref !== undefined && value.ref !== o.source.ref
+          ? { external: null, allow_external_audio: false }
+          : {}),
+      },
+    }));
   }
   const sourceInitialized = useRef(false);
   useEffect(() => {
@@ -336,6 +358,8 @@ export default function RunWorkspace({
       source: {
         ...o.source,
         kind,
+        external: null,
+        allow_external_audio: false,
         ref: sourceChoicesSaved[kind]?.ref || next?.id || "",
         label: sourceChoicesSaved[kind]?.label || next?.name || kind,
         start_seconds: 0,
@@ -374,33 +398,36 @@ export default function RunWorkspace({
       return;
     }
     setName("");
-    setOptions((o) => ({
-      ...o,
-      reasoning: id === "reason_sound",
-      generation:
-        id === "radio_sound" || id === "reason_sound"
-          ? "listening"
-          : id === "variation"
-            ? "audio"
-            : "off",
-      memory: "record_audio",
-      source:
-        id.startsWith("radio") && radios[0]
-          ? {
-              ...o.source,
-              kind: "radio",
-              ref: radios[0].id,
-              label: radios[0].name,
-            }
-          : o.source.kind === "cosmic" && id === "variation"
+    setOptions((old) => {
+      const o = changeToOwner(old, ownerDefaults);
+      return {
+        ...o,
+        reasoning: id === "reason_sound",
+        generation:
+          id === "radio_sound" || id === "reason_sound"
+            ? "listening"
+            : id === "variation"
+              ? "audio"
+              : "off",
+        memory: "record_audio",
+        source:
+          id.startsWith("radio") && radios[0]
             ? {
                 ...o.source,
-                kind: "library",
-                ref: library.items[0]?.key || "",
-                label: library.items[0]?.title || "Library",
+                kind: "radio",
+                ref: radios[0].id,
+                label: radios[0].name,
               }
-            : o.source,
-    }));
+            : o.source.kind === "cosmic" && id === "variation"
+              ? {
+                  ...o.source,
+                  kind: "library",
+                  ref: library.items[0]?.key || "",
+                  label: library.items[0]?.title || "Library",
+                }
+              : o.source,
+      };
+    });
   }
   async function start() {
     setBusy(true);
@@ -481,6 +508,62 @@ export default function RunWorkspace({
       setError((e as Error).message);
     }
   }
+  const harnesses = useHarnesses();
+  const [review, setReview] = useState("");
+  const activeSteps: Options[] =
+    target === "quick"
+      ? [options]
+      : target === "swarm"
+        ? program.agents.flatMap((a) => a.steps)
+        : target === "discovery"
+          ? []
+          : program.plan(target).steps;
+  const hasDirect = activeSteps.some((o) => directRoles(o).length);
+  const reviewKey = hasDirect
+    ? JSON.stringify([
+        target,
+        activeSteps,
+        target === "swarm"
+          ? program.agents
+          : target === "loop"
+            ? program.plan("loop")
+            : null,
+      ])
+    : "";
+  const directBlocked = activeSteps
+    .map((o) => {
+      if (!directRoles(o).length) return "";
+      if (directProblem(o)) return directProblem(o);
+      for (const pin of [o.reasoning_harness, o.decision_harness]) {
+        if (!pin) continue;
+        const error = budgetProblem(
+          harnesses?.allowances.find((a) => a.harness_id === pin.harness_id),
+        );
+        if (error) return error;
+      }
+      return "";
+    })
+    .find(Boolean);
+  async function startTarget() {
+    setReview("");
+
+    setBusy(true);
+    try {
+      await api("/api/owner/transport/resume", { body: {} });
+      await flushReasoning();
+      await (mode === "discovery"
+        ? discoveryRun.current?.()
+        : target === "swarm"
+          ? program.startSwarm()
+          : mode === "run"
+            ? start()
+            : program.start(mode));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const quickBlocked =
     target === "quick" &&
     (!options.source.ref
@@ -503,14 +586,15 @@ export default function RunWorkspace({
     ? "A run is in progress"
     : program.running
       ? "A chain, loop or Swarm is active"
-      : quickBlocked || programBlocked;
+      : quickBlocked || programBlocked || directBlocked;
   const runDisabled =
     busy ||
     program.busy ||
     !!running ||
     !!program.running ||
     !!quickBlocked ||
-    !!programBlocked;
+    !!programBlocked ||
+    !!directBlocked;
   const generatorRange = catalog.generators?.find(
     (g) => g.id === options.generation_model,
   );
@@ -597,6 +681,12 @@ export default function RunWorkspace({
                   Save preset
                 </button>
               </div>
+              {directRoles(options).length > 0 && (
+                <small>
+                  Saving a run preset includes the current source permissions.
+                  Snapshots omit them.
+                </small>
+              )}
               <fieldset disabled={busy} className="control-config">
                 <ApertureControl />
                 <EffectivePlanPreview options={options} />
@@ -759,6 +849,7 @@ export default function RunWorkspace({
                     </select>
                   </label>
                   <Toggle
+                    disabled={!!options.reasoning_harness}
                     label="Reasoning"
                     shared
                     checked={options.reasoning}
@@ -793,59 +884,62 @@ export default function RunWorkspace({
                     </select>
                   </label>
                 </div>
-                <fieldset
-                  className="control-reasoning-context"
-                  disabled={!options.reasoning}
-                >
-                  <legend>Reasoning context</legend>
-                  <div className="situated-contexts">
-                    <Toggle
-                      label="Sound evidence"
-                      checked={options.reasoning_sound ?? true}
-                      onChange={(value) => patch("reasoning_sound", value)}
-                    />
-                    <Toggle
-                      label="Memory context"
-                      checked={options.reasoning_context.includes("memory")}
-                      onChange={(value) =>
-                        patch(
-                          "reasoning_context",
-                          value
-                            ? options.reasoning_context.includes("web")
-                              ? "memory_web"
-                              : "memory"
-                            : options.reasoning_context.includes("web")
-                              ? "web"
-                              : "record",
-                        )
-                      }
-                    />
-                    <Toggle
-                      label="Web search"
-                      checked={options.reasoning_context.includes("web")}
-                      onChange={(value) =>
-                        patch(
-                          "reasoning_context",
-                          value
-                            ? options.reasoning_context.includes("memory")
-                              ? "memory_web"
-                              : "web"
-                            : options.reasoning_context.includes("memory")
-                              ? "memory"
-                              : "record",
-                        )
-                      }
-                    />
-                  </div>
-                  {options.reasoning &&
-                    options.provider_id === "local_structured" && (
-                      <small>
-                        Local inspection records the event without LLM
-                        decisions. Choose an enabled provider under Models &amp;
-                        run details for situated listening.
-                      </small>
-                    )}
-                </fieldset>
+                <RunRoles />
+                {!options.reasoning_harness && (
+                  <fieldset
+                    className="control-reasoning-context"
+                    disabled={!options.reasoning}
+                  >
+                    <legend>Reasoning context</legend>
+                    <div className="situated-contexts">
+                      <Toggle
+                        label="Sound evidence"
+                        checked={options.reasoning_sound ?? true}
+                        onChange={(value) => patch("reasoning_sound", value)}
+                      />
+                      <Toggle
+                        label="Memory context"
+                        checked={options.reasoning_context.includes("memory")}
+                        onChange={(value) =>
+                          patch(
+                            "reasoning_context",
+                            value
+                              ? options.reasoning_context.includes("web")
+                                ? "memory_web"
+                                : "memory"
+                              : options.reasoning_context.includes("web")
+                                ? "web"
+                                : "record",
+                          )
+                        }
+                      />
+                      <Toggle
+                        label="Web search"
+                        checked={options.reasoning_context.includes("web")}
+                        onChange={(value) =>
+                          patch(
+                            "reasoning_context",
+                            value
+                              ? options.reasoning_context.includes("memory")
+                                ? "memory_web"
+                                : "web"
+                              : options.reasoning_context.includes("memory")
+                                ? "memory"
+                                : "record",
+                          )
+                        }
+                      />
+                    </div>
+                    {options.reasoning &&
+                      options.provider_id === "local_structured" && (
+                        <small>
+                          Local inspection records the event without LLM
+                          decisions. Choose an enabled provider under Models
+                          &amp; run details for situated listening.
+                        </small>
+                      )}
+                  </fieldset>
+                )}
                 {options.generation !== "off" && (
                   <label className="control-direction">
                     Generation direction
@@ -861,18 +955,11 @@ export default function RunWorkspace({
                 <details className="control-details">
                   <summary>Models &amp; run details</summary>
                   <div className="control-grid">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={!!options.source.allow_external_audio}
-                        onChange={(e) =>
-                          sourcePatch({
-                            allow_external_audio: e.target.checked,
-                          })
-                        }
-                      />
-                      Permit cloud audio for this source and its re-listenings
-                    </label>
+                    <ExternalPermissions
+                      source={options.source}
+                      value={options.source}
+                      change={sourcePatch}
+                    />
                     <label>
                       Listening model
                       <select
@@ -945,7 +1032,7 @@ export default function RunWorkspace({
                         ))}
                       </select>
                     </label>
-                    {options.reasoning && (
+                    {options.reasoning && !options.reasoning_harness && (
                       <>
                         <label>
                           Reasoning provider
@@ -1233,6 +1320,14 @@ export default function RunWorkspace({
                             </small>
                           </article>
                         )}
+                        <StageSummary options={run.options} />
+                        {run.results.direct_inquiries?.map((item) => (
+                          <Operation
+                            operation={item.operation}
+                            key={item.operation}
+                            label={"Inquiry · " + item.effective_model}
+                          />
+                        ))}
                         {run.results.reasoning_answer && (
                           <article>
                             <h3>Reasoning</h3>
@@ -1477,6 +1572,33 @@ export default function RunWorkspace({
           {children(program.swarmSection)}
         </div>
       </div>
+      {review && review === reviewKey && !runDisabled && (
+        <ConfirmDialog
+          title={
+            "Start " +
+            targets.find(([id]) => id === target)?.[1] +
+            " with external text?"
+          }
+          confirm="Start with external text"
+          onCancel={() => setReview("")}
+          onConfirm={() => void startTarget()}
+        >
+          <p>
+            Each listed stage can submit questions, listening accounts, memory
+            and possible speech content. Providers may retain text and charge
+            quota. Admitted decisions may start more listening.
+          </p>
+          {target === "loop" && <p>{program.plan("loop").cycles} cycles</p>}
+          {target === "swarm" && (
+            <p>
+              {program.agents
+                .map((a) => a.name + " · " + a.cycles + " cycles")
+                .join(" / ")}
+            </p>
+          )}
+          <ReviewSteps steps={activeSteps} />
+        </ConfirmDialog>
+      )}
       <TransportToolbar
         status={
           <>
@@ -1495,7 +1617,13 @@ export default function RunWorkspace({
               !connectionError &&
               !error &&
               !notice &&
-              !running && <p className="source-detail">Ready</p>}
+              !running && (
+                <p className="source-detail">
+                  {hasDirect
+                    ? "External text · review before starting"
+                    : "Ready"}
+                </p>
+              )}
             {running && !program.running && (
               <button onClick={() => stopRun(running.id)}>
                 Stop after current action
@@ -1556,24 +1684,9 @@ export default function RunWorkspace({
           <button
             className="control-run-button"
             disabled={runDisabled}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await api("/api/owner/transport/resume", { body: {} });
-                await flushReasoning();
-                await (mode === "discovery"
-                  ? discoveryRun.current?.()
-                  : target === "swarm"
-                    ? program.startSwarm()
-                    : mode === "run"
-                      ? start()
-                      : program.start(mode));
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() =>
+              hasDirect ? setReview(reviewKey) : void startTarget()
+            }
           >
             {busy || program.busy ? "Preparing…" : "Run"}
           </button>

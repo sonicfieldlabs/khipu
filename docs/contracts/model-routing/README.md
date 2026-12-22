@@ -20,12 +20,52 @@ Each contract has three files:
   re-serializes it the same way and must produce the same bytes. That is the
   parity check.
 
-`RunRoleSelections` is the shape a run carries for all four roles; `decision`
-is deliberately separate from `reasoning`, and `enabled: null` on a role means
-"inherits the run default", never "on". `DecisionSettings.enabled` defaults to
-`false`: legacy disabled reasoning must not unexpectedly enable autonomous
-routing, and legacy enabled situated configurations keep their own
-compatibility path.
+`RunRoleSelections` is the reference contract for the four roles. The live
+request uses [RunOptions](../control/README.md). Decision routing and reasoning
+are independently enabled. In the reference contract, `enabled: null` inherits
+the run default. `DecisionSettings.enabled` defaults to `false`.
+
+## Harness identity and availability
+
+`GET /api/owner/models` adds a `harnesses` list to the existing version 1
+model federation response. A harness is the connection Khipu will use to reach
+a model. A provider can appear through more than one connection.
+
+| Harness ID | Transport | Current behavior |
+| --- | --- | --- |
+| `oida` | `oida_http` | Uses the configured Oída owner and its existing admission checks |
+| `codex` | `codex_app_server` | [One-window audio](../../codex-listening.md) when explicitly configured |
+| `antigravity` | `antigravity_acp` | [One-window Gemini audio](../../antigravity-listening.md) when explicitly configured |
+
+`enabled` reports registration and configuration. Oída's `available` reports
+whether its listening catalog answered. The direct entries have
+`available: null`. Reading the federation never launches a CLI. The operator can
+request fresh catalogs with `POST /api/owner/harnesses/codex/discover`
+or `POST /api/owner/harnesses/antigravity/discover`. The existing Oída
+provider catalogs still have their own probes. For
+example, a row for Oída's Codex provider belongs to `oida_http` and cannot
+enable `codex_app_server`.
+
+Direct discovery separates audio `models` from `text_models.reasoning`
+and `text_models.decision`. Select the complete `capability.target` and
+an advertised effort for each [direct text role](../../direct-reasoning.md).
+Text availability alone gives no evidence of audio support.
+
+Listening, reasoning and decision rows may include a `harness` object. Inspect
+`provider_available`, `authenticated`, `audio_input`, `text_input`,
+`locality`, `operations`, `qualification` and `verified` independently.
+Unknown facts stay null, with `unknown` for locality. The operation list
+describes supported roles such as transcription. The qualification label
+and verification flag retain the owner's scope. For example,
+`local_runtime_detected` says nothing about listening accuracy. A catalog
+read supplies no evidence that a model ran on a particular recording.
+
+An exact listening pin comes from the row's `harness.target`. The configured
+MOSS profiles `instruct` and `thinking` resolve at the owner and therefore
+have null targets. They remain usable through their existing selectors.
+For an exact pin select a registered deployment row. Inspect the actual
+pass receipts for execution evidence. A digest identifying a request
+cannot establish that the requested model heard it.
 
 ## Fine-tuned reasoner provenance
 

@@ -595,3 +595,22 @@ def test_a_circuit_marks_its_stations_and_soundings_and_reads_its_moves():
         dict(attention=dict(chains=[{**path, "circuit": None}]), library=library)
     )
     assert not any(n.get("circuit_station") for n in plain["nodes"])
+
+
+def test_direct_roles_show_reported_models_without_text_or_invented_evidence_edges():
+    info = dict(
+        requested=dict(harness_id="codex", provider_id="openai"),
+        effective_model="confirmed",
+        effort="medium",
+        operation="private-turn",
+        report="private-prose",
+    )
+    dec = dict(id="move", action="stop", direct=info, model_id="confirmed", provider_id="openai")
+    graph = observatory.project(
+        dict(attention=dict(chains=[dict(id="one", direct_inquiries=[info], decisions=[dec])]))
+    )
+    rows = [n for n in graph["nodes"] if n.get("harness_id") == "codex"]
+    assert len(rows) == 2 and all(
+        n["model"] == "confirmed" and n["effort"] == "medium" for n in rows
+    )
+    assert not graph["edges"] and "private-" not in str(graph)

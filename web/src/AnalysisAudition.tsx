@@ -1,3 +1,4 @@
+import { externalFor } from "./khipuSettings";
 import { usePrivateAction, usePrivateResult } from "./usePrivateRead";
 import { listen, audioUrl, type OnMemory, type Source } from "./analysisApi";
 import { useKhipu } from "./KhipuContext";
@@ -55,7 +56,7 @@ export function Audition({
               ? "preserve"
               : "do_not_preserve"),
           buffer_ttl_seconds: options.buffer_ttl_seconds,
-          allow_external_audio: !!settings.allow_external_audio,
+          ...externalFor({ kind: "library", ref: source.key }, settings),
           ...(parent
             ? {
                 declared_lineage: {

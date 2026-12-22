@@ -114,3 +114,20 @@ def test_routing_is_unavailable_without_oida(monkeypatch):
     response = http.get("/api/owner/routing/config")
     assert response.status_code == 503
     assert "not connected" in response.json()["detail"]
+
+
+def test_unbound_routing_cannot_inherit_external_settings(client, monkeypatch):
+    http, calls = client
+    monkeypatch.setitem(
+        globals(),
+        "stored_config",
+        lambda: dict(
+            provider_id="google",
+            enabled=True,
+            model_id="fixture",
+            allow_external_text=True,
+        ),
+    )
+    for path in ("decide", "jobs"):
+        assert http.post("/api/owner/routing/" + path, json={"request_id": "a"}).status_code == 403
+    assert all(path.endswith("/config") for _, path, _, _ in calls)

@@ -1,5 +1,8 @@
 export type Card = {
   akousma_id: string;
+  harness_id?: string;
+  provider_id?: string;
+  model_id?: string;
   created_at: string;
   summary: string;
   duration_seconds: number | null;

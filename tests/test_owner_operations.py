@@ -70,7 +70,10 @@ def test_owner_specific_stop_waits_for_settlement(owned, monkeypatch, kind):
         return {"jobs": [value]} if kind == "acoustic" else value
 
     monkeypatch.setattr("khipu.source_inputs._owner_request", owner)
-    assert http.post("/api/owner/" + submit, json={"request_id": identifier}).status_code in {
+    payload = {"request_id": identifier}
+    if kind == "routing":
+        payload["settings"] = {"enabled": True, "provider_id": "akouo"}
+    assert http.post("/api/owner/" + submit, json=payload).status_code in {
         200,
         202,
     }

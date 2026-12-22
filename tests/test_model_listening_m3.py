@@ -209,7 +209,14 @@ def test_four_pass_relistening_sequence(tmp_path):
     }
 
     runner, source, policy, heard = situated_fixture(tmp_path, relistening_cfg)
-    chain = runner.follow("akm_1", source)
+    initial = [
+        dict(
+            actual_audio_model={"provider_id": "oida_moss", "model_id": name},
+            usage={"input_tokens": 23},
+        )
+        for name in ["first", "second"]
+    ]
+    chain = runner.follow("akm_1", source, initial_provenance=initial)
 
     # 3 re-listenings executed (heard has 3 items)
     assert len(heard) == 3
@@ -233,7 +240,12 @@ def test_four_pass_relistening_sequence(tmp_path):
     assert manifest["source_interval"] == {"start_seconds": 0.0, "seconds": 15.0}
     assert len(manifest["passes"]) == 4
 
+    opening = manifest["passes"][0]
+    assert opening["actual"] is None and opening["usage"] is None
+    assert opening["owner_pass_provenance"] == initial
+    assert [m["model_id"] for m in opening["actual_models"]] == ["first", "second"]
     p1, p2, p3 = manifest["passes"][1:]
+    assert p1["actual"]["model_id"] == "moss-instruct" and p1["usage"]["output_tokens"] == 120
     assert p1["step_id"] == "step-1"
     assert p1["route"] == "deep"
     assert p1["record_ref"] == "akm_2"
@@ -446,8 +458,8 @@ def test_prepare_relistening_validates_steps():
         model_id="model-local-1",
     )
 
-    # Valid steps pass
-    valid_policy = {
+    # An external legacy row is never a local profile, even as a later step.
+    legacy_policy = {
         "relistening": {
             "enabled": True,
             "steps": [
@@ -456,6 +468,23 @@ def test_prepare_relistening_validates_steps():
             ],
         }
     }
+    with pytest.raises(HTTPException, match="explicit audio deployment"):
+        prepare_relistening(source, legacy_policy, controls)
+    valid_policy = {
+        "relistening": {
+            "enabled": True,
+            "steps": [
+                {"route_preset": mode, "audio_model": controls["models"][index]["audio_model"]}
+                for index, mode in enumerate(("deep", "signal"), start=1)
+            ],
+        }
+    }
+    source.allow_external_audio = True
+    from khipu.external_access import ExternalAccess
+
+    source.external = ExternalAccess(
+        kind=source.kind, ref=source.ref, speech=True, text=True, memory=True
+    )
     result = prepare_relistening(source, valid_policy, controls)
     assert result.model_id == "model-local-1"
 
@@ -506,6 +535,9 @@ def test_frozen_schema_hashes_m3():
         # selection; naming the added shape keeps the legacy hash honest.
         definitions.pop("DecisionSettings", None)
         definitions.pop("DecisionLimits", None)
+        # Optional exact harness pins are outside the frozen legacy shape.
+        definitions.pop("HarnessTarget", None)
+        definitions.pop("ExternalAccess", None)
         # Listening circuits (30 Oct 2026): a run may carry its station rules.
         definitions.pop("StationRules", None)
         # A circuit may name the score that set it (13 Nov 2026).
@@ -519,6 +551,12 @@ def test_frozen_schema_hashes_m3():
                 node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
+                "external",
+                "harness",
+                "reasoning_harness",
+                "decision_harness",
+                "reasoning_effort",
+                "decision_effort",
                 "allow_external_audio",
                 "explicit_passes",
                 "context_refs",

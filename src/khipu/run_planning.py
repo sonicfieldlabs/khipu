@@ -34,7 +34,19 @@ def project_preview(
     # route and would admit it now; it does not mean anyone qualified this
     # model for a named task, and it certainly does not mean it ran here.
     # Qualification and use belong to the register and to History.
-    catalogue_state = "available_in_runtime" if preflight_valid else "listed"
+    # A disabled transport can be refused before any owner catalog is read.
+    unverified_pin = source.harness is not None and not preflight_valid
+    catalogue_state = (
+        "available_in_runtime"
+        if preflight_valid
+        else ("unverified" if unverified_pin else "listed")
+    )
+    pins = {
+        pin.role: pin.model_dump()
+        for pin in (source.harness, options.reasoning_harness, options.decision_harness)
+        if pin is not None
+    }
+    listener = "cosmoaudition" if source.kind == "cosmic" else "oida"
     model_route = {
         "route_preset": source.route_preset,
         "listening_mode": source.listening_mode,
@@ -42,10 +54,10 @@ def project_preview(
         "audio_model": source.audio_model.model_dump()
         if getattr(source, "audio_model", None)
         else None,
-        "deployment_owner": "cosmoaudition" if source.kind == "cosmic" else "oida",
+        "deployment_owner": source.harness.harness_id if source.harness else listener,
         "catalogue_state": catalogue_state,
         "states": {
-            "listed": True,
+            "listed": None if unverified_pin else True,
             "available_in_runtime": preflight_valid,
             "qualified_for_task": None,
             "used_in_case": None,
@@ -185,6 +197,9 @@ def project_preview(
         "source_window": source_window,
         "aperture": aperture_data,
         "model_route": model_route,
+        **({"harnesses": pins} if pins else {}),
+        **({"reasoning_effort": options.reasoning_effort} if options.reasoning_effort else {}),
+        **({"decision_effort": options.decision_effort} if options.decision_effort else {}),
         "effective_retention": effective_retention,
         "reasoning": reasoning_plan,
         "generation": generation_plan,

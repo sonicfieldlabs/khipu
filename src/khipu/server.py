@@ -250,6 +250,9 @@ def create_app(
 
         owner_urls = checked_origins(owner_urls)
         app.state.disclosure_origins = owner_urls
+        from .harness_runtime import mount as mount_harnesses
+
+        mount_harnesses(app, workspace_context, workspace_registry)
         from .owner_binding import configure as configure_owner_binding
 
         configure_owner_binding(owner_urls, workspace_context)
@@ -285,6 +288,7 @@ def create_app(
             listener.execute_selection,
             request=situated_request,
         )
+        situated.direct_text = app.state.direct_text
         listener.after_listen = situated.after_listen
         listener.situated = situated
         from .control import build_router as control_router
@@ -456,7 +460,7 @@ def create_app(
         app.include_router(khipu_routing_router(owner_urls, situated))
         from .federation import build_router as federation_router
 
-        app.include_router(federation_router(owner_urls))
+        app.include_router(federation_router(owner_urls, app.state.harness_runtime))
         from .generation import build_router as generation_router
 
         app.include_router(generation_router(owner_urls))

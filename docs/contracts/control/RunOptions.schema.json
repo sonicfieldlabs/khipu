@@ -355,6 +355,56 @@
       "title": "DeclaredRelation",
       "type": "object"
     },
+    "ExternalAccess": {
+      "additionalProperties": false,
+      "description": "Additional grants for one source. Raw audio still needs its own source switch.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "file",
+            "radio",
+            "microphone",
+            "library",
+            "simulated",
+            "cosmic"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "memory": {
+          "default": false,
+          "title": "Memory",
+          "type": "boolean"
+        },
+        "ref": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        },
+        "speech": {
+          "default": false,
+          "title": "Speech",
+          "type": "boolean"
+        },
+        "text": {
+          "default": false,
+          "title": "Text",
+          "type": "boolean"
+        },
+        "web": {
+          "default": false,
+          "title": "Web",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "ExternalAccess",
+      "type": "object"
+    },
     "FolderSweep": {
       "additionalProperties": false,
       "properties": {
@@ -389,6 +439,66 @@
         "membership"
       ],
       "title": "FolderSweep",
+      "type": "object"
+    },
+    "HarnessTarget": {
+      "additionalProperties": false,
+      "description": "Exact requested execution identity. No credentials, endpoints or readiness claims.",
+      "properties": {
+        "deployment_id": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "title": "Deployment Id",
+          "type": "string"
+        },
+        "harness_id": {
+          "enum": [
+            "oida",
+            "codex",
+            "antigravity"
+          ],
+          "title": "Harness Id",
+          "type": "string"
+        },
+        "model_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "provider_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "listening",
+            "reasoning",
+            "decision"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "transport": {
+          "enum": [
+            "oida_http",
+            "codex_app_server",
+            "antigravity_acp"
+          ],
+          "title": "Transport",
+          "type": "string"
+        }
+      },
+      "required": [
+        "harness_id",
+        "transport",
+        "role",
+        "provider_id",
+        "model_id",
+        "deployment_id"
+      ],
+      "title": "HarnessTarget",
       "type": "object"
     },
     "Retention": {
@@ -569,6 +679,17 @@
           "default": null,
           "title": "Explicit Passes"
         },
+        "external": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExternalAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "focus_question": {
           "anyOf": [
             {
@@ -586,6 +707,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/FolderSweep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HarnessTarget"
             },
             {
               "type": "null"
@@ -1030,6 +1162,30 @@
       ],
       "default": null
     },
+    "decision_effort": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decision Effort"
+    },
+    "decision_harness": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HarnessTarget"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "direction": {
       "default": "",
       "maxLength": 10000,
@@ -1218,6 +1374,30 @@
       ],
       "title": "Reasoning Context",
       "type": "string"
+    },
+    "reasoning_effort": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reasoning Effort"
+    },
+    "reasoning_harness": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HarnessTarget"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "reasoning_sound": {
       "default": true,

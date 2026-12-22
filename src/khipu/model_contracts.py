@@ -177,6 +177,83 @@ DECISION_CONTEXT_CONTRACT = "telar/decision-routing/context/v1"
 DECISION_PROPOSAL_CONTRACT = "telar/decision-routing/proposal/v1"
 MODEL_FEDERATION_CONTRACT = "telar/model-federation/v1"
 
+# Transport is part of a pin. Oída can itself offer an external provider
+# (including a host CLI), distinct from a Khipu-owned connection to that provider.
+HarnessId = Literal["oida", "codex", "antigravity"]
+HarnessRole = Literal["listening", "reasoning", "decision"]
+HarnessTransport = Literal["oida_http", "codex_app_server", "antigravity_acp"]
+HARNESS_TRANSPORTS: dict[HarnessId, HarnessTransport] = {
+    "oida": "oida_http",
+    "codex": "codex_app_server",
+    "antigravity": "antigravity_acp",
+}
+
+
+class HarnessBinding(Contract):
+    model_config = ConfigDict(frozen=True)
+    harness_id: HarnessId
+    transport: HarnessTransport
+
+    @model_validator(mode="after")
+    def matched_transport(self):
+        if self.transport != HARNESS_TRANSPORTS[self.harness_id]:
+            raise ValueError("Transport does not match the selected harness")
+        return self
+
+
+class HarnessTarget(HarnessBinding):
+    """Exact requested execution identity. No credentials, endpoints or readiness claims."""
+
+    role: HarnessRole
+    provider_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
+    model_id: str = Field(min_length=1, max_length=256, pattern=r"^\S+$")
+    deployment_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+
+    @model_validator(mode="after")
+    def matched_provider(self):
+        direct = {"codex": "openai", "antigravity": "google"}
+        if self.provider_id != direct.get(self.harness_id, self.provider_id):
+            raise ValueError("Provider does not match the direct harness")
+        return self
+
+    def audio_selector(self) -> AudioModel:
+        if self.role != "listening" or self.harness_id != "oida":
+            raise ValueError("Only an Oída listening target has an owner audio selector")
+        return AudioModel(
+            provider_id=self.provider_id, model_id=self.model_id, deployment_id=self.deployment_id
+        )
+
+
+class HarnessStatus(HarnessBinding):
+    """Registration and observed transport availability are independent."""
+
+    enabled: bool
+    available: bool | None = None
+
+
+class HarnessCapability(HarnessBinding):
+    """Role-specific facts from a single owner read. Unknown facts stay null."""
+
+    role: HarnessRole
+    target: HarnessTarget | None = None
+    provider_available: bool | None = None
+    authenticated: bool | None = None
+    audio_input: bool | None = None
+    text_input: bool | None = None
+    locality: Literal["local", "external", "unknown"] = "unknown"
+    operations: list[str] | None = None
+    qualification: str | None = None
+    verified: bool | None = None
+
+    @model_validator(mode="after")
+    def matched_target(self):
+        if self.target and (self.target.harness_id, self.target.role) != (
+            self.harness_id,
+            self.role,
+        ):
+            raise ValueError("Capability target does not match its harness and role")
+        return self
+
 
 class RoleSelection(Contract):
     """One role's explicit selection. ``None`` fields inherit the run default.
@@ -498,6 +575,7 @@ def selection_identity(
     listening_mode,
     model_id=None,
     audio_model=None,
+    harness=None,
     specialist_tasks=(),
     specialist_deployments=None,
     speech_vad=None,
@@ -550,7 +628,9 @@ def selection_identity(
         "start_seconds": start_seconds,
         "seconds": seconds,
     }
-    # Named only when set, so every identity computed before pass limits existed keeps its digest.
+    # Name additions only when set so earlier identities retain their digests.
+    if harness is not None:
+        identity["harness"] = HarnessTarget.model_validate(harness).model_dump(mode="json")
     if max_new_tokens is not None:
         identity["max_new_tokens"] = max_new_tokens
     if thinking_budget is not None:
@@ -567,7 +647,18 @@ class FederatedModelRow(Contract):
     id: str = Field(min_length=1, max_length=255)
     label: str = Field(min_length=1, max_length=255)
     kind: Literal["model", "tool", "engine", "provider", "space"]
-    deployment: AudioModel | None = None
+    harness: HarnessCapability | None = None
+    provider_id: str | None = None
+    model_id: str | None = None
+    task_id: str | None = None
+    deployment_id: str | None = None
+    space_id: str | None = None
+    deployment: AudioModel | dict | None = None
+    capability: dict | None = None
+    capabilities: list[str] | None = None
+    catalog_check: dict | None = None
+    installed: bool | None = None
+    discovered: bool | None = None
     available: bool
     loaded: bool | None = None
     qualification: str | None = None
@@ -579,6 +670,17 @@ class FederatedModelRow(Contract):
 
     @model_validator(mode="after")
     def truthful(self):
+        if self.harness and self.harness.role not in self.roles:
+            raise ValueError("Harness role is absent from the model row")
+        if isinstance(self.deployment, dict) and self.kind != "space":
+            self.deployment = AudioModel.model_validate(self.deployment)
+        if self.harness and (target := self.harness.target):
+            if (
+                target.role == "listening"
+                and self.owner == "oida"
+                and target.audio_selector() != self.deployment
+            ):
+                raise ValueError("Harness target and listening deployment disagree")
         if self.catalog_status == "unavailable" and self.available:
             raise ValueError("An unavailable catalog source cannot offer an available row")
         return self
@@ -589,5 +691,8 @@ class FederatedCatalog(Contract):
 
     contract: Literal[MODEL_FEDERATION_CONTRACT] = MODEL_FEDERATION_CONTRACT
     observed_at: str
-    sources: dict[str, str] = Field(max_length=8)
-    rows: list[FederatedModelRow] = Field(max_length=256)
+    sources: dict[str, str] = Field(max_length=48)
+    rows: list[FederatedModelRow] = Field(max_length=4096)
+    harnesses: list[HarnessStatus] = Field(default_factory=list, max_length=3)
+    catalogs: dict = Field(default_factory=dict)
+    read_metrics: dict = Field(default_factory=dict)

@@ -43,6 +43,16 @@ async def checked(value, scope, origins):
         if scope["path"] == "/api/owner/monitoring/state":
             return _partial_monitor(value)
         raise
+    if refs := scope.get("state", {}).get("text_records"):
+        from .direct_text import ensure_current as check_accounts
+
+        await asyncio.to_thread(check_accounts, origins, refs)
+    if records := scope.get("state", {}).get("direct_records"):
+        from starlette.requests import Request
+
+        from .direct_memory import ensure_current, reader
+
+        await asyncio.to_thread(ensure_current, reader(Request(scope)), origins, records)
     if scope["path"] == "/api/owner/monitoring/state" and not value.get("disclosure"):
         return {
             **value,

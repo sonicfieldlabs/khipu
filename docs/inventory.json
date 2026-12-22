@@ -1,6 +1,6 @@
 {
   "contract": "centaur/inventory/v1",
-  "generated_at": "2026-12-12T15:57:54.592815+00:00",
+  "generated_at": "2026-12-22T18:47:05.254585+00:00",
   "generated_by": "scripts/generate_inventory.py",
   "note": "Regenerated from the app's own route registration, not from a previous count. An HTTP route, a listening route and an argumentative stage in the paper are three different things and are never summed together.",
   "http": {
@@ -142,15 +142,15 @@
           "oida": "http://127.0.0.1:8865"
         }
       },
-      "total_path_method_pairs": 410,
+      "total_path_method_pairs": 420,
       "by_method": {
         "DELETE": 6,
-        "GET": 221,
+        "GET": 224,
         "PATCH": 1,
-        "POST": 163,
+        "POST": 170,
         "PUT": 19
       },
-      "distinct_paths": 376,
+      "distinct_paths": 386,
       "routes": [
         {
           "path": "/",
@@ -835,6 +835,46 @@
         {
           "path": "/api/owner/generation/spectral/{action}",
           "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/antigravity/discover",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/antigravity/listen",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/codex/discover",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/codex/listen",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/inquire",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/jobs/{operation}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/harnesses/jobs/{operation}/answer",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/harnesses/jobs/{operation}/cancel",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/synthesize",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/harnesses/usage",
+          "method": "GET"
         },
         {
           "path": "/api/owner/history",
@@ -1798,7 +1838,7 @@
   "listening": {
     "akouo": {
       "source": "akouo/skills/",
-      "observed_at": "2026-12-12T15:57:55.269355+00:00",
+      "observed_at": "2026-12-22T18:47:05.914211+00:00",
       "scope": "External owner catalogue observation; not a Khipu source-tree invariant",
       "skill_directories": 19,
       "listening_modes": 17,

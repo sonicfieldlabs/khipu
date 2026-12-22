@@ -2,10 +2,11 @@
 
 One file, `sources.json` beside this module, is read by both instruments. Each source carries
 the reading of its terms (when, which pages, what they allow), its state, and, once surveyed, a
-measured profile of how it sounds. Five uses are kept apart, because terms treat them
+measured profile of how it sounds. Six uses are kept apart, because terms treat them
 differently:
 
 - ``analysis``: a temporary window captured and heard on this computer;
+- ``external_processing``: sending audio or derived evidence outside the station;
 - ``text_publication``: the accounts of that window published as text (a log of sessions);
 - ``temporary_recording``: a captured window kept for a while to be heard again (a lease);
 - ``live_listening``: the source's own stream offered to a reader (a player, or only a link);
@@ -31,7 +32,7 @@ CONTRACT = "khipu/sources/v3"
 HTTP = r"^https?://[^\s]+$"
 HTTPS = r"^https://[^\s]+$"
 DATE = r"^\d{4}-\d{2}-\d{2}$"
-Use = Literal["analysis", "text_publication", "temporary_recording"]
+Use = Literal["external_processing", "analysis", "text_publication", "temporary_recording"]
 
 
 class Closed(BaseModel):
@@ -55,6 +56,9 @@ class Place(Closed):
 
 
 class Uses(Closed):
+    external_processing: Literal["allowed", "ask"] = Field(
+        default="ask", exclude_if=lambda value: value == "ask"
+    )
     analysis: Literal["allowed", "ask"]
     text_publication: Literal["allowed", "ask"]
     temporary_recording: Literal["allowed", "ask"]
@@ -208,6 +212,8 @@ def find(source_id: str, registry: Registry | None = None) -> Source | None:
 
 def allowed(source: Source, use: Use) -> tuple[bool, str]:
     """Whether the terms allow ``use``, and the reason in one sentence."""
+    if use == "external_processing" and (source.state != "admitted" or not source.rights):
+        return False, f"{source.name}: no external processing permission."
     if use == "analysis" and source.state == "unchecked":
         return (
             True,

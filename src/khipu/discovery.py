@@ -459,6 +459,11 @@ class DiscoveryService:
                 ]
             )
         if o["provider_id"] != "local_structured":
+            from .external_access import remote_text, text_locality
+
+            locality = text_locality(o["provider_id"], lambda path: self.call("oida", path))
+            if remote_text(o["provider_id"], o.get("model_id"), locality):
+                raise HTTPException(403, "Discovery has no external evidence grant")
             # Provider settings decide whether the requested model is enabled.
             self.admit(run, "discovery planning")
             plan = self.call(

@@ -1,3 +1,4 @@
+import { RunRoles } from "./DirectRoles";
 import { useEffect, useMemo, useState } from "react";
 import { useKhipu } from "./KhipuContext";
 import { useKhipuFeed } from "./useKhipuFeed";
@@ -156,6 +157,7 @@ export function ModelsPanel({
         {syncStatus && <small role="status">{syncStatus}</small>}
       </div>
 
+      <RunRoles settings />
       <fieldset className="control-grid model-role-grid">
         <legend className="sr-only">Role selections and shared defaults</legend>
         <ModelRoleSelect
@@ -194,64 +196,70 @@ export function ModelsPanel({
             })),
           ]}
         />
-        <ModelRoleSelect
-          label="Router · decision core"
-          value={options.decision?.provider_id ?? "rules"}
-          onChange={(provider_id) =>
-            setOptions((o) => ({
-              ...o,
-              decision: {
-                ...o.decision,
-                provider_id,
-                model_id: provider_id === "typesafe" ? "jev-1.13.0" : null,
-              },
-            }))
-          }
-          disabled={!routerOptions.length}
-          detail={
-            <small>
-              {options.decision?.enabled
-                ? "Selected for new runs. Disclosure, fallback and limits are in Routing."
-                : "Routing is off. Select a provider here, then enable it in Routing."}
-            </small>
-          }
-          options={routerOptions.map((p) => ({
-            value: p.id,
-            label: `${p.name}${p.available ? "" : " · unavailable"}`,
-            disabled: !p.available,
-            title: p.detail,
-          }))}
-        />
-        <ModelRoleSelect
-          label="Reasoning · provider"
-          value={options.provider_id}
-          onChange={(value) =>
-            setOptions((o: Options) => ({
-              ...o,
-              provider_id: value,
-              model_id: null,
-            }))
-          }
-          options={catalog.providers.map((p) => ({
-            value: p.id,
-            label:
-              p.id === "local_structured"
-                ? "No LLM · local inspection"
-                : `${p.name}${p.enabled ? "" : " · disabled"}`,
-            title: p.detail,
-          }))}
-        />
-        <ModelRoleSelect
-          label="Reasoning · model"
-          value={options.model_id || ""}
-          onChange={(value) =>
-            setOptions((o: Options) => ({ ...o, model_id: value || null }))
-          }
-          options={[
-            { value: "", label: "Provider default" },
-            ...reasoningModels.map((m) => ({ value: m.id, label: m.name })),
-          ]}
-        />
+        {!options.decision_harness && (
+          <ModelRoleSelect
+            label="Router · decision core"
+            value={options.decision?.provider_id ?? "rules"}
+            onChange={(provider_id) =>
+              setOptions((o) => ({
+                ...o,
+                decision: {
+                  ...o.decision,
+                  provider_id,
+                  model_id: provider_id === "typesafe" ? "jev-1.13.0" : null,
+                },
+              }))
+            }
+            disabled={!routerOptions.length}
+            detail={
+              <small>
+                {options.decision?.enabled
+                  ? "Selected for new runs. Disclosure, fallback and limits are in Routing."
+                  : "Routing is off. Select a provider here, then enable it in Routing."}
+              </small>
+            }
+            options={routerOptions.map((p) => ({
+              value: p.id,
+              label: `${p.name}${p.available ? "" : " · unavailable"}`,
+              disabled: !p.available,
+              title: p.detail,
+            }))}
+          />
+        )}
+        {!options.reasoning_harness && (
+          <>
+            <ModelRoleSelect
+              label="Reasoning · provider"
+              value={options.provider_id}
+              onChange={(value) =>
+                setOptions((o: Options) => ({
+                  ...o,
+                  provider_id: value,
+                  model_id: null,
+                }))
+              }
+              options={catalog.providers.map((p) => ({
+                value: p.id,
+                label:
+                  p.id === "local_structured"
+                    ? "No LLM · local inspection"
+                    : `${p.name}${p.enabled ? "" : " · disabled"}`,
+                title: p.detail,
+              }))}
+            />
+            <ModelRoleSelect
+              label="Reasoning · model"
+              value={options.model_id || ""}
+              onChange={(value) =>
+                setOptions((o: Options) => ({ ...o, model_id: value || null }))
+              }
+              options={[
+                { value: "", label: "Provider default" },
+                ...reasoningModels.map((m) => ({ value: m.id, label: m.name })),
+              ]}
+            />
+          </>
+        )}
         <ModelRoleSelect
           label="Sounding · generator"
           value={options.generation_model}

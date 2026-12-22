@@ -1,3 +1,4 @@
+import { HarnessHistory } from "./HarnessHistory";
 import { QueuePanel } from "./QueuePanel";
 import { useEffect, useState } from "react";
 import { PRIVATE_LEASE_MS } from "./privateRead";
@@ -7,6 +8,7 @@ import {
   monitorSnapshot,
   sectionsWithheld,
 } from "./MonitorDisclosure";
+import { harnessName } from "./ListeningAccounts";
 import { MonitoringEvidence } from "./MonitoringEvidence";
 import { SwarmMonitor } from "./SwarmMonitor";
 import { scoped } from "./api";
@@ -760,6 +762,7 @@ export function MonitoringPanel() {
 
           <section className="monitor-block" aria-labelledby="activity-title">
             <h3 id="activity-title">Model activity</h3>
+            {!paused && <HarnessHistory />}
             <div className="monitoring-metrics">
               <div>
                 <small>Active runs / paths</small>
@@ -809,7 +812,23 @@ export function MonitoringPanel() {
                     <tr key={activity.id}>
                       <td className="mono break">{activity.id}</td>
                       <td>
+                        {activity.harness_id && (
+                          <small>
+                            {harnessName(activity.harness_id)} ·{" "}
+                            {activity.status}
+                          </small>
+                        )}
                         {activity.provider} · {activity.model || "no model"}
+                        {activity.harness_id && activity.record_id && (
+                          <a
+                            href={
+                              "/history?record=" +
+                              encodeURIComponent(activity.record_id)
+                            }
+                          >
+                            Open record
+                          </a>
+                        )}
                       </td>
                       <td>{activity.basis}</td>
                       <td>{activity.latency_ms ?? "—"} ms</td>

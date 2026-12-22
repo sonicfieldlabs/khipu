@@ -107,6 +107,8 @@ def harness(tmp_path):
             return {"record": record}
         if path == "/workspace/library":
             return {"items": copy.deepcopy(library)}
+        if path == "/reasoning/workspace/options":
+            return {"providers": [{"id": "ollama", "locality": "local"}]}
         if path == "/listening/options":
             return {"models": [{"id": "instruct", "available": True}]}
         if path.endswith("/plan"):

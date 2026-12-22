@@ -1,0 +1,132 @@
+@layer views {
+  .h-band {
+    min-width: 0;
+    padding-block: 14px;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+    grid-column: 1 / -1;
+    container-type: inline-size;
+  }
+  .h-band h3,
+  .h-band h4 {
+    margin: 0 0 8px;
+  }
+  .h-band p {
+    margin: 6px 0 10px;
+    max-width: 76ch;
+  }
+  .h-band summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 550;
+    padding-block: 6px;
+  }
+  .h-line,
+  .h-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding-block: 9px;
+  }
+  .h-line {
+    justify-content: space-between;
+  }
+  .h-line + .h-line {
+    border-top: 1px solid var(--line);
+  }
+  .h-line > div {
+    flex: 1 1 21rem;
+    min-width: 0;
+  }
+  .h-actions {
+    justify-content: flex-start;
+  }
+  .h-balance,
+  .h-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    margin-top: 4px;
+    font: 12px/1.55 var(--mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .h-select,
+  .h-columns {
+    display: grid;
+    gap: 10px 16px;
+    align-items: start;
+    margin-block: 10px;
+    min-width: 0;
+  }
+  .h-select {
+    grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
+  }
+  .h-columns {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+  .h-select > :only-child,
+  .h-select .h-meta {
+    grid-column: 1 / -1;
+  }
+  .h-band label,
+  .h-select label {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+  }
+  .h-band label.h-check {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 9px;
+    margin-block: 12px;
+  }
+  .h-band input[type="checkbox"] {
+    flex: none;
+    margin-top: 2px;
+  }
+  .h-band :is(button, select, input, textarea),
+  .h-select select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .h-band fieldset {
+    min-inline-size: 0;
+  }
+  .h-band :is(textarea, select, input:not([type="checkbox"])),
+  .h-select select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .h-band button {
+    white-space: normal;
+  }
+  .h-band .h-warning,
+  .h-warning {
+    color: var(--warn);
+  }
+  .h-band [role="alert"] {
+    color: var(--bad);
+  }
+  .h-band .h-result {
+    border-inline-start: 2px solid var(--accent);
+    padding-inline-start: 12px;
+    margin-block: 12px;
+  }
+  .h-band .h-result ul {
+    padding-inline-start: 18px;
+  }
+  @container (max-width: 29rem) {
+    .h-select {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .h-line > div {
+      flex-basis: 100%;
+    }
+    .h-band :is(button, select) {
+      min-height: 40px;
+    }
+  }
+}

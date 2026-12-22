@@ -1,3 +1,4 @@
+import { Operation } from "./HarnessHistory";
 import { openStackSection } from "./stackSections";
 import { CircuitPath } from "./CircuitPanel";
 import { useEffect, useState } from "react";
@@ -11,6 +12,8 @@ import {
 } from "./AttentionControls";
 import { StatusChip } from "./ui";
 export type ReasoningChain = {
+  direct_settings?: unknown;
+  direct_inquiries?: { operation: string; effective_model: string }[];
   id: string;
   status: string;
   origin: string;
@@ -54,6 +57,7 @@ export type ReasoningChain = {
       perception_category?: string;
       requested?: any;
       actual?: any;
+      actual_models?: Array<{ model_id: string; provider_id?: string } | null>;
       route: string;
       modality: string;
       context_policy: string;
@@ -148,6 +152,23 @@ export function ReasoningPath({
         {chain.budget &&
           ` · ${chain.budget.operations_used}/${chain.budget.limits.max_operations} operations · ${chain.budget.elapsed_seconds}s`}
       </p>
+      {chain.direct_inquiries?.map((item) => (
+        <Operation
+          key={item.operation}
+          operation={item.operation}
+          label={"Inquiry · " + item.effective_model}
+        />
+      ))}
+      {chain.decisions?.map(
+        (d) =>
+          d.direct?.operation && (
+            <Operation
+              key={d.direct.operation}
+              operation={d.direct.operation}
+              label={"Decision · " + d.direct.effective_model}
+            />
+          ),
+      )}
       {chain.parent_id && (
         <small className="source-detail">
           Parent execution:{" "}
@@ -205,15 +226,31 @@ export function ReasoningPath({
                           </span>
                         </div>
                         <p className="pass-model">
-                          Model:{" "}
-                          <strong>
-                            {p.actual?.model_id ||
-                              p.requested?.model_id ||
-                              "unspecified"}
-                          </strong>
-                          {p.actual?.provider_id
-                            ? ` (${p.actual.provider_id})`
-                            : ""}
+                          {p.actual_models?.length ? (
+                            p.actual_models.map((model, i) => (
+                              <span key={i}>
+                                {i > 0 && " · "}
+                                <strong>
+                                  {model?.model_id?.split("/").pop() ||
+                                    "Model unconfirmed"}
+                                </strong>
+                                {model?.provider_id &&
+                                  " (" + model.provider_id + ")"}
+                              </span>
+                            ))
+                          ) : p.actual?.model_id ? (
+                            <strong>
+                              {p.actual.model_id}
+                              {p.actual.provider_id &&
+                                " (" + p.actual.provider_id + ")"}
+                            </strong>
+                          ) : (
+                            <>
+                              Model unconfirmed
+                              {p.requested?.model_id &&
+                                " · requested " + p.requested.model_id}
+                            </>
+                          )}
                         </p>
                         <p className="mono break">
                           Record: {record(p.record_ref)}
@@ -510,7 +547,15 @@ export function ReasoningPath({
                 </button>
               </>
             )}
-            <button disabled={pending} onClick={() => intervene("fork")}>
+            <button
+              disabled={pending || !!chain.direct_settings}
+              title={
+                chain.direct_settings
+                  ? "Start a fresh authorized run for direct models"
+                  : undefined
+              }
+              onClick={() => intervene("fork")}
+            >
               Fork path
             </button>
             <button disabled={pending} onClick={() => intervene("landmark")}>

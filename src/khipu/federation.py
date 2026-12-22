@@ -10,6 +10,7 @@ installed and used are separate facts).
 """
 
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextvars import copy_context
 from datetime import UTC, datetime
@@ -18,6 +19,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter
 
 from .generator_selection import reason
+from .harnesses import OIDA, harness_statuses
 from .model_contracts import MODEL_FEDERATION_CONTRACT
 from .owners import checked_origin
 from .source_inputs import owner_request
@@ -32,10 +34,29 @@ def _now() -> str:
 
 def _listening_rows(catalog):
     rows = []
+    deployments = Counter(
+        selector.get("deployment_id")
+        for model in catalog.get("models") or []
+        if isinstance(model, dict)
+        and isinstance(selector := model.get("audio_model"), dict)
+        and isinstance(selector.get("deployment_id"), str)
+    )
     for model in catalog.get("models") or []:
         if not isinstance(model, dict) or not model.get("id"):
             continue
         deployment = model.get("audio_model") or None
+        problem = None
+        try:
+            offer = OIDA.describe("listening", model)
+            if deployment and deployments[deployment["deployment_id"]] != 1:
+                problem = "Ambiguous listening deployment"
+            elif deployment:
+                problem = OIDA.unavailable(model, offer)
+        except ValueError:
+            # One malformed deployment must not hide all other listeners.
+            offer = None
+            deployment = None
+            problem = "Invalid listening capability or deployment identity"
         rows.append(
             dict(
                 owner="oida",
@@ -44,11 +65,13 @@ def _listening_rows(catalog):
                 label=str(model.get("name") or model.get("id") or "model")[:255],
                 kind="model",
                 deployment=deployment if isinstance(deployment, dict) else None,
-                available=bool(model.get("available")),
+                harness=offer.model_dump() if offer else None,
+                locality=offer.locality if offer else "unknown",
+                available=bool(model.get("available")) and not problem,
                 capability=model.get("capability"),
                 loaded=bool(model.get("loaded")) if model.get("loaded") is not None else None,
                 qualification=model.get("qualification_level"),
-                unavailable_reason=model.get("unavailable_reason"),
+                unavailable_reason=problem or model.get("unavailable_reason"),
                 detail=model.get("description"),
                 size_gb=model.get("size_gb"),
                 catalog_status="ok",
@@ -124,6 +147,7 @@ def _reasoning_rows(providers, models_by_provider):
                 label=str(provider.get("name") or provider["id"])[:255],
                 kind="provider",
                 provider_id=provider["id"],
+                harness=OIDA.describe("reasoning", provider, provider=provider).model_dump(),
                 available=available,
                 locality=provider.get("locality"),
                 unavailable_reason=provider.get("detail") if not available else None,
@@ -144,7 +168,7 @@ def _reasoning_rows(providers, models_by_provider):
             model_ready = (
                 available
                 and supports_text
-                and bool(metadata.get("available") or metadata.get("discovered"))
+                and metadata.get("available", metadata.get("discovered")) is True
             )
             rows.append(
                 dict(
@@ -153,6 +177,7 @@ def _reasoning_rows(providers, models_by_provider):
                     id=(str(provider["id"]) + ":" + str(model["id"]))[:255],
                     model_id=model["id"],
                     provider_id=provider["id"],
+                    harness=OIDA.describe("reasoning", model, provider=provider).model_dump(),
                     label=str(model.get("name") or model["id"])[:255],
                     kind="model",
                     available=model_ready,
@@ -332,6 +357,7 @@ def federated_catalog(origins: dict[str, str]) -> dict:
                         roles=["decision"],
                         id="routing:" + provider["id"],
                         provider_id=provider["id"],
+                        harness=OIDA.describe("decision", provider, provider=provider).model_dump(),
                         label=provider["name"],
                         kind="provider",
                         available=bool(provider.get("enabled") and provider.get("available")),
@@ -407,7 +433,7 @@ def federated_catalog(origins: dict[str, str]) -> dict:
             for row in rows:
                 provider_id = row.get("provider_id")
                 state = sources.get("oida_models:" + str(provider_id), "ok")
-                if row.get("owner") == "oida" and state != "ok":
+                if row.get("roles") == ["reasoning"] and state != "ok":
                     row.update(
                         available=False,
                         catalog_status="unavailable",
@@ -498,6 +524,10 @@ def federated_catalog(origins: dict[str, str]) -> dict:
         }
     return {
         "catalogs": catalogs,
+        "harnesses": harness_statuses(
+            oida_configured=bool(origins.get("oida")),
+            oida_answered="listening" in catalogs,
+        ),
         "contract": MODEL_FEDERATION_CONTRACT,
         "observed_at": _now(),
         "sources": sources,
@@ -513,7 +543,7 @@ def _safe_call(origins, owner, path, *, timeout=45, response_limit=2 * 1024 * 10
     return owner_request(origins[owner], path, timeout=timeout, response_limit=response_limit)
 
 
-def build_router(origins):
+def build_router(origins, harness_runtime=None):
     origins = {
         k: checked_origin(v) for k, v in origins.items() if k in {"oida", "germ", "akousmata"}
     }
@@ -521,6 +551,11 @@ def build_router(origins):
 
     @router.get("/models")
     def models():
-        return federated_catalog(origins)
+        result = federated_catalog(origins)
+        if harness_runtime:
+            for entry in result["harnesses"]:
+                if entry["harness_id"] in harness_runtime.workers:
+                    entry["enabled"] = True
+        return result
 
     return router

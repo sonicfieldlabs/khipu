@@ -1,7 +1,13 @@
+import { Operation } from "./HarnessHistory";
+import { roleLabel } from "./harness";
 import { useEffect, useState } from "react";
 import { request } from "./api";
 
 type Decision = {
+  harness?: import("./khipuSettings").HarnessTarget<"decision">;
+  effort?: string;
+  operation?: string;
+  abstained?: boolean;
   id: string;
   step: number;
   offered: { id: string; action: string; label: string }[];
@@ -76,13 +82,22 @@ export function SessionDecisions({ session }: { session: string }) {
                   {chosen ? chosen.label : "No move chosen"}
                 </span>
                 <span className="meta">
-                  {by}
+                  {d.harness
+                    ? roleLabel(d.harness, d.effort) + " · external text"
+                    : by}
+                  {d.abstained ? " · abstained" : ""}
                   {d.decider.fallback_from
                     ? ` (fell back from ${d.decider.fallback_from})`
                     : ""}{" "}
                   · {d.offered.length} offered
                 </span>
               </span>
+              {d.operation && (
+                <Operation
+                  operation={d.operation}
+                  label="Decision receipt and rationale"
+                />
+              )}
               {chosen && (
                 <select
                   aria-label={`Your mark on decision ${d.step}`}

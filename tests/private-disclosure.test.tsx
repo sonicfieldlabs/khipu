@@ -1699,3 +1699,57 @@ test("sound menus traverse all pages and revalidate the same revision before reu
     await h.close();
   }
 });
+
+test("History reads the current listener, qualitative claim and limits, then drops them on restriction", async () => {
+  let allowed = true;
+  const account = {
+    listening_id: "pass",
+    harness_id: "antigravity",
+    context_policy: "independent",
+    invocations: [
+      {
+        actual: { provider_id: "google", model_id: "gemini-4-neon" },
+        effort: "medium",
+      },
+    ],
+    claims: [
+      {
+        category: "speculative",
+        confidence: "low",
+        statement: "Two calls may answer each other.",
+      },
+    ],
+    limitations: ["Distance unknown."],
+  };
+  const h = await mount(
+    <HistoryRecords selected="record" onSelect={() => {}} />,
+    (url) => {
+      if (!allowed) return answer({ detail: "Permission withheld" }, 423);
+      if (url.includes("/reasoning/")) return answer({ chains: [] });
+      if (url.includes("/evidence/")) return answer({}, 404);
+      return url.includes("?")
+        ? answer({
+            records: [{ ...card, harness_id: "antigravity" }],
+            has_more: false,
+          })
+        : answer({ ...record, accounts: [account] });
+    },
+  );
+  try {
+    await h.advance(250);
+    assert.match(text(), /Antigravity listening/);
+    assert.match(text(), /gemini-4-neon · medium effort · independent/);
+    assert.match(text(), /speculative · low confidence/);
+    assert.match(text(), /Two calls may answer each other/);
+    assert.match(text(), /Distance unknown/);
+    assert.doesNotMatch(text(), /Measured analysis/);
+    allowed = false;
+    await h.advance(10000);
+    assert.doesNotMatch(
+      text(),
+      /Antigravity|gemini-4-neon|Distance unknown|Two calls/,
+    );
+  } finally {
+    await h.close();
+  }
+});
