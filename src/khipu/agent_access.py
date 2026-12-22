@@ -176,6 +176,11 @@ def check_run_options(options) -> str | None:
     source = (
         options.get("source") if isinstance(options, dict) else getattr(options, "source", None)
     )
+    if any(
+        (source.get(key) if isinstance(source, dict) else getattr(source, key, None))
+        for key in ("allow_external_audio", "external")
+    ):
+        return "An agent cannot grant external access"
     kind = source.get("kind") if isinstance(source, dict) else getattr(source, "kind", None)
     ref = str((source.get("ref") if isinstance(source, dict) else getattr(source, "ref", "")) or "")
     if kind == "radio" and not access["sources"]["radio"]:

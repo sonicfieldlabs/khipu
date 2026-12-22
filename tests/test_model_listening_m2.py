@@ -68,6 +68,10 @@ def test_station_preflight_checks_budget_disabled_and_exhausted():
             ref="/tmp/audio.wav",
             audio_model=_fake_cloud_model(),
         )
+        sel.allow_external_audio = True
+        from khipu.external_access import ExternalAccess
+
+        sel.external = ExternalAccess(kind=sel.kind, ref=sel.ref, speech=True)
         opts = RunOptions(source=sel)
         with pytest.raises(HTTPException) as exc:
             service.preflight(opts)
@@ -181,6 +185,9 @@ def test_station_preserves_frozen_schema_hashes():
         # selection; naming the added shape keeps the legacy hash honest.
         definitions.pop("DecisionSettings", None)
         definitions.pop("DecisionLimits", None)
+        # Optional exact harness pins are outside the frozen legacy shape.
+        definitions.pop("HarnessTarget", None)
+        definitions.pop("ExternalAccess", None)
         # Listening circuits (30 Oct 2026): a run may carry its station rules.
         definitions.pop("StationRules", None)
         # A circuit may name the score that set it (13 Nov 2026).
@@ -194,6 +201,12 @@ def test_station_preserves_frozen_schema_hashes():
                 node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
+                "external",
+                "harness",
+                "reasoning_harness",
+                "decision_harness",
+                "reasoning_effort",
+                "decision_effort",
                 "allow_external_audio",
                 "explicit_passes",
                 "context_refs",

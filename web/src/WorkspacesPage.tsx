@@ -63,7 +63,8 @@ export default function WorkspacesPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [restarting, setRestarting] = useState(false);
+  const [restartWait, setRestartWait] = useState(0);
+  const restarting = restartWait > 0;
   const restoreDraftGuard = useRef<(() => void) | null>(null);
   const load = () =>
     request<Listing>("/api/owner/workspaces", { limit: 256 * 1024 })
@@ -74,10 +75,10 @@ export default function WorkspacesPage() {
       .catch((e) => setError(e.message));
   useEffect(() => void load(), []);
   useEffect(() => {
-    if (!restarting) return;
+    if (!restartWait) return;
     let cancelled = false;
     const watch = async () => {
-      const deadline = Date.now() + 90_000;
+      const deadline = Date.now() + restartWait * 1000;
       while (!cancelled && Date.now() < deadline) {
         await new Promise((resolve) => window.setTimeout(resolve, 750));
         if (cancelled) return;
@@ -92,9 +93,10 @@ export default function WorkspacesPage() {
       if (!cancelled) {
         restoreDraftGuard.current?.();
         restoreDraftGuard.current = null;
-        setRestarting(false);
+        setRestartWait(0);
+        setMessage("");
         setError(
-          "The restart did not complete. The previous workspace remains active; check the launcher log.",
+          "Khipu could not verify the restart in time. Check the launcher log and the active workspace.",
         );
       }
     };
@@ -104,7 +106,7 @@ export default function WorkspacesPage() {
       restoreDraftGuard.current?.();
       restoreDraftGuard.current = null;
     };
-  }, [restarting]);
+  }, [restartWait]);
   const act = async (
     path: string,
     method: "POST" | "PUT",
@@ -127,7 +129,7 @@ export default function WorkspacesPage() {
       );
       if (receipt.status === "restart_requested") {
         restoreDraftGuard.current = rollback;
-        setRestarting(true);
+        setRestartWait(receipt.wait_seconds ?? 90);
       } else rollback();
       await load();
       return true;

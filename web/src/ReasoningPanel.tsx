@@ -1,3 +1,4 @@
+import { RunRoles } from "./DirectRoles";
 import { useLocalControls } from "./useLocalControls";
 export type RelisteningStep = {
   id: string;
@@ -63,6 +64,7 @@ export const reasoningApi = scoped(
 export function ReasoningPanel({ connected }: { connected: boolean }) {
   const visible = useStackVisible();
   const {
+    options,
     reasoning: config,
     setReasoning: setConfig,
     hydrateReasoning,
@@ -150,6 +152,13 @@ export function ReasoningPanel({ connected }: { connected: boolean }) {
     );
   return (
     <div className="situated-settings">
+      <RunRoles role="reasoning" />
+      {options.reasoning_harness && (
+        <p>
+          Oída defaults below remain separate from the direct inquiry selected
+          for runs.
+        </p>
+      )}
       <fieldset disabled={busy}>
         <div className="situated-contexts">
           <Toggle

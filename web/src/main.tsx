@@ -2,6 +2,7 @@
 // component's stylesheet (evidence.css, through HistoryPage) opens a layer (DESIGN.md §11, U8).
 import "./tokens.css";
 import "./style.css";
+import "./harness.css";
 import "./fonts/fonts.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

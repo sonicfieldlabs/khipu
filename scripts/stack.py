@@ -47,6 +47,7 @@ RESOURCE_LIMITS = {
     "heavy_residents": ("LISTENINGSTACK_HEAVY_RESIDENTS", 1),
 }
 OIDA_PROFILES = {"stub", "mac-mps", "cuda-server"}
+STARTUP_SECONDS = 25
 # Supported FFmpeg kegs, newest first. torchcodec 0.10 links against 4 to 8.
 FFMPEG_FALLBACK_LIBS = (
     "/opt/homebrew/opt/ffmpeg@8/lib",
@@ -82,6 +83,17 @@ def load_config(path: Path) -> dict:
     adopt(value, "khipu_python", ("telar_python", "station_python"))
     ports = value.get("ports", {})
     adopt(ports, "khipu", ("telar", "station"), "ports.")
+    # Keep an optional planner's configuration on disk. When off, its interpreter,
+    # model volume, manifest and port are not prerequisites for local listening.
+    planner_enabled = value.get("planner_enabled", "planning_config" in value)
+    if type(planner_enabled) is not bool:
+        raise ValueError("planner_enabled must be a boolean")
+    if planner_enabled and "planning_config" not in value:
+        raise ValueError("planner_enabled needs planning_config")
+    if value.get("planner_enabled") is False:
+        for key in ("planning_config", "planner_python", "planner_checkout"):
+            value.pop(key, None)
+        ports.pop("planner", None)
     required = [
         "operator_root",
         "trial_root",
@@ -212,6 +224,9 @@ def load_config(path: Path) -> dict:
             raise ValueError(f"analysis.{key} requires a JSON object")
         analysis[key] = str(path.resolve())
     runtime = value.get("runtime", {})
+    startup = runtime.get("oida_startup_timeout_seconds", STARTUP_SECONDS)
+    if type(startup) is not int or not STARTUP_SECONDS <= startup <= 300:
+        raise ValueError("runtime.oida_startup_timeout_seconds must be an integer from 25 to 300")
     for key, (_, minimum) in RESOURCE_LIMITS.items():
         if key in runtime and (type(runtime[key]) is not int or runtime[key] < minimum):
             raise ValueError(f"runtime.{key} must be an integer of at least {minimum}")
@@ -374,6 +389,14 @@ class Supervisor:
         self.registry.ensure_defaults()
         self.runtime = Path(config["operator_root"]) / "runtime"
         self.receipts = self.runtime / "processes.json"
+
+    def startup_seconds(self, owner: str) -> int:
+        # Oída can hash multi-GB specialist checkpoints before serving /owner/identity.
+        if owner == "oida":
+            return self.config.get("runtime", {}).get(
+                "oida_startup_timeout_seconds", STARTUP_SECONDS
+            )
+        return STARTUP_SECONDS
 
     def commands(self, slug: str, generation: str) -> list[tuple[str, list[str], Path, str]]:
         c, p = self.config, self.config["ports"]
@@ -784,6 +807,11 @@ class Supervisor:
             },
         }[owner]
         env = {key: value for key, value in env.items() if key in shared | allowed}
+        if owner == "khipu":
+            # Extend the browser's normal restart watch by the same extra allowance.
+            env["KHIPU_RESTART_WAIT_SECONDS"] = str(
+                90 + self.startup_seconds("oida") - STARTUP_SECONDS
+            )
         analysis = self.config.get("analysis", {})
         for key, (owners, variable) in ANALYSIS_CONFIG.items():
             if key in analysis and owner in owners.split():
@@ -1123,7 +1151,7 @@ class Supervisor:
                     self.receipts,
                     {"workspace": context.id, "generation": generation, "processes": started},
                 )
-                deadline = time.monotonic() + 25
+                deadline = time.monotonic() + self.startup_seconds(name)
                 while time.monotonic() < deadline:
                     if process.poll() is not None:
                         raise RuntimeError(f"{name} exited during startup")

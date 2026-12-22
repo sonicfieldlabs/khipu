@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from .accounts import comparison_attribution
 from .circuit import (
     PROGRESS_ACTIONS,
     RunMemory,
@@ -31,6 +32,9 @@ from .circuit import (
     used_counts,
 )
 from .compatibility import environment_value
+from .direct_text import Unconfirmed
+from .external_access import check_policy, same_source
+from .harness_runtime import Interrupted as DirectInterrupted
 from .job_status import read_generation_job, settled_job
 from .library_pages import library_inventory
 from .operations import Budget, BudgetEnded, observe
@@ -83,6 +87,8 @@ def compile_relistening_sequence(relistening_cfg, current_source=None):
         compiled = []
         seen = {"initial"}
         for idx, s in enumerate(steps):
+            if s.get("harness") is not None:
+                raise ValueError("This Oída policy cannot select a different harness")
             step_id = s.get("id") or f"pass-{idx + 1}"
             if step_id in seen:
                 raise ValueError("Duplicate sequence step ID")
@@ -197,11 +203,15 @@ def listening_timing(result, elapsed: float) -> dict:
     return out
 
 
-def record_id(result):
+def listening_result(result):
     raw = result.get("result") or {}
     if isinstance(raw.get("result"), dict):
         raw = raw["result"]
-    event = raw.get("listening_event") or raw.get("event") or {}
+    return raw, raw.get("listening_event") or raw.get("event") or {}
+
+
+def record_id(result):
+    raw, event = listening_result(result)
     memory = raw.get("memory") or event.get("memory") or {}
     return (
         memory.get("akousma_id")
@@ -282,6 +292,7 @@ class ChainLibrary:
 class SituatedRunner:
     def __init__(self, origins, listen, root=None, request=None):
         self.origins, self.listen, self.request = origins, listen, request
+        self.direct_text = None
         self.root = Path(root) if root else None
         self.lock = threading.RLock()
         self.stops = {}
@@ -603,6 +614,10 @@ class SituatedRunner:
                 ).hexdigest()
                 chain.setdefault("landmarks", []).append(event)
             elif action == "fork":
+                if chain.get("direct_settings"):
+                    raise HTTPException(
+                        409, "Start a new run with explicit grants for direct inference"
+                    )
                 child = deepcopy(chain)
                 child.update(
                     id=uuid4().hex,
@@ -674,8 +689,15 @@ class SituatedRunner:
         from .listening import prepare_relistening
 
         if source.kind == "cosmic":
+            check_policy(source, policy, call=lambda path: self.call("oida", path))
             return source
-        return prepare_relistening(source, policy, self.call("oida", "/listening/options"))
+        return prepare_relistening(
+            source,
+            policy,
+            self.call("oida", "/listening/options"),
+            budget=lambda: self.call("oida", "/reasoning/budget"),
+            call=lambda path: self.call("oida", path),
+        )
 
     def after_listen(self, source, result, policy=None):
         rid = record_id(result)
@@ -684,7 +706,14 @@ class SituatedRunner:
 
         def work():
             try:
-                self.follow(rid, source, origin="stack", policy=policy)
+                _, event = listening_result(result)
+                self.follow(
+                    rid,
+                    source,
+                    origin="stack",
+                    policy=policy,
+                    initial_provenance=event.get("pass_provenance"),
+                )
             except Exception:
                 # Listening has already committed; a failed config read must not undo it.
                 log.warning("Situated follow-up after listening failed", exc_info=True)
@@ -822,7 +851,10 @@ class SituatedRunner:
         budget_scope_id=None,
         window_lease=None,
         continues=False,
+        initial_provenance=None,
         opening=None,
+        direct=None,
+        direct_stop=None,
     ):
         policy = deepcopy(policy if policy is not None else self.policy())
         if (
@@ -866,7 +898,10 @@ class SituatedRunner:
             budget_scope_id=budget_scope_id,
             window_lease=window_lease,
             continues=continues,
+            initial_provenance=None if continues else initial_provenance,
             opening=opening,
+            direct=direct,
+            direct_stop=direct_stop,
         ).run()
 
 
@@ -922,9 +957,15 @@ class SituatedLoop:
         budget_scope_id,
         window_lease=None,
         continues=False,
+        initial_provenance=None,
         opening=None,
+        direct=None,
+        direct_stop=None,
     ):
         self.runner = runner
+        self.direct = deepcopy(direct or {})
+        self.direct_stop = direct_stop
+        self.initial_provenance = initial_provenance
         self.rid, self.source, self.policy = rid, source, policy
         # How a new window is first heard: as the session began, or as this loop did.
         self.opening = deepcopy(opening) if opening else source.model_dump()
@@ -970,6 +1011,8 @@ class SituatedLoop:
             comparison_ids=list(dict.fromkeys(comparison_ids or []))[-8:],
             retention=deepcopy(self.retention) if self.retention else None,
         )
+        if self.direct:
+            self.chain["direct_settings"] = deepcopy(self.direct)
         self.paused = threading.Event()
         if chain_id:
             prepared = self.runner.get(chain_id)
@@ -1244,7 +1287,7 @@ class SituatedLoop:
                 "Re-listening needs the retained original excerpt; no fresh live capture was substituted"
             )
         return (
-            current.model_copy(update={"kind": "library", "ref": clip["key"], "start_seconds": 0})
+            same_source(current, kind="library", ref=clip["key"], start_seconds=0)
             if clip
             else current
         )
@@ -1401,7 +1444,7 @@ class SituatedLoop:
                         context_record_refs=[],
                         source_sha256=source_sha256,
                         interval=source_interval,
-                        actual=None,
+                        **comparison_attribution(self.initial_provenance),
                         perception_category="full_system",
                     )
                 ],
@@ -1414,14 +1457,11 @@ class SituatedLoop:
                 if self.stop.is_set():
                     break
                 step_id = step.get("id") or f"pass-{index + 1}"
-                step_route = step.get("route_preset") or "basic"
-                step_mode = step.get("listening_mode")
-                step_audio = step.get("audio_model")
-                step_model = step.get("model_id")
+                from .listening import comparative_selection
 
-                if step_audio is None and step_model is None:
-                    step_audio = self.source.audio_model
-                    step_model = self.source.model_id
+                selected = comparative_selection(self.source, step)
+                step_route, step_mode = selected.route_preset, selected.listening_mode
+                step_audio_contract, step_model = selected.audio_model, selected.model_id
 
                 if self.budget and self.budget() <= len(self.chain["record_ids"]) - 1:
                     raise BudgetEnded("Discovery sound-count limit reached")
@@ -1433,32 +1473,7 @@ class SituatedLoop:
                 else:
                     context_refs = []
 
-                from khipu.model_contracts import AudioModel as ContractAudioModel
-
-                step_audio_contract = None
-                if step_audio is not None:
-                    step_audio_contract = (
-                        step_audio
-                        if isinstance(step_audio, ContractAudioModel)
-                        else ContractAudioModel.model_validate(
-                            step_audio.model_dump()
-                            if hasattr(step_audio, "model_dump")
-                            else step_audio
-                        )
-                    )
-
-                selected = self.source.model_copy(
-                    update={
-                        "route_preset": step_route,
-                        "listening_mode": step_mode,
-                        "model_id": step_model if not step_audio_contract else None,
-                        "audio_model": step_audio_contract,
-                    }
-                )
                 selected.context_refs = context_refs
-                base_focus = step.get("focus")
-                selected.focus_question = base_focus
-
                 self.admit("re-listening")
                 move = dict(
                     action="relisten",
@@ -1495,12 +1510,7 @@ class SituatedLoop:
                     self.runner.save(self.chain)
                     raise ValueError("Comparative listening did not confirm an Auditum")
 
-                raw = result.get("result") or {}
-                if isinstance(raw.get("result"), dict):
-                    raw = raw["result"]
-                event = raw.get("listening_event") or raw.get("event") or {}
-                provenance_list = event.get("pass_provenance") or []
-                first_prov = provenance_list[0] if provenance_list else {}
+                _, event = listening_result(result)
 
                 perception_category = "full_system"
 
@@ -1521,8 +1531,7 @@ class SituatedLoop:
                             else None
                         )
                     ),
-                    "actual": first_prov.get("actual_audio_model"),
-                    "owner_pass_provenance": provenance_list,
+                    **comparison_attribution(event.get("pass_provenance")),
                     "source_sha256": source_sha256,
                     "interval": source_interval,
                     "route": step_route,
@@ -1532,8 +1541,6 @@ class SituatedLoop:
                     "status": "complete",
                     "record_ref": new_id,
                     "latency_ms": int((t_end - t_start) * 1000),
-                    "usage": first_prov.get("usage"),
-                    "estimated_cost_usd": first_prov.get("estimated_cost_usd"),
                 }
                 manifest["passes"].append(receipt)
                 step_records[step_id] = new_id
@@ -1875,8 +1882,81 @@ class SituatedLoop:
             },
         }
 
+    def direct_stopped(self):
+        return (
+            self.stop.is_set()
+            or self.paused.is_set()
+            or bool(self.direct_stop and self.direct_stop.is_set())
+        )
+
+    def direct_inquiry(self, operation, refs=(), selection_hash=None):
+        from .model_contracts import HarnessTarget
+
+        pin = HarnessTarget.model_validate(self.direct["reasoning"])
+        if pin.role != "reasoning" or (pin.provider_id, pin.model_id) != (
+            self.policy["provider_id"],
+            self.policy.get("model_id"),
+        ):
+            raise ValueError("Inquiry binding changed")
+        memory = self.policy.get("context", {}).get("memories")
+        if refs and not memory:
+            raise ValueError("This inquiry is confined to the current account")
+
+        def verify():
+            if not selection_hash:
+                if refs:
+                    raise ValueError("Unbound inquiry selection")
+                return
+            from urllib.parse import urlencode
+
+            query = ("?" + urlencode({"record_ref": refs}, doseq=True)) if refs else ""
+            plan = self.runner.call(
+                "oida", "/reasoning/workspace/routing/inquiry/" + quote(self.rid, safe="") + query
+            )
+            if plan.get("sha256") != selection_hash or plan.get("record_refs") != list(refs):
+                raise ValueError("Inquiry relations changed before submission")
+
+        verify()
+        ids = [self.rid, *refs]
+        if memory and not selection_hash:
+            ids = list(
+                dict.fromkeys([*ids, *self.chain["comparison_ids"], *self.chain["record_ids"][:-1]])
+            )[:9]
+        info, _, _ = self.runner.direct_text.invoke(
+            self.source,
+            pin,
+            self.direct["reasoning_effort"],
+            operation,
+            ids,
+            task="inquiry",
+            question=self.direct["question"],
+            output_limit=self.meter.limits.max_output_tokens,
+            verify=verify,
+            stopped=self.direct_stopped,
+            deadline=min(self.circuit_deadline_at, time.time() + 120),
+        )
+        self.chain.setdefault("direct_inquiries", []).append(info)
+        self.chain.setdefault("reasoned_records", []).append(self.rid)
+        self.runner.save(self.chain)
+        return info
+
     def route(self, turn):
         """Submit the routing job, wait for its decision within its deadline, cancel it otherwise."""
+        if pin := self.direct.get("decision"):
+            settings = turn.routing_request["settings"]
+            limits = dict(settings.get("limits") or {})
+            limits["max_output_tokens"] = min(
+                limits.get("max_output_tokens", 1024), self.meter.limits.max_output_tokens
+            )
+            settings["limits"] = limits
+            turn.decision, turn.direct_admission = self.runner.direct_text.route(
+                self.source,
+                pin,
+                self.direct["decision_effort"],
+                turn.routing_request,
+                stopped=self.direct_stopped,
+            )
+            return
         submit_deadline = min(
             self.circuit_deadline_at,
             time.time() + self.decision_cfg.get("limits", {}).get("deadline_seconds", 120),
@@ -1957,6 +2037,7 @@ class SituatedLoop:
 
     def decide(self, turn):
         """Who chooses the next move, and what they chose."""
+        check_policy(self.source, self.policy, call=lambda path: self.runner.call("oida", path))
         self.admit("reasoning decision")
         if self.routing_enabled:
             self.routed_candidates(turn)
@@ -1970,7 +2051,21 @@ class SituatedLoop:
                 response_limit=4 * 1024 * 1024,
             )
         turn.decision.setdefault("event_type", "attention")
-        self.chain["decisions"].append(turn.decision)
+        stored = turn.decision
+        if self.direct.get("decision"):
+            # The live context includes relation terms, source labels and queries. Keep those
+            # out of unprotected chain views, even when the chosen action is a refusal.
+            stored = {
+                k: v
+                for k, v in stored.items()
+                if k not in {"prepared_context", "proposal", "decision"}
+            }
+            stored["proposal"] = {**turn.decision["proposal"], "arguments": {}}
+            stored["decision"] = {
+                "summary": turn.decision["decision"]["summary"],
+                "next_move": {"action": turn.decision["action"]},
+            }
+        self.chain["decisions"].append(stored)
         self.runner.save(self.chain)
         if turn.decision["status"] != "complete":
             raise ValueError(
@@ -2025,7 +2120,14 @@ class SituatedLoop:
                 )
                 self.runner.save(self.chain)
                 raise ValueError(refusal_reason)
-            if turn.action != "stop":
+            if self.direct.get("decision"):
+                turn.decision["execution_admission"] = turn.direct_admission.admit(
+                    turn.routing_request, turn.decision
+                )
+                self.chain["decisions"][-1]["execution_admission"] = turn.decision[
+                    "execution_admission"
+                ]
+            elif turn.action != "stop":
                 turn.decision["execution_admission"] = self.runner.call(
                     "oida",
                     "/reasoning/workspace/routing/admit",
@@ -2098,8 +2200,17 @@ class SituatedLoop:
     def reason(self, turn):
         if not self.policy["enabled"]:
             raise ValueError("Reasoning is off")
+        check_policy(self.source, self.policy, call=lambda path: self.runner.call("oida", path))
         self.admit("reasoning inquiry")
         job_id = self.cid + "_inquiry_" + str(turn.step)
+        if self.direct.get("reasoning"):
+            move = turn.decision["decision"]["next_move"]
+            info = self.direct_inquiry(
+                job_id, move.get("record_refs") or [], move.get("inquiry_sha256")
+            )
+            turn.move.update(status="complete", direct_inquiry=info)
+            self.runner.save(self.chain)
+            return CONTINUE if self.rules["loop"] else BREAK
         job = self.runner.call(
             "oida",
             "/reasoning/workspace/ask",
@@ -2422,6 +2533,8 @@ class SituatedLoop:
                 update={
                     "kind": "radio",
                     "ref": key,
+                    "external": None,
+                    "allow_external_audio": False,
                     "label": ((station or {}).get("name") or key)[:256],
                     "start_seconds": 0,
                     "expected_source_sha256": None,
@@ -2438,6 +2551,7 @@ class SituatedLoop:
                 for name in (
                     "model_id",
                     "audio_model",
+                    "harness",
                     "specialist_tasks",
                     "specialist_deployments",
                     "speech_task",
@@ -2456,6 +2570,8 @@ class SituatedLoop:
                 update={
                     "kind": "library",
                     "ref": key,
+                    "external": None,
+                    "allow_external_audio": False,
                     "label": item["title"][:256],
                     "start_seconds": 0,
                     "expected_source_sha256": item.get("sha256"),
@@ -2554,6 +2670,11 @@ class SituatedLoop:
         self.chain["record_ids"].append(self.rid)
         turn.move.update(status="complete", record_id=self.rid)
         self.runner.save(self.chain)
+        if self.direct and not self.source.external:
+            self.chain["stopping_reason"] = (
+                "New listening complete. External text permission is scoped to the previous source."
+            )
+            return BREAK
         if not self.rules["loop"]:
             return BREAK
 
@@ -2587,11 +2708,16 @@ class SituatedLoop:
         chain = self.chain
         try:
             self.configured_relistening()
+            # A direct reasoner alone answers an inquiry. Only an enabled router can choose a move.
+            inquiry_only = self.direct.get("reasoning") and not self.routing_enabled
+            if inquiry_only:
+                self.admit("reasoning inquiry")
+                self.direct_inquiry(self.cid + "_inquiry_0")
             # The loop is bounded by its policy's own steps (until 13 November 2026 never more than
             # 12). A session's windows are counted across its loops by the run memory.
             for step in range(self.rules["max_steps"]):
                 self.check()
-                if not self.policy["enabled"] and not self.routing_enabled:
+                if inquiry_only or (not self.policy["enabled"] and not self.routing_enabled):
                     break
                 if self.session_over():
                     break
@@ -2616,7 +2742,9 @@ class SituatedLoop:
                     if pending.get("status") == "planned":
                         pending.update(status="not_admitted", reason=str(exc))
                 chain.update(status="complete", stopping_reason=str(exc))
-        except InterruptedError as exc:
+        except Unconfirmed as exc:
+            chain.update(status="needs_review", error=str(exc))
+        except (InterruptedError, DirectInterrupted) as exc:
             chain.update(status="stopped", error=str(exc))
         except Exception as exc:
             from .control import Stopped

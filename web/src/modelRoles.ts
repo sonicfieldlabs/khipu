@@ -1,3 +1,4 @@
+import { roleLabel } from "./harness";
 import type { Catalog, FederatedModelRow, FederatedRole } from "./catalog";
 import type { Options } from "./khipuSettings";
 import type { SituatedSettings } from "./ReasoningPanel";
@@ -90,6 +91,13 @@ export function reasoningRow(
       href: "#reasoning",
       off: true,
     };
+  if (options.reasoning_harness)
+    return {
+      key: "reasoning",
+      label: roleLabel(options.reasoning_harness, options.reasoning_effort),
+      status: "External text · checked at dispatch",
+      href: "#reasoning",
+    };
   const provider = catalog.providers.find((p) => p.id === options.provider_id);
   const model = options.model_id || "provider default";
   return {
@@ -132,6 +140,13 @@ export function soundingRow(
 /** The routing core as it exists now; the decision service connects in T3/T4. */
 export function routerRow(options: Options, catalog: Catalog): RoleSummaryRow {
   void catalog;
+  if (options.decision_harness)
+    return {
+      key: "router",
+      label: roleLabel(options.decision_harness, options.decision_effort),
+      status: "External text · stop on failure",
+      href: "#routing",
+    };
   if (options.decision?.enabled && options.decision.provider_id) {
     return {
       key: "router",
@@ -313,30 +328,45 @@ export function agentOverrides(
   const overrides: AgentOverride[] = [];
   for (const agent of Array.isArray(agents) ? agents : []) {
     if (!agent || typeof agent !== "object") continue;
-    const step = (agent as { steps?: { options?: Options }[] }).steps?.[0]
-      ?.options;
-    if (!step) continue;
-    const fields: string[] = [];
-    const listeningChanged =
-      step.source?.model_id !== options.source.model_id ||
-      step.source?.audio_model?.deployment_id !==
-        options.source.audio_model?.deployment_id ||
-      step.source?.route_preset !== options.source.route_preset;
-    if (listeningChanged) fields.push("listening");
-    if (
-      step.provider_id !== options.provider_id ||
-      step.model_id !== options.model_id
-    )
-      fields.push("reasoning");
-    if (step.generation_model !== options.generation_model)
-      fields.push("sounding");
-    if (
-      JSON.stringify(step.decision ?? null) !==
-      JSON.stringify(options.decision ?? null)
-    )
-      fields.push("router");
-    if (fields.length)
-      overrides.push({ name: String(agent.name ?? "agent"), fields });
+    const steps = (agent as { steps?: (Options | { options?: Options })[] })
+      .steps;
+    if (!Array.isArray(steps)) continue;
+    const fields = new Set<string>();
+    for (const item of steps) {
+      if (!item || typeof item !== "object") continue;
+      const step = "source" in item ? item : item.options;
+      if (!step) continue;
+      const listeningChanged =
+        step.source?.model_id !== options.source.model_id ||
+        step.source?.audio_model?.deployment_id !==
+          options.source.audio_model?.deployment_id ||
+        step.source?.route_preset !== options.source.route_preset;
+      if (listeningChanged) fields.add("listening");
+      if (
+        step.reasoning_harness?.deployment_id !==
+          options.reasoning_harness?.deployment_id ||
+        step.reasoning_effort !== options.reasoning_effort ||
+        step.reasoning !== options.reasoning ||
+        step.provider_id !== options.provider_id ||
+        step.model_id !== options.model_id
+      )
+        fields.add("reasoning");
+      if (step.generation_model !== options.generation_model)
+        fields.add("sounding");
+      if (
+        step.decision_harness?.deployment_id !==
+          options.decision_harness?.deployment_id ||
+        step.decision_effort !== options.decision_effort ||
+        JSON.stringify(step.decision ?? null) !==
+          JSON.stringify(options.decision ?? null)
+      )
+        fields.add("router");
+    }
+    if (fields.size)
+      overrides.push({
+        name: String(agent.name ?? "agent"),
+        fields: [...fields],
+      });
   }
   return overrides;
 }

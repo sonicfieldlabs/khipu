@@ -11,6 +11,8 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from . import direct_memory
+from .accounts import listening_accounts
 from .owners import checked_origin
 from .source_inputs import owner_request
 
@@ -71,9 +73,10 @@ def build_router(origins):
 
     @router.get("")
     def records(
+        request: Request,
         text: str = Query("", max_length=200),
         limit: int = Query(25, ge=1, le=100),
-        offset: int = Query(0, ge=0),
+        offset: int = Query(0, ge=0, le=2**31 - 1),
         oldest_first: bool = False,
         source_type: str | None = Query(None, max_length=80),
         listener_type: str | None = Query(None, max_length=80),
@@ -90,21 +93,35 @@ def build_router(origins):
             ).items()
             if value
         }
-        value = call(
-            "/api/records?"
-            + urlencode(
-                dict(
-                    app_filter="oida",
-                    accountable="true",
-                    text=text,
-                    limit=limit + 1,
-                    offset=offset,
-                    oldest_first=str(oldest_first).lower(),
-                    **filters,
+        if workspace := direct_memory.reader(request):
+            cards, more = direct_memory.private_page(
+                call,
+                workspace,
+                origins,
+                request,
+                limit=limit,
+                offset=offset,
+                oldest_first=oldest_first,
+                text=text,
+                **filters,
+            )
+        else:
+            value = call(
+                "/api/records?"
+                + urlencode(
+                    dict(
+                        app_filter="oida",
+                        accountable="true",
+                        text=text,
+                        limit=limit + 1,
+                        offset=offset,
+                        oldest_first=str(oldest_first).lower(),
+                        **filters,
+                    )
                 )
             )
-        )
-        cards = value["records"][: limit + 1]
+            cards = value["records"][: limit + 1]
+            more = len(cards) > limit
         ids = [
             card["akousma_id"]
             for card in cards
@@ -131,7 +148,7 @@ def build_router(origins):
             records=permitted[:limit],
             visibility="private",
             limit=limit,
-            has_more=len(value["records"]) > limit,
+            has_more=more,
             offset=offset,
         )
 
@@ -165,6 +182,19 @@ def build_router(origins):
             configured = os.getenv("AKOUSMATA_PATH")
             if not configured or not Path(configured).is_absolute() or "akousmata" not in origins:
                 raise HTTPException(503, "Local export storage is not configured")
+            direct = [i for i in ids if i.startswith(direct_memory.PREFIX)]
+
+            def checked_records():
+                for rid in direct:
+                    direct_memory.require_reader(request, rid)
+                records = direct_memory.current_records(
+                    direct_memory.reader(request), origins, direct
+                )
+                if len(records) != len(direct):
+                    raise HTTPException(423, "Export selection is no longer available")
+                return records
+
+            before = checked_records()
             receipt = owner_request(
                 origins["akousmata"],
                 "/api/bundles/export",
@@ -179,6 +209,8 @@ def build_router(origins):
             data = path.read_bytes()
             if hashlib.sha256(data).hexdigest() != receipt["sha256"]:
                 raise HTTPException(502, "Export archive integrity check failed")
+            if checked_records() != before:
+                raise HTTPException(423, "Export selection changed before download")
             return Response(
                 data,
                 media_type="application/zip",
@@ -191,12 +223,14 @@ def build_router(origins):
         return await asyncio.to_thread(prepare)
 
     @router.get("/{identifier}")
-    def detail(identifier: str):
+    def detail(identifier: str, request: Request):
         if not re.fullmatch(r"[A-Za-z0-9_:-]{1,100}", identifier):
             raise HTTPException(400, "Invalid memory record ID")
         # Read one canonical record on demand. Never transport the owner's
         # complete history or repeat its listening extensions in the dashboard.
+        direct_memory.require_reader(request, identifier)
         record = current_record(identifier)
+        direct_memory.bind(request, record)
         if not record.get("auditum"):
             raise HTTPException(404, "This record has no Auditum")
         replay = {"state": "unavailable", "reason": "GERM is not connected"}
@@ -212,10 +246,17 @@ def build_router(origins):
                 )
             except HTTPException as exc:
                 replay = {"state": "unavailable", "reason": str(exc.detail)}
-        return dict(record=record, card={}, visibility="private", replay=replay)
+        return dict(
+            record=record,
+            record_sha256=direct_memory.digest(record),
+            accounts=listening_accounts(record),
+            card={},
+            visibility="private",
+            replay=replay,
+        )
 
     @router.get("/{identifier}/stack")
-    def stack(identifier: str):
+    def stack(identifier: str, request: Request):
         """The Auditum listening view as one stack of attributed layers.
 
         Read-only assembly of what the owner already retains: attributed
@@ -225,6 +266,7 @@ def build_router(origins):
         """
         if not re.fullmatch(r"[A-Za-z0-9_:-]{1,100}", identifier):
             raise HTTPException(400, "Invalid memory record ID")
+        direct_memory.require_reader(request, identifier)
         canonical = call(
             "/reasoning/workspace/routing/archive/" + identifier,
             owner="oida",
@@ -243,6 +285,9 @@ def build_router(origins):
                 references=[],
             )
         record = canonical["record"]
+        if not isinstance(record, dict) or record.get("akousma_id") != identifier:
+            raise HTTPException(502, "Archive returned an invalid Auditum identity")
+        direct_memory.bind(request, record)
         if not record.get("auditum"):
             raise HTTPException(404, "This record has no Auditum")
         from datetime import UTC, datetime
@@ -267,7 +312,15 @@ def build_router(origins):
                     ref=listening.get("listening_id") or listening.get("listening_pass_ref"),
                     attributed_to=bounds(listening.get("listener_id")),
                     route=route_label(listening.get("route")),
-                    context_policy=bounds(listening.get("context_policy") or "undetermined", 80),
+                    context_policy=bounds(
+                        listening.get("context_policy")
+                        or (
+                            "independent"
+                            if listening.get("report_namespace") == direct_memory.REPORT
+                            else "undetermined"
+                        ),
+                        80,
+                    ),
                     created_at=bounds(listening.get("created_at"), 40),
                 )
             )
@@ -344,6 +397,7 @@ def build_router(origins):
             state=view["state"],
             record_id=identifier,
             summary=bounds(record.get("summary")),
+            accounts=listening_accounts(record),
             layers=layers,
             quantitative=quantitative,
             lineage=dict(

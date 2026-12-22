@@ -65,6 +65,8 @@ def fixture(tmp_path, actions, **rules):
             return settings(**rules)
         if path.endswith("/resolve"):
             return {"sha256": "1" * 64, "duration": 15.0}
+        if path == "/reasoning/workspace/options":
+            return {"providers": [{"id": "ollama", "locality": "local"}]}
         if path == "/listening/options":
             return {
                 "route_presets": [

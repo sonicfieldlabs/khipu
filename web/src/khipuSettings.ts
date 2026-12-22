@@ -3,6 +3,22 @@ export type AudioModel = {
   model_id: string;
   deployment_id: string;
 };
+export type HarnessBinding =
+  | { harness_id: "oida"; transport: "oida_http" }
+  | { harness_id: "codex"; transport: "codex_app_server" }
+  | { harness_id: "antigravity"; transport: "antigravity_acp" };
+export type HarnessRole = "listening" | "reasoning" | "decision";
+export type HarnessTarget<R extends HarnessRole = HarnessRole> = AudioModel & {
+  role: R;
+} & (
+    | Extract<HarnessBinding, { harness_id: "oida" }>
+    | (Extract<HarnessBinding, { harness_id: "codex" }> & {
+        provider_id: "openai";
+      })
+    | (Extract<HarnessBinding, { harness_id: "antigravity" }> & {
+        provider_id: "google";
+      })
+  );
 import type { CircuitSettings } from "./circuit";
 import type { Aperture } from "./aperture";
 export type Source = {
@@ -20,12 +36,21 @@ export type Source = {
   speech_language?: "English" | "Spanish" | "Portuguese" | null;
   speech_alignment?: boolean;
   audio_model?: AudioModel | null;
+  harness?: HarnessTarget<"listening"> | null;
   model_id: string | null;
   route_preset: string;
   listening_mode: string | null;
   retain_library_audio: boolean;
   retention_mode?: RetentionMode;
   buffer_ttl_seconds?: number | null;
+  external?: {
+    kind: Source["kind"];
+    ref: string;
+    speech?: boolean;
+    text?: boolean;
+    memory?: boolean;
+    web?: boolean;
+  } | null;
   allow_external_audio?: boolean;
   specialist_tasks?: import("./catalog").SpecialistTask["id"][];
   /** T5: explicit deployment per task (T1 AudioModel envelope); omitted = owner default. */
@@ -218,6 +243,10 @@ export type Options = {
   retention_mode?: RetentionMode;
   buffer_ttl_seconds?: number | null;
   reasoning: boolean;
+  reasoning_harness?: HarnessTarget<"reasoning"> | null;
+  reasoning_effort?: string | null;
+  decision_effort?: string | null;
+  decision_harness?: HarnessTarget<"decision"> | null;
   reasoning_sound: boolean;
   provider_id: string;
   model_id: string | null;
@@ -359,5 +388,19 @@ export function selectGenerator(
     generation_model: model,
     generation_synthesis: {},
     generation_profiles: profiles,
+  };
+}
+
+export type Disclosure = Pick<Source, "external" | "allow_external_audio">;
+export function externalFor(
+  source: Pick<Source, "kind" | "ref">,
+  value: Disclosure,
+): Disclosure {
+  const grant = value.external;
+  if (!grant || source.kind !== grant.kind || source.ref !== grant.ref)
+    return { allow_external_audio: false, external: null };
+  return {
+    allow_external_audio: value.allow_external_audio === true,
+    external: grant,
   };
 }

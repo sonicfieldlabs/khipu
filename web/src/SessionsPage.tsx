@@ -1,3 +1,5 @@
+import { HarnessProvider } from "./HarnessControls";
+import { roleLabel } from "./harness";
 import { useCallback, useEffect, useState } from "react";
 import {
   closeSession,
@@ -183,7 +185,9 @@ export default function SessionsPage({
         <h2 id="sessions-order" className="micro-label">
           Order a session
         </h2>
-        <SessionOrderForm workspace={workspace} onPlaced={refresh} />
+        <HarnessProvider>
+          <SessionOrderForm workspace={workspace} onPlaced={refresh} />
+        </HarnessProvider>
         <SessionCeilingsPanel />
       </section>
       <section className="now-band" aria-labelledby="sessions-recent">
@@ -202,6 +206,13 @@ export default function SessionsPage({
                 <span className="line-label">{s.title}</span>
                 <span className="meta">
                   {stateText(s)} · {s.sounds} sounds · {s.windows} windows
+                  {s.order.recursion?.decision_harness &&
+                    " · " +
+                      roleLabel(
+                        s.order.recursion.decision_harness,
+                        s.order.recursion.decision_effort,
+                      ) +
+                      " · external text"}
                   {s.failed ? ` · ${s.failed} failed` : ""}
                   {s.origin?.agent
                     ? ` · ordered by ${s.origin.agent.replace(/^agent:/, "")}`

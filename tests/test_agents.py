@@ -69,12 +69,23 @@ def test_the_defaults_and_an_unreadable_file_closes_every_switch(tmp_path, monke
     assert closed["reports"] is False and closed["sessions"]["own_word_hours"] == 0
 
 
+def external_decider():
+    return dict(
+        enabled=True,
+        decider="provider:google",
+        model_id="fixture",
+        allow_external_text=True,
+        allow_external_memory=True,
+        allow_external_speech=True,
+    )
+
+
 def test_every_switch_refuses_an_agent_by_its_name_and_never_the_owner(world):
     a, _b = world.stations
     radio = order(sources=dict(radio=dict(stations=[a])))
     inputs = order(sources=dict(inputs=[dict(input="0")]))
     local = order(recursion=dict(enabled=True, decider="akouo"))
-    external = order(recursion=dict(enabled=True, decider="provider:google"))
+    external = order(recursion=external_decider())
     # Defaults: radio, pools and local deciders on; inputs and other deciders off.
     for allowed in (order(), radio, local):
         assert world.sessions.prepare(allowed, agent=ARPA)[0]["digest"]
@@ -97,6 +108,14 @@ def test_every_switch_refuses_an_agent_by_its_name_and_never_the_owner(world):
         assert world.sessions.prepare(raw)[0]["digest"]
     # The report switch, at the session service.
     switch(world, sources={"pools": True}, reports=False)
+    for approved in (True, False):
+        assert refused(world, external, approved=approved) == (
+            403,
+            "An agent cannot grant external access",
+        )
+    preview = world.sessions.prepare(external)[0]
+    with pytest.raises(sessions.SessionError, match="local operator"):
+        world.sessions.start(external, preview["digest"], origin={"ingress": "tailnet"})
     value = test_sessions.run(world, order(timing=dict(form="bounded", sounds=1)))
     with pytest.raises(sessions.SessionError, match=r"\(switch reports\)"):
         world.sessions.write_report(value["id"], "rep_noted", dict(title="t", text="x"), agent=ARPA)
@@ -392,7 +411,7 @@ def test_through_khipu_mcp_every_switch_refuses_by_its_name(desk):
     assert asked.status_code == 403
     cases = [
         (dict(sources=dict(inputs=[dict(input="0")])), "sources.inputs", {}),
-        (dict(recursion=dict(enabled=True, decider="provider:google")), "deciders.external", {}),
+        (dict(recursion=external_decider()), "deciders.external", {}),
         (dict(), "sources.pools", dict(sources={"pools": False})),
         (
             dict(recursion=dict(enabled=True, decider="akouo")),

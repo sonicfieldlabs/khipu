@@ -643,8 +643,12 @@ def build_router(registry: WorkspaceRegistry, context: WorkspaceContext | None) 
                     "requested_at": datetime.now(UTC).isoformat(),
                 },
             )
+        wait = os.environ.get("KHIPU_RESTART_WAIT_SECONDS", "")
         return {
             "status": "restart_requested",
+            "wait_seconds": int(wait)
+            if re.fullmatch(r"[0-9]{2,3}", wait) and 90 <= int(wait) <= 365
+            else 90,
             "workspace_id": manifest["id"],
             "slug": slug,
         }

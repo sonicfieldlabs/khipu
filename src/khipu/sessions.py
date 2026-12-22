@@ -39,6 +39,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import session_ledger
+from .harness_listening import Effort
+from .model_contracts import HarnessTarget
 
 ORDER = "khipu/session-order/v1"
 SESSION = "khipu/session/v1"
@@ -184,10 +186,24 @@ class OtherSession(_Strict):
     session: str = Field(pattern=SESSION_ID)
 
 
+class TurnLimits(_Strict):
+    deadline_seconds: int = Field(default=120, ge=5, le=900)
+    max_output_tokens: int = Field(default=1024, ge=64, le=8192)
+
+
 class Recursion(_Strict):
     enabled: bool = False
     context: Literal["session", "workspace"] | OtherSession = "session"
     decider: str = Field(default="akouo", max_length=120)
+    model_id: str | None = Field(
+        default=None, min_length=1, max_length=255, exclude_if=lambda v: v is None
+    )
+    decision_harness: HarnessTarget | None = Field(default=None, exclude_if=lambda v: v is None)
+    decision_limits: TurnLimits | None = Field(default=None, exclude_if=lambda v: v is None)
+    decision_effort: Effort | None = Field(default=None, exclude_if=lambda v: v is None)
+    allow_external_text: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    allow_external_memory: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
+    allow_external_speech: bool = Field(default=False, strict=True, exclude_if=lambda v: not v)
     rules: dict | None = None
     lease_seconds: int | None = Field(default=None, ge=30, le=900)
 
@@ -195,7 +211,29 @@ class Recursion(_Strict):
     def known(self):
         from .recursion import provider_of, rules_of
 
-        provider_of(self.decider)
+        provider = provider_of(self.decider)
+        if pin := self.decision_harness:
+            if (
+                not self.enabled
+                or pin.role != "decision"
+                or pin.harness_id == "oida"
+                or not self.decision_effort
+                or (provider, self.model_id) != (pin.provider_id, pin.model_id)
+            ):
+                raise ValueError("Recursive decision target, effort and external model must match")
+        elif self.decision_effort or self.decision_limits:
+            raise ValueError("Direct decision settings need their harness")
+        if self.enabled and provider not in {"akouo", "rules", "local_ecology", "local_structured"}:
+            if not (
+                self.model_id
+                and self.model_id.strip()
+                and self.allow_external_text
+                and self.allow_external_memory
+                and self.allow_external_speech
+            ):
+                raise ValueError(
+                    "An external decider requires a model and explicit text, memory and speech permissions"
+                )
         rules_of(dict(rules=self.rules))
         return self
 
@@ -490,23 +528,29 @@ class SessionService:
         return records
 
     def _recent_records(
-        self, value: dict, *, exclude: str | None = None, limit: int = 8
+        self, value: dict, *, exclude: str | None = None, limit: int = 8, skip_radio=False
     ) -> list[str]:
         sid = value.get("id")
         if sid:
             with self.db(immediate=False) as db:
                 rows = db.execute(
-                    "SELECT record FROM session_records "
+                    "SELECT record, source FROM session_records "
                     "WHERE session=? AND record IS NOT NULL ORDER BY seq DESC LIMIT ?",
                     (sid, limit + (1 if exclude else 0)),
                 ).fetchall()
             if rows:
-                found = [r[0] for r in reversed(rows) if r[0] and r[0] != exclude]
+                found = [
+                    rid
+                    for rid, source in reversed(rows)
+                    if rid and rid != exclude and not (skip_radio and source.startswith("radio:"))
+                ]
                 return found[-limit:]
         mine = [
             m["record"]
             for m in (value.get("moves") or [])
-            if m.get("record") and m["record"] != exclude
+            if m.get("record")
+            and m["record"] != exclude
+            and not (skip_radio and (m.get("source") or "").startswith("radio:"))
         ]
         return mine[-limit:]
 
@@ -633,10 +677,16 @@ class SessionService:
                 422,
                 "listening.preset: no run preset has that id (programs are not presets for a session)",
             )
+        from .harnesses import require_run_harnesses
         from .run_contracts import RunOptions
 
         preset = json.loads(row[0])
-        return preset, RunOptions.model_validate(preset["options"]).model_dump(mode="json")
+        options = RunOptions.model_validate(preset["options"])
+        try:
+            require_run_harnesses(options, getattr(self.control.situated, "direct_text", None))
+        except HTTPException as exc:
+            raise SessionError(exc.status_code, exc.detail) from exc
+        return preset, options.model_dump(mode="json")
 
     def _stations(self, order):
         if order.sources.radio is None:
@@ -815,7 +865,9 @@ class SessionService:
             error = exc.errors()[0]
             where = ".".join(str(p) for p in error["loc"])
             raise SessionError(422, f"{where}: {error['msg']}"[:300]) from exc
-        if order.recursion.enabled and order.recursion.decider == "local_planner":
+        from .recursion import provider_of
+
+        if order.recursion.enabled and provider_of(order.recursion.decider) == "local_ecology":
             admitted = self.planner_admission()
             if not admitted:
                 raise SessionError(
@@ -823,6 +875,14 @@ class SessionService:
                     "The local planner decides only after the owner admits it here, naming a "
                     "passing result of the decision exercises",
                 )
+        if pin := order.recursion.decision_harness:
+            service = getattr(self.control.situated, "direct_text", None)
+            if service is None:
+                raise SessionError(409, "Direct decision harness is disabled")
+            try:
+                service.worker(pin, order.recursion.decision_effort, before_capture=True)
+            except HTTPException as exc:
+                raise SessionError(exc.status_code, exc.detail) from exc
         own_word = None
         if agent:
             own_word = self._agent_switches(order, approved)
@@ -841,6 +901,16 @@ class SessionService:
             )
         preset, base = self._preset(order.listening.preset)
         stations, cannot = self._stations(order)
+        if order.recursion.enabled and order.recursion.allow_external_text:
+            from .source_registry import Refused, require
+
+            if agent:
+                raise SessionError(403, "An agent cannot grant external access")
+            try:
+                for station in stations:
+                    require(station["key"], "external_processing")
+            except Refused as exc:
+                raise SessionError(403, "Radio terms do not permit external processing") from exc
         files, more = self._pool_files(order)
         inputs, other = self._inputs(order)
         cannot += more + other
@@ -898,6 +968,12 @@ class SessionService:
                 else "reasoner",
                 provider=provider,
             )
+            if order.recursion.decision_harness:
+                decider_preview.update(
+                    harness=order.recursion.decision_harness.model_dump(),
+                    effort=order.recursion.decision_effort,
+                    fallback="stop",
+                )
             will_not = [
                 "Each window is one listening with its account; recursion decides the next move "
                 "between windows, with generation off."
@@ -970,6 +1046,10 @@ class SessionService:
         preview, (order, base, stations, files, inputs) = self.prepare(
             raw, agent=agent, approved=approved
         )
+        if (origin or {}).get("ingress", "loopback") != "loopback" and (
+            order.recursion.allow_external_text or base["source"].get("external")
+        ):
+            raise SessionError(403, "Only the local operator can grant external access")
         if expected_digest != preview["digest"]:
             raise SessionError(409, "The order changed since it was prepared; prepare it again")
         identifier = session_id or "ses_" + uuid.uuid4().hex[:24]
@@ -1278,6 +1358,10 @@ class SessionService:
             forced = cursor.pop("forced", None)
             if forced and value.get("last") and value["last"].get("ref") == forced["ref"]:
                 # The same window again, through another listening mode (a decider's relisten).
+                if slot["kind"] == "radio":
+                    from .recursion import require_held_window
+
+                    require_held_window(value.get("lease"), slot["key"], forced)
                 again = dict(value["last"], listening_mode=forced["listening_mode"], relisten=True)
                 if forced.get("lease_id") and forced.get("lease_sha256"):
                     again["lease_id"] = forced["lease_id"]
@@ -1399,6 +1483,14 @@ class SessionService:
             return  # inside a file heard whole: no decision until its end
         else:
             value["last"] = clean_last
+        if value["order"]["recursion"].get("decision_harness"):
+            # Never spend another turn after the last authorized sound or file.
+            if end := self._bounds(value, live):
+                self._end(value, *end)
+                return
+            if not record:
+                self._end(value, "failed", "Direct routing requires a retained account")
+                return
         if record:
             self._decide(value, slot, files, record, selection, live, run=run)
 
@@ -1473,14 +1565,14 @@ class SessionService:
                 refs.append(ref)
         return refs, records
 
-    def _comparisons(self, value, record, context, related_records):
+    def _comparisons(self, value, record, context, related_records, *, skip_radio=False):
         """Records the decider may compare with, as the session's context says."""
         if isinstance(context, dict) and context.get("session"):
             try:
                 other = self.get(context["session"])
             except SessionError:
                 return []
-            return self._recent_records(other, limit=8)
+            return self._recent_records(other, limit=8, skip_radio=skip_radio)
         if context == "workspace":
             chosen = []
             allowed = self._persons_allowed()
@@ -1501,7 +1593,7 @@ class SessionService:
                         continue
                 chosen.append(r)
             return chosen
-        return self._recent_records(value, exclude=record, limit=8)
+        return self._recent_records(value, exclude=record, limit=8, skip_radio=skip_radio)
 
     def _decide(self, value, slot, files, record, selection, live, *, run=None):
         from . import recursion as rc
@@ -1543,16 +1635,67 @@ class SessionService:
         # The decider tells staying from leaving by comparing this key with the moves' own
         # `source_key`, which names the station, the file or the input as the moves do.
         circuit["source_key"] = selection["ref"]
-        comparisons = self._comparisons(value, record, context, related_records)
+        direct = rec.get("decision_harness")
+        # A radio grant covers the current window only. Its system-output account
+        # cannot be reused as historical evidence on the next direct decision.
+        comparisons = self._comparisons(
+            value, record, context, related_records, skip_radio=bool(direct)
+        )
         step = value.get("decisions", 0) + 1
         wanted = rc.provider_of(rec.get("decider"))
         tried, chosen, result, sent = [], None, None, None
-        for attempt, provider in enumerate(dict.fromkeys([wanted, "akouo"])):
+        if direct:
+            offered.append(
+                dict(id="stop", action="stop", description="End this session", arguments={})
+            )
+        for attempt, provider in enumerate(
+            [wanted] if direct else dict.fromkeys([wanted, "akouo"])
+        ):
             request = rc.routing_request(value, provider=provider, record_id=record, offered=offered,
                                          circuit=circuit, comparison_ids=comparisons, step=step * 10 + attempt)  # fmt: skip
             sent = request
             try:
-                result = rc.ask(self.control.call, request, sleep=self.decision_sleep)
+                if provider not in {"akouo", "rules", "local_ecology", "local_structured"}:
+                    # Stored sessions from before these grants may be reopened.
+                    Recursion.model_validate(rec)
+                    origin = value.get("origin") or {}
+                    if origin.get("agent") or origin.get("ingress", "loopback") != "loopback":
+                        raise SessionError(403, "Only the local operator can grant external access")
+                    if slot["kind"] == "radio":
+                        from .source_registry import require
+
+                        require(selection["ref"], "external_processing")
+                if direct:
+                    from .external_access import ExternalAccess
+                    from .routing_candidates import validate_decision
+
+                    current_source = self._window_options(value, selection).source
+                    current_source.external = ExternalAccess(
+                        kind=current_source.kind,
+                        ref=current_source.ref,
+                        text=rec["allow_external_text"],
+                        speech=rec["allow_external_speech"],
+                        memory=rec["allow_external_memory"],
+                    )
+                    service = self.control.situated.direct_text
+                    result, gate = service.route(
+                        current_source,
+                        direct,
+                        rec["decision_effort"],
+                        request,
+                        stopped=lambda: (
+                            live["stop"].is_set()
+                            or live["yield"].is_set()
+                            or self._time_left(value) <= 0
+                        ),
+                    )
+                    if problem := validate_decision(result, request):
+                        raise ValueError(problem)
+                    gate.admit(request, result)
+                    if result["proposal"]["abstained"]:
+                        break
+                else:
+                    result = rc.ask(self.control.call, request, sleep=self.decision_sleep)
                 proposal = result.get("proposal") or {}
                 candidate = next(
                     (c for c in offered if c["id"] == proposal.get("candidate_id")), None
@@ -1561,12 +1704,27 @@ class SessionService:
                     raise ValueError(
                         "The decider answered outside the offered moves, or changed a move's arguments"
                     )
+                if direct and slot["kind"] == "radio" and candidate["action"] == "relisten":
+                    rc.require_held_window(value.get("lease"), slot["key"], candidate["arguments"])
                 chosen = candidate
                 break
             except Exception as exc:
                 tried.append(dict(provider=provider, error=safe_error(exc)[:300]))
         before = (value["cursor"]["slot"], value["cursor"].get("file"))
-        if chosen is not None:
+        if direct and (not chosen or chosen["action"] == "stop"):
+            value.pop("pending_decision", None)
+            self._end(
+                value,
+                "failed" if tried else "stopped",
+                tried[0]["error"] if tried else "Direct decider stopped or declined all moves",
+            )
+            decider = dict(
+                kind="reasoner",
+                provider=wanted,
+                model=(result or {}).get("model_id"),
+                fallback_from=None,
+            )
+        elif chosen is not None:
             rc.apply(value, chosen, files)
             provider = (result or {}).get("provider_id") or ("akouo" if tried else wanted)
             fallback_from = (
@@ -1621,10 +1779,18 @@ class SessionService:
             else None,
             outcome=None,
         )
-        if chosen is not None:
+        if direct:
+            decision.update(
+                harness=direct,
+                effort=rec["decision_effort"],
+                operation=sent["request_id"],
+                is_authorizing=False,
+                abstained=bool(((result or {}).get("proposal") or {}).get("abstained")),
+            )
+        if chosen is not None and chosen["action"] != "stop":
             value["pending_decision"] = decision["id"]
         value.setdefault("decisions_tail", []).append(
-            dict(move=chosen["action"] if chosen else "fixed")
+            dict(move=chosen["action"] if chosen else "stop" if direct else "fixed")
         )
         value["decisions_tail"] = value["decisions_tail"][-8:]
 
@@ -1998,6 +2164,9 @@ class SessionService:
 
         options = deepcopy(value["plan"]["base"])
         source = options["source"]
+        if (source.get("kind"), source.get("ref")) != (selection.get("kind"), selection.get("ref")):
+            source.pop("external", None)
+            source.pop("allow_external_audio", None)
         for key in (
             "folder_sweep",
             "expected_source_sha256",
@@ -2020,6 +2189,13 @@ class SessionService:
             if (value.get("origin") or {}).get("agent") or (value.get("origin") or {}).get("proposed_by")
             else "operator_manual",
         )  # fmt: skip
+        for field in (
+            "decision_harness",
+            "reasoning_harness",
+            "reasoning_effort",
+            "decision_effort",
+        ):
+            options.pop(field, None)
         return RunOptions.model_validate(options)
 
     def _release_lease(self, value, reason: str) -> None:
@@ -2333,8 +2509,7 @@ class SessionService:
                         agent=bool(origin.get("agent")),
                         approved_by_owner=origin.get("approved_by_owner"),
                         allow_external_audio=bool(
-                            (run.get("options") or {}).get("allow_external_audio")
-                            or ((run.get("options") or {}).get("source") or {}).get(
+                            ((run.get("options") or {}).get("source") or {}).get(
                                 "allow_external_audio"
                             )
                         ),
@@ -2402,6 +2577,8 @@ class SessionService:
                     self._checkpoint(value, move)
                     checkpoint_pending = False
                     self._recurse(value, slot, files, run, selection, live)
+                    if value["state"] == "ended":
+                        break
                 if held and slot["kind"] == "files" and value["cursor"]["window"] == 0:
                     self._hold(value, dict(kind="file", ref=held), False)
                     held = None

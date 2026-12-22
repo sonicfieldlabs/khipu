@@ -86,9 +86,34 @@ def build_router(origins, situated=None):
 
         return await asyncio.to_thread(update)
 
+    async def decision_body(request):
+        from .external_access import remote_text
+
+        raw = await body(request, limit=262144)
+        try:
+            payload = json.loads(raw)
+            # Oída uses its saved configuration if the request omits settings.
+            # Validate and forward the same snapshot, even if it changes meanwhile.
+            settings = payload.get("settings")
+            if settings is None:
+                settings = await asyncio.to_thread(call, "config")
+                if not isinstance(settings, dict):
+                    raise HTTPException(409, "Decision settings unavailable")
+                payload["settings"] = settings
+                raw = json.dumps(payload).encode()
+            for prefix in ("", "fallback_"):
+                provider = settings.get(prefix + "provider_id")
+                if provider and remote_text(provider, settings.get(prefix + "model_id")):
+                    raise HTTPException(403, "Use a source-authorized run for external decisions")
+            if settings.get("allow_external_text"):
+                raise HTTPException(403, "Unbound routing requests cannot grant text sharing")
+        except (ValueError, AttributeError, TypeError):
+            raise HTTPException(422, "Invalid routing request") from None
+        return raw
+
     @router.post("/decide")
     async def decide(request: Request):
-        raw = await body(request, limit=262144)
+        raw = await decision_body(request)
         return await asyncio.to_thread(call, "decide", raw)
 
     @router.post("/qualify/typesafe")
@@ -103,7 +128,7 @@ def build_router(origins, situated=None):
 
     @router.post("/jobs", status_code=202)
     async def submit(request: Request):
-        return await asyncio.to_thread(call, "jobs", await body(request, limit=262144), 30)
+        return await asyncio.to_thread(call, "jobs", await decision_body(request), 30)
 
     @router.get("/jobs/{identifier}")
     def job(identifier: str):

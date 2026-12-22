@@ -1,6 +1,8 @@
 # Model listening boundaries
 
-Khipu obtains model selection and availability from the configured Oída owner.
+For the dashboard workflow, see [Choosing listeners, readers and decision models](direct-controls.md).
+
+For local listening, Khipu obtains model selection and availability from the configured Oída owner.
 Catalog membership, installation, load state, admission, historical use and
 qualification are separate observations. An available selector is not evidence
 of current provider access, successful inference or perceptual accuracy.
@@ -15,6 +17,16 @@ The bounded cloud audio trial admits verified excerpts of at most 60 seconds
 and at most eight listenings including the initial account. Routes can perform
 multiple internal calls. Reservations are conservative bounds, not invoices;
 unknown outcomes retain holds. Provider charges and permissions remain explicit.
+
+The [source permission contract](contracts/control/README.md#external-processing)
+describes the five independent grants for audio, speech, text, retained memory
+and web access. A local model can participate in a comparison without granting
+its other participants access to the recording or earlier accounts. The optional direct
+listeners for [Codex](codex-listening.md) and [Antigravity](antigravity-listening.md)
+each accept a single content-bound WAV independently of these Oída routes. The owner still provides listening for ordinary
+runs. [Direct inquiry and routing](direct-reasoning.md) can use independent
+text models with authorized Akousmata accounts. See [listening records](listening-records.md)
+for local retention, attribution, comparison and withdrawal.
 
 Use `scripts/generate_qualification_matrix.py --output /absolute/private/matrix.json`
 to record owner availability. The output must be outside the repository.

@@ -1,3 +1,5 @@
+import { HarnessHistory } from "./HarnessHistory";
+import { ListeningAccounts, type Account } from "./ListeningAccounts";
 import { openStackSection } from "./stackSections";
 const ConfigurationHistory = lazy(() =>
   import("./ConfigurationHistory").then((m) => ({
@@ -31,6 +33,7 @@ const PublicHistory = lazy(() =>
 import { PageHead } from "./ui";
 import { usePrivateAction, usePrivateRead } from "./usePrivateRead";
 type Chain = {
+  accounts?: Account[];
   reasoning?: ReasoningChain[];
   card: {
     akousma_id: string;
@@ -56,6 +59,7 @@ type Chain = {
   sounds: (Sound & { relationship: string; source: unknown })[];
 };
 type Snapshot = {
+  unavailable_direct_count?: number;
   id: string;
   captured_at: string;
   chains: Chain[];
@@ -214,6 +218,7 @@ export function HistoryPage({ route }: { route: string }) {
             Connect the local owner services to inspect private History.
           </p>
         )}
+        {local && routeState.view === "executions" && <HarnessHistory />}
         {local && routeState.view === "executions" && (
           <SessionHistory
             chosen={routeState.execution}
@@ -341,6 +346,12 @@ export function HistoryPage({ route }: { route: string }) {
                     </pre>
                   </details>
                   <div className="history-toolbar">
+                    {!!snapshot.unavailable_direct_count && (
+                      <p role="status">
+                        {snapshot.unavailable_direct_count} direct listening
+                        accounts cannot currently be verified.
+                      </p>
+                    )}
                     <label>
                       Find a signal
                       <input
@@ -403,6 +414,7 @@ export function HistoryPage({ route }: { route: string }) {
                       </section>
                       <section className="history-stage">
                         <h3>Listening routes</h3>
+                        <ListeningAccounts accounts={chain.accounts} />
                         <div className="table-wrap">
                           <table>
                             <thead>

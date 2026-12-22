@@ -23,6 +23,7 @@ DOCUMENTS = {
     "app": [
         "tokens.css",
         "style.css",
+        "harness.css",
         "observatory.css",
         "evidence.css",
         "research.css",

@@ -328,7 +328,7 @@ def test_p3_old_presets_keep_ten_second_default():
 )
 def test_explicit_deployment_forwarded_without_legacy_override(harness, monkeypatch, kind, ref):
     c, calls = harness
-    selected = dict(provider_id="google", model_id="fixture-audio", deployment_id="fixture")
+    selected = dict(provider_id="oida_moss", model_id="fixture-audio", deployment_id="fixture")
     send = listening.owner_request
 
     def qualified(origin, path, **kw):

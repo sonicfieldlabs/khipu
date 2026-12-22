@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { changeRole, grantText } from "../web/src/harness.ts";
 import {
+  externalFor,
   decisionSettings,
   initial,
   initialDecision,
@@ -141,4 +143,104 @@ test("a Quick Setup hydrated from Oída's routing payload still satisfies RunOpt
   };
   const hydrated = { ...chosen, decision: decisionSettings(oida) };
   assert.deepEqual(errors(JSON.parse(JSON.stringify(hydrated)), schema), []);
+});
+
+test("independent harness pins fit the published schema and remain absent by default", () => {
+  const mixed = {
+    ...chosen,
+    source: {
+      ...chosen.source,
+      harness: {
+        harness_id: "oida",
+        transport: "oida_http",
+        provider_id: "oida_moss",
+        model_id: "example/4B-Instruct",
+        deployment_id: "demo-instruct",
+        role: "listening",
+      },
+    },
+    reasoning: true,
+    provider_id: "openai",
+    model_id: "fixture-gpt",
+    reasoning_harness: {
+      harness_id: "codex",
+      transport: "codex_app_server",
+      provider_id: "openai",
+      model_id: "fixture-gpt",
+      deployment_id: "fixture-1",
+      role: "reasoning",
+    },
+    decision: {
+      ...initialDecision,
+      enabled: true,
+      provider_id: "google",
+      model_id: "fixture-gemini",
+    },
+    decision_harness: {
+      harness_id: "antigravity",
+      transport: "antigravity_acp",
+      provider_id: "google",
+      model_id: "fixture-gemini",
+      deployment_id: "fixture-2",
+      role: "decision",
+    },
+  } satisfies import("../web/src/khipuSettings.ts").Options;
+  assert.deepEqual(errors(mixed, schema), []);
+  const selected = grantText(
+    changeRole(
+      changeRole(chosen, "reasoning", {
+        target: mixed.reasoning_harness,
+        effort: "medium",
+      }),
+      "decision",
+      { target: mixed.decision_harness, effort: "high" },
+    ),
+    true,
+  );
+  assert.deepEqual(errors(JSON.parse(JSON.stringify(selected)), schema), []);
+  assert.equal(selected.decision.fallback, "stop");
+  assert.equal(selected.source.allow_external_audio, false);
+  assert.ok(
+    errors(
+      {
+        ...mixed,
+        decision_harness: { ...mixed.decision_harness, authenticated: true },
+      },
+      schema,
+    ).length,
+  );
+  assert.ok(
+    errors(
+      {
+        ...mixed,
+        reasoning_harness: { ...mixed.reasoning_harness, deployment_id: "" },
+      },
+      schema,
+    ).length,
+  );
+  assert.doesNotMatch(JSON.stringify(initial), /harness/);
+});
+
+test("a disclosure grant belongs only to the selected source", () => {
+  const ref = { kind: "file" as const, ref: "one.wav" };
+  const grant = {
+    allow_external_audio: true,
+    external: { ...ref, speech: true, web: false },
+  };
+  assert.deepEqual(externalFor(ref, grant), grant);
+  assert.deepEqual(externalFor({ ...ref, ref: "two.wav" }, grant), {
+    allow_external_audio: false,
+    external: null,
+  });
+  assert.deepEqual(externalFor({ ...ref, kind: "library" }, grant), {
+    allow_external_audio: false,
+    external: null,
+  });
+  assert.deepEqual(
+    errors(
+      { ...initial, source: { ...initial.source, ...ref, ...grant } },
+      schema,
+    ),
+    [],
+  );
 });

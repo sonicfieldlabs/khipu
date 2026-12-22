@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { scoped } from "./api";
+import { harnessName } from "./ListeningAccounts";
 import { memoryCards } from "./memoryCards";
 import { usePrivateRead } from "./usePrivateRead";
 import { EvidenceInspector } from "./EvidenceInspector";
@@ -174,6 +175,9 @@ export function HistoryRecords({
                   </td>
                   <td data-field="Listener">
                     {record.listener_types.join(" / ") || "unattributed"}
+                    {record.harness_id && (
+                      <small>{harnessName(record.harness_id)}</small>
+                    )}
                   </td>
                 </tr>
               ))}

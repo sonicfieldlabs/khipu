@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { openStackSection } from "./stackSections";
 import { SpecialistEvidence } from "./SpecialistEvidence";
 import { ApiError, scoped } from "./api";
+import { ListeningAccounts } from "./ListeningAccounts";
 import { RecordEvidence } from "./EvidenceLenses";
 import { apertureLabels, evidenceAccessState } from "./historyState";
 import { DetailDialog } from "./DetailDialog";
@@ -177,7 +178,13 @@ export function EvidenceInspector({
             </div>
             <div>
               <dt>Listeners</dt>
-              <dd>{card?.listener_types?.join(" / ") || "unattributed"}</dd>
+              <dd>
+                {card?.listener_types?.join(" / ") ||
+                  record.auditum?.listenings
+                    ?.map((item: { listener_id: string }) => item.listener_id)
+                    .join(" / ") ||
+                  "unattributed"}
+              </dd>
             </div>
             <div>
               <dt>Retained listenings</dt>
@@ -196,6 +203,7 @@ export function EvidenceInspector({
             Permission records allowed access. Claim status records the evidence
             assertion. Unknown apparatus remains unknown.
           </small>
+          <ListeningAccounts accounts={value?.accounts} />
           <SpecialistEvidence
             disagreements={
               record?.listening?.["oida.listen"]?.payload?.disagreements ??

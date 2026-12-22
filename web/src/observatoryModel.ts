@@ -25,6 +25,8 @@ export type Trace = {
   reason?: string;
   basis?: string;
   model?: string;
+  harness_id?: string;
+  effort?: string;
   modality?: string;
   provider?: string;
   href?: string;

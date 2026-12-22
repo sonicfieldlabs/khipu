@@ -73,6 +73,19 @@ OPERATIONS = (
     *group(
         "GET",
         "read",
+        "harnesses/usage harnesses/jobs/{operation} harnesses/jobs/{operation}/answer",
+        local_only=True,
+    ),
+    *group("POST", "cancel", "harnesses/jobs/{operation}/cancel", local_only=True),
+    *group(
+        "POST",
+        "work",
+        "harnesses/inquire harnesses/synthesize harnesses/codex/discover harnesses/codex/listen harnesses/antigravity/discover harnesses/antigravity/listen",
+        local_only=True,
+    ),
+    *group(
+        "GET",
+        "read",
         "analysis/catalog analysis/processing analysis/processing/{identifier} analysis/sources/{key} analysis/embeddings/status",
         local_only=True,
     ),

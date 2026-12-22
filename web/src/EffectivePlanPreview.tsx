@@ -1,7 +1,12 @@
+import { roleLabel } from "./harness";
 import { useEffect, useState } from "react";
 import { scoped } from "./api";
 import { useStackVisible } from "./useKhipuFeed";
-import { canPreviewPlan, type Options } from "./khipuSettings";
+import {
+  canPreviewPlan,
+  type HarnessTarget,
+  type Options,
+} from "./khipuSettings";
 
 const api = scoped(
   "/api/owner/control",
@@ -12,6 +17,11 @@ export type PlanPreview = {
   contract: "centaur/plan-preview/v1";
   status: "admissible" | "refused";
   refusal_reasons: string[];
+  harnesses?: {
+    listening?: HarnessTarget<"listening">;
+    reasoning?: HarnessTarget<"reasoning">;
+    decision?: HarnessTarget<"decision">;
+  };
   source_window: {
     kind: string;
     ref: string;
@@ -27,10 +37,10 @@ export type PlanPreview = {
     model_id: string | null;
     audio_model?: Record<string, unknown> | null;
     deployment_owner: string;
-    catalogue_state: "listed" | "available_in_runtime";
+    catalogue_state: "listed" | "available_in_runtime" | "unverified";
     /** Null where a preview cannot answer: qualification and use are not its business. */
     states: {
-      listed: boolean;
+      listed: boolean | null;
       available_in_runtime: boolean;
       qualified_for_task: boolean | null;
       used_in_case: boolean | null;
@@ -231,9 +241,11 @@ export function EffectivePlanPreview({
                 </div>
                 <div>
                   {preview.model_route.route_preset} /{" "}
-                  {preview.model_route.audio_model?.deployment_id
-                    ? String(preview.model_route.audio_model.deployment_id)
-                    : preview.model_route.model_id || "DSP default"}
+                  {preview.harnesses?.listening
+                    ? `${preview.harnesses.listening.harness_id} · ${preview.harnesses.listening.model_id} · ${preview.harnesses.listening.deployment_id}`
+                    : preview.model_route.audio_model?.deployment_id
+                      ? String(preview.model_route.audio_model.deployment_id)
+                      : preview.model_route.model_id || "DSP default"}
                 </div>
                 <div className="plan-preview-chips">
                   <span
@@ -243,11 +255,32 @@ export function EffectivePlanPreview({
                     {preview.model_route.catalogue_state ===
                     "available_in_runtime"
                       ? "available in this runtime"
-                      : "listed only"}
+                      : preview.model_route.catalogue_state === "unverified"
+                        ? "deployment unverified"
+                        : "listed only"}
                   </span>
                 </div>
               </div>
 
+              {[preview.harnesses?.reasoning, preview.harnesses?.decision].map(
+                (pin) =>
+                  pin && (
+                    <div className="plan-preview-card break" key={pin.role}>
+                      <div className="plan-preview-card-title">
+                        {pin.role} · external text
+                      </div>
+                      {roleLabel(
+                        pin,
+                        pin.role === "reasoning"
+                          ? options.reasoning_effort
+                          : options.decision_effort,
+                      )}
+                      <div className="plan-preview-dim">
+                        {pin.deployment_id}
+                      </div>
+                    </div>
+                  ),
+              )}
               <div className="plan-preview-card">
                 <div className="plan-preview-card-title">
                   Effective Retention

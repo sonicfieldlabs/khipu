@@ -1,3 +1,5 @@
+import { Providers, ModelChoice, useHarnesses } from "./HarnessControls";
+import { budgetProblem, type Choice } from "./harness";
 import { useEffect, useId, useState } from "react";
 import {
   bytes,
@@ -41,6 +43,11 @@ type Draft = {
   recursion: boolean;
   context: "session" | "workspace";
   decider: string;
+  direct: Choice<"decision"> | null;
+  external: boolean;
+  model: string;
+  deadline: number;
+  tokens: number;
   leaseSeconds: string;
   preset: string;
   private: boolean;
@@ -61,6 +68,11 @@ const blank: Draft = {
   recursion: false,
   context: "session",
   decider: "akouo",
+  direct: null,
+  external: false,
+  model: "",
+  deadline: 120,
+  tokens: 2048,
   leaseSeconds: "",
   preset: "",
   private: false,
@@ -95,6 +107,16 @@ function fromOrder(o: SessionOrder, fallbackPreset: string): Draft {
     recursion: !!o.recursion?.enabled,
     context: o.recursion?.context === "workspace" ? "workspace" : "session",
     decider: o.recursion?.decider ?? "akouo",
+    direct: o.recursion?.decision_harness
+      ? {
+          target: o.recursion.decision_harness,
+          effort: o.recursion.decision_effort ?? "",
+        }
+      : null,
+    model: o.recursion?.model_id ?? "",
+    external: false,
+    deadline: o.recursion?.decision_limits?.deadline_seconds ?? 120,
+    tokens: o.recursion?.decision_limits?.max_output_tokens ?? 2048,
     leaseSeconds:
       o.recursion?.lease_seconds != null
         ? String(o.recursion.lease_seconds)
@@ -104,6 +126,16 @@ function fromOrder(o: SessionOrder, fallbackPreset: string): Draft {
   };
 }
 
+const externalDecider = (d: Draft) =>
+  d.recursion &&
+  (!!d.direct ||
+    (d.decider.startsWith("provider:") &&
+      ![
+        "provider:akouo",
+        "provider:rules",
+        "provider:local_ecology",
+        "provider:local_structured",
+      ].includes(d.decider)));
 function toOrder(d: Draft): SessionOrder {
   const lease = parseDecimal(d.leaseSeconds);
   return {
@@ -135,7 +167,27 @@ function toOrder(d: Draft): SessionOrder {
       ? {
           enabled: true,
           context: d.context,
-          decider: d.decider,
+          decider: d.direct
+            ? "provider:" + d.direct.target.provider_id
+            : d.decider,
+          ...(externalDecider(d)
+            ? {
+                model_id: d.direct?.target.model_id ?? d.model.trim(),
+                allow_external_text: d.external,
+                allow_external_memory: d.external,
+                allow_external_speech: d.external,
+              }
+            : {}),
+          ...(d.direct
+            ? {
+                decision_harness: d.direct.target,
+                decision_effort: d.direct.effort,
+                decision_limits: {
+                  deadline_seconds: d.deadline,
+                  max_output_tokens: d.tokens,
+                },
+              }
+            : {}),
           ...(lease && lease >= 30 && d.stations.length
             ? { lease_seconds: Math.min(900, Math.round(lease)) }
             : {}),
@@ -169,6 +221,8 @@ export function SessionOrderForm({
   onPlaced?: () => void;
 }) {
   const id = useId();
+  const harnesses = useHarnesses();
+  const [reviewed, setReviewed] = useState("");
   const [mode, setMode] = useState<Mode>("form");
   const [choices, setChoices] = useState<Choices | null>(null);
   const [saved, setSaved] = useState<SavedOrder[]>([]);
@@ -215,12 +269,18 @@ export function SessionOrderForm({
     return () => controller.abort();
   }, []);
   const change = (patch: Partial<Draft>) => {
-    setDraft((d) => ({ ...d, ...patch }));
+    setDraft((d) => ({ ...d, ...patch, external: patch.external ?? false }));
+    setReviewed("");
     setPreview(null);
     setOrder(null);
     setPlaced("");
   };
   async function look(next: SessionOrder) {
+    setReviewed("");
+    if (compact && next.recursion?.allow_external_text) {
+      setError("Open Sessions on the station to review an external decider.");
+      return;
+    }
     setBusy("Reading the order…");
     setError("");
     setPlaced("");
@@ -250,7 +310,12 @@ export function SessionOrderForm({
     }
   }
   async function place() {
-    if (!order || !preview) return;
+    if (
+      !order ||
+      !preview ||
+      (order.recursion?.allow_external_text && preview.digest !== reviewed)
+    )
+      return;
     setBusy("Putting it in the line…");
     setError("");
     try {
@@ -532,26 +597,106 @@ export function SessionOrderForm({
             </label>
             {draft.recursion && (
               <>
-                <label htmlFor={field("decider")}>Decider</label>
-                <select
-                  id={field("decider")}
-                  value={draft.decider}
-                  onChange={(e) => change({ decider: e.target.value })}
-                >
-                  <option value="akouo">AKOÚŌ</option>
-                  <option value="rules">Rules</option>
-                  <option value="local_planner">
-                    The local planner
-                    {admissions && !admissions.local_planner
-                      ? " (not yet admitted)"
-                      : ""}
-                  </option>
-                  {(choices?.providers ?? []).map((p) => (
-                    <option key={p.id} value={`provider:${p.id}`}>
-                      Provider: {p.name}
-                    </option>
-                  ))}
-                </select>
+                {!compact && !!harnesses?.allowances.length && <Providers />}
+                {!compact &&
+                  (!!harnesses?.allowances.length || draft.direct) && (
+                    <div className="h-band">
+                      <ModelChoice
+                        role="decision"
+                        label="Direct recursive decider"
+                        selection={draft.direct}
+                        empty="Use the station decider"
+                        change={(direct) =>
+                          change({ direct, decider: "akouo", model: "" })
+                        }
+                      />
+                      {draft.direct && (
+                        <>
+                          <p>
+                            One text decision between windows. Windows use the
+                            listening preset. A stop or abstention ends the
+                            session.
+                          </p>
+                          <div className="h-columns">
+                            <label>
+                              Deadline (seconds)
+                              <input
+                                type="number"
+                                required
+                                min={5}
+                                max={900}
+                                value={draft.deadline}
+                                onChange={(e) =>
+                                  change({ deadline: Number(e.target.value) })
+                                }
+                              />
+                            </label>
+                            <label>
+                              Output tokens
+                              <input
+                                type="number"
+                                required
+                                min={64}
+                                max={8192}
+                                value={draft.tokens}
+                                onChange={(e) =>
+                                  change({ tokens: Number(e.target.value) })
+                                }
+                              />
+                            </label>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                {!draft.direct && (
+                  <>
+                    <label htmlFor={field("decider")}>Decider</label>
+                    <select
+                      id={field("decider")}
+                      value={draft.decider}
+                      onChange={(e) =>
+                        change({ decider: e.target.value, model: "" })
+                      }
+                    >
+                      <option value="akouo">AKOÚŌ</option>
+                      <option value="rules">Rules</option>
+                      <option value="local_planner">
+                        The local planner
+                        {admissions && !admissions.local_planner
+                          ? " (not yet admitted)"
+                          : ""}
+                      </option>
+                      {(choices?.providers ?? [])
+                        .filter(
+                          (p) =>
+                            !compact ||
+                            [
+                              "akouo",
+                              "rules",
+                              "local_ecology",
+                              "local_structured",
+                            ].includes(p.id),
+                        )
+                        .map((p) => (
+                          <option key={p.id} value={`provider:${p.id}`}>
+                            Provider: {p.name}
+                          </option>
+                        ))}
+                    </select>
+                    {externalDecider(draft) && (
+                      <label>
+                        External model ID
+                        <input
+                          required
+                          maxLength={255}
+                          value={draft.model}
+                          onChange={(e) => change({ model: e.target.value })}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
                 <label htmlFor={field("context")}>Decision context</label>
                 <select
                   id={field("context")}
@@ -565,6 +710,19 @@ export function SessionOrderForm({
                   <option value="session">This session</option>
                   <option value="workspace">Workspace acoustic memory</option>
                 </select>
+                {externalDecider(draft) && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      required
+                      checked={draft.external}
+                      onChange={(e) => change({ external: e.target.checked })}
+                    />
+                    Allow the selected decider to receive {draft.context}{" "}
+                    account text, memory and possible speech content between
+                    windows. The provider may retain text and use quota.
+                  </label>
+                )}
                 {draft.stations.length > 0 && (
                   <>
                     <label htmlFor={field("lease")}>
@@ -593,7 +751,25 @@ export function SessionOrderForm({
               Private: the relay hands nothing of this session
             </label>
           </fieldset>
-          <button type="submit" disabled={!!busy || !draft.preset}>
+          <button
+            type="submit"
+            disabled={
+              !!busy ||
+              !draft.preset ||
+              (externalDecider(draft) &&
+                (!draft.external ||
+                  !!(
+                    draft.direct &&
+                    (!draft.direct.effort ||
+                      budgetProblem(
+                        harnesses?.allowances.find(
+                          (a) =>
+                            a.harness_id === draft.direct?.target.harness_id,
+                        ),
+                      ))
+                  )))
+            }
+          >
             Read the order
           </button>
           {!draft.preset && choices && (
@@ -640,6 +816,19 @@ export function SessionOrderForm({
               <dd>{preview.ceiling.hours} hours</dd>
             </div>
           </dl>
+          {order.recursion?.allow_external_text && (
+            <label>
+              <input
+                type="checkbox"
+                checked={reviewed === preview.digest}
+                onChange={(e) =>
+                  setReviewed(e.target.checked ? preview.digest : "")
+                }
+              />
+              Confirm external text, memory and speech for this order and its
+              selected context. A saved order keeps these settings.
+            </label>
+          )}
           <div className="session-actions">
             <button
               type="button"
@@ -658,7 +847,13 @@ export function SessionOrderForm({
             {!compact && (
               <button
                 type="button"
-                disabled={!!busy}
+                disabled={
+                  !!busy ||
+                  !!(
+                    order.recursion?.allow_external_text &&
+                    reviewed !== preview.digest
+                  )
+                }
                 onClick={async () => {
                   const name = order.title.trim() || "Saved session";
                   const slug = presetSlug(name);
@@ -687,7 +882,13 @@ export function SessionOrderForm({
             <button
               type="button"
               className="primary"
-              disabled={!!busy}
+              disabled={
+                !!busy ||
+                !!(
+                  order.recursion?.allow_external_text &&
+                  reviewed !== preview.digest
+                )
+              }
               onClick={() => void place()}
             >
               Put in line

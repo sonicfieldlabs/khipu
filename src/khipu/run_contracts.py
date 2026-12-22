@@ -10,15 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .acoustics import Aperture
 from .circuit import StationRules
+from .harness_listening import Effort
 from .listening import Selection
-from .model_contracts import DecisionSettings
+from .model_contracts import DecisionSettings, HarnessTarget
 
 
 class RunOptions(BaseModel):
     aperture: Aperture | None = None
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     source: Selection
-    allow_external_audio: bool = False
+    allow_external_audio: bool = Field(default=False, strict=True)
     memory: Literal["record_audio", "record"] = "record_audio"
     retention_mode: Literal["preserve", "temp_buffer", "do_not_preserve"] | None = None
     buffer_ttl_seconds: float | None = Field(default=None, ge=1.0, le=86400.0)
@@ -38,6 +39,11 @@ class RunOptions(BaseModel):
     # decision service that consumes it arrives in T3; a stored None keeps
     # every legacy run and preset reading unchanged.
     decision: DecisionSettings | None = None
+    # Omission preserves historical preset, program and session bytes.
+    reasoning_harness: HarnessTarget | None = Field(default=None, exclude_if=lambda v: v is None)
+    decision_harness: HarnessTarget | None = Field(default=None, exclude_if=lambda v: v is None)
+    reasoning_effort: Effort | None = Field(default=None, exclude_if=lambda v: v is None)
+    decision_effort: Effort | None = Field(default=None, exclude_if=lambda v: v is None)
     # A routed loop's circuit (docs/listening-circuit.md): station rules, soundings, recursion.
     circuit: StationRules | None = None
     question: str = Field(
@@ -78,6 +84,25 @@ class RunOptions(BaseModel):
 
     @model_validator(mode="after")
     def compatible(self):
+        if (self.reasoning_effort and not self.reasoning_harness) or (
+            self.decision_effort and not self.decision_harness
+        ):
+            raise ValueError("A direct effort requires a corresponding pin")
+        if pin := self.reasoning_harness:
+            if not self.reasoning or pin.role != "reasoning":
+                raise ValueError("A reasoning pin requires an enabled reasoning stage")
+            if (self.provider_id, self.model_id) != (pin.provider_id, pin.model_id):
+                raise ValueError("Reasoning pin and provider/model disagree")
+        if pin := self.decision_harness:
+            if not self.decision or not self.decision.enabled or pin.role != "decision":
+                raise ValueError("A decision pin requires an enabled decision stage")
+            if (self.decision.provider_id, self.decision.model_id) != (
+                pin.provider_id,
+                pin.model_id,
+            ):
+                raise ValueError("Decision pin and provider/model disagree")
+            if self.decision.fallback != "stop":
+                raise ValueError("An exact decision pin cannot fall back to another provider")
         if self.aperture is not None:
             if self.source.aperture is not None and self.aperture != self.source.aperture:
                 raise ValueError("Shared aperture conflicts with source aperture")

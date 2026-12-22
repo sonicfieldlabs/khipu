@@ -739,7 +739,7 @@ def test_the_brief_says_what_runs_and_what_waits_without_any_listening_text(desk
     assert brief["arrivals"]["unheard"] == 1 and brief["arrivals"]["by_state"] == {"queued": 1}
     assert brief["recent"] == [] and brief["program"] is None and brief["programs"] == []
     gate.set()
-    control.threads["desk_brief_1"].join(10)
+    settle(SimpleNamespace(control=control), "desk_brief_1")
     run = control.get("desk_brief_1")
     run["results"]["reasoning_answer"] = SECRETS[1]
     control.save(run)
@@ -1077,7 +1077,7 @@ def test_a_start_that_names_its_agent_is_model_proposed_and_says_who(desk):
     headers = {"X-Khipu-Agent": "arpa"}
     claimed = dict(asked, request_id="agent-arpa_direct01", initiator_class="operator_manual")
     assert http.post("/api/owner/control/run", json=claimed, headers=headers).status_code == 200
-    control.threads["agent-arpa_direct01"].join(10)
+    settle(SimpleNamespace(control=control), "agent-arpa_direct01")
     run = control.get("agent-arpa_direct01")
     assert run["initiator_class"] == "model_proposed_admitted"
     assert run["request_origin"] == {"ingress": "loopback", "agent": "agent:arpa"}
@@ -1085,7 +1085,7 @@ def test_a_start_that_names_its_agent_is_model_proposed_and_says_who(desk):
     assert (
         http.post("/api/owner/control/run", json=dict(asked, request_id="desk_direct_01"))
     ).status_code == 200
-    control.threads["desk_direct_01"].join(10)
+    settle(SimpleNamespace(control=control), "desk_direct_01")
     own = control.get("desk_direct_01")
     assert own["initiator_class"] == "operator_manual"
     assert own["request_origin"] == {"ingress": "loopback"}

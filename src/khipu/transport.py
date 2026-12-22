@@ -13,10 +13,10 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .operation_policy import operation_for, require_local
+from .operation_policy import agent_of, operation_for, require_local
 from .owner_adapters import poll_owner
 from .owner_operations import identity, outcome, owner_control
-from .scheduling import ScheduleStore, canonical
+from .scheduling import ScheduleStore, canonical, scheduled_configuration
 from .transport_lifecycle import action_update_allowed, command_transition, dispatch_failure
 
 LOGGER = logging.getLogger(__name__)
@@ -57,6 +57,20 @@ def bind_worker(function):
         return context.run(work)
 
     return run
+
+
+def admission_stopped():
+    """Non-blocking stop check for a provider turn that cannot itself be paused."""
+    current = _current.get()
+    if not current:
+        return False
+    manager, epoch = current
+    return (
+        manager.closed.is_set()
+        or manager.mode == "stopped"
+        or manager.lease_failed
+        or manager.epoch != epoch
+    )
 
 
 def checkpoint():
@@ -482,13 +496,14 @@ class Transport:
                 snapshot = self.store.snapshot(entry["snapshot_id"])
                 if snapshot["sha256"] != entry["snapshot_hash"]:
                     raise ValueError("Pinned snapshot changed")
+                configuration = scheduled_configuration(snapshot, entry)
                 with self.context(dispatch_epoch):
                     self.checkpoint(dispatch_epoch)
                     # Request IDs also protect coordinator dispatch if acknowledgement is lost.
                     request_id = uuid4().hex
                     self.store.settle(receipt, "dispatching", request_id=request_id)
                     dispatched = True
-                    result = self.dispatch(snapshot["configuration"], entry["target"], request_id)
+                    result = self.dispatch(configuration, entry["target"], request_id)
                 self.store.settle(
                     receipt, "dispatched", execution_id=result.get("id"), request_id=request_id
                 )
@@ -919,6 +934,12 @@ def mount(app, origins, control, programs, discovery, situated):
     @router.post("/agenda/save")
     async def add(request: Request):
         value = await request.json()
+        if not isinstance(value, dict):
+            raise HTTPException(422, "Expected an agenda entry")
+        if value.get("direct_text"):
+            require_local(request)
+            if agent_of(request):
+                raise HTTPException(403, "Only the local operator can authorize scheduled text")
         return await asyncio.to_thread(lambda: service().store.add_entry(value))
 
     @router.post("/agenda/{identifier}/disable")
@@ -937,7 +958,7 @@ def mount(app, origins, control, programs, discovery, situated):
         return value
 
     @router.post("/agenda/{identifier}/{action}")
-    def edit_agenda(identifier: str, action: str):
+    def edit_agenda(identifier: str, action: str, request: Request):
         from .scheduling import next_occurrence
 
         store = service().store
@@ -955,6 +976,10 @@ def mount(app, origins, control, programs, discovery, situated):
                 return {"status": "deleted"}
             if action != "enable":
                 raise HTTPException(422, "Choose enable, disable or delete")
+            if entry.get("direct_text"):
+                require_local(request)
+                if agent_of(request):
+                    raise HTTPException(403, "Only the local operator can enable scheduled text")
             snapshot = store.snapshot(entry["snapshot_id"], db)
             if snapshot["sha256"] != entry["snapshot_hash"]:
                 raise HTTPException(409, "Snapshot changed")

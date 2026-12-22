@@ -26,6 +26,10 @@ PRIVATE = {
     "session_id",
     "microphone_session_id",
     "capture_grant",
+    "allow_external_audio",
+    "allow_external_text",
+    "allow_external_memory",
+    "allow_external_speech",
     "permission_ref",
     "expires_at",
     "operation_id",
@@ -66,6 +70,8 @@ def normalize(value):
             raise ValueError("Configuration is too deeply nested")
         if isinstance(item, dict):
             result = {k: clean(v, depth + 1) for k, v in item.items() if k.lower() not in PRIVATE}
+            if "kind" in item and "ref" in item:
+                result.pop("external", None)
             if item.get("kind") in {"microphone", "remote"}:
                 result["ref"] = ""
             if "retention" in result:
@@ -110,9 +116,90 @@ def next_occurrence(entry, after):
     raise ValueError("No next occurrence")
 
 
+def scheduled_configuration(snapshot, entry):
+    """Bind a separate agenda grant to the frozen target. Never authorize a loaded draft."""
+    from copy import deepcopy
+
+    from .external_access import external_audio, remote_text
+    from .run_contracts import RunOptions
+
+    configuration = deepcopy(snapshot["configuration"])
+    target = entry["target"]
+    if (
+        entry.get("snapshot_hash") != snapshot["sha256"]
+        or entry.get("revision") != snapshot["revision"]
+    ):
+        raise ValueError("Agenda must pin the exact snapshot revision and hash")
+
+    def program_steps(plan):
+        if not isinstance(plan, dict) or not isinstance(plan.get("steps", []), list):
+            raise ValueError("Invalid scheduled program")
+        return plan.get("steps", [])
+
+    if target == "quick":
+        steps = [configuration["options"]]
+    elif target in {"loop", "chain"}:
+        steps = program_steps(configuration.get(target, {}))
+    elif target == "swarm":
+        steps = [step for agent in configuration.get("swarm", []) for step in program_steps(agent)]
+    else:
+        steps = []
+    direct = False
+    for step in steps:
+        if not isinstance(step, dict):
+            raise ValueError("Invalid scheduled step")
+        if not (step.get("reasoning_harness") or step.get("decision_harness")):
+            continue
+        direct = True
+        if entry.get("direct_text") is not True or target != configuration["target"]:
+            raise ValueError("Authorize direct text for this exact scheduled target")
+        if not isinstance(step.get("source"), dict) or not step["source"].get("ref"):
+            raise ValueError("Scheduled direct text requires a persistent source")
+        options = RunOptions.model_validate(step)
+        source = options.source
+        decision = options.decision
+        if (
+            not source.ref
+            or source.kind in {"cosmic", "microphone"}
+            or source.ref.startswith("folder:")
+            or external_audio(source)
+            or source.allow_external_audio
+            or source.external
+            or (
+                options.reasoning
+                and not options.reasoning_harness
+                and remote_text(options.provider_id, options.model_id)
+            )
+            or (options.reasoning and "web" in options.reasoning_context)
+            or (
+                decision
+                and decision.enabled
+                and (
+                    decision.fallback != "stop"
+                    or (
+                        not options.decision_harness
+                        and remote_text(decision.provider_id, decision.model_id)
+                    )
+                )
+            )
+        ):
+            raise ValueError(
+                "Scheduled direct text requires a persistent source, local audio and no other external routes"
+            )
+        step["source"]["external"] = dict(
+            kind=source.kind, ref=source.ref, text=True, memory=True, speech=True
+        )
+        if options.decision_harness:
+            step["decision"]["allow_external_text"] = True
+    if entry.get("direct_text") and not direct:
+        raise ValueError("No direct models in this scheduled target")
+    return configuration
+
+
 def validate_entry(value):
     if set(value) - {
         "name",
+        "direct_text",
         "snapshot_id",
         "snapshot_hash",
         "revision",
@@ -124,6 +211,8 @@ def validate_entry(value):
         "overlap",
     }:
         raise ValueError("Unknown agenda fields")
+    if type(value.get("direct_text", False)) is not bool:
+        raise ValueError("Direct text permission must be boolean")
     if value.get("target") not in TARGETS:
         raise ValueError("Choose a run target")
     ZoneInfo(value["timezone"])
@@ -314,6 +403,7 @@ class ScheduleStore:
                 or entry.get("revision") != snapshot["revision"]
             ):
                 raise ValueError("Agenda must pin the exact snapshot revision and hash")
+            scheduled_configuration(snapshot, entry)
             if db.execute("SELECT count(*) FROM agenda").fetchone()[0] >= 64:
                 raise ValueError("Agenda limit reached (64)")
             next_time = next_occurrence(entry, self.clock())

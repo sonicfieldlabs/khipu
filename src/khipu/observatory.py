@@ -11,8 +11,9 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from . import direct_memory
 from .library_pages import library_inventory
 from .operations import now
 from .source_inputs import owner_request
@@ -176,6 +177,11 @@ def project(parts):
                 "origin",
             )
         }
+        for key in ("harness_id", "provider_id", "model_id"):
+            if m.get(key):
+                card[key] = m[key]
+        if m.get("originating_app") == "oida" and "agent" in (m.get("listener_types") or []):
+            card["harness_id"] = "oida"
         node(
             "memory:" + rid,
             "memory",
@@ -185,6 +191,8 @@ def project(parts):
             status="retained",
             tags=[text(t, 80) for t in m.get("tags", [])[:8] if isinstance(t, str)],
             card=card,
+            model=m.get("model_id"),
+            provider=m.get("provider_id"),
             detail=text(m.get("summary")),
             accounts=m.get("listening_count", 0),
             listeners=m.get("distinct_listener_count", 0),
@@ -290,6 +298,22 @@ def project(parts):
             mid = memory(landmark.get("record_id"))
             if mid:
                 nodes[mid]["landmark"] = True
+        for index, inquiry in enumerate(p.get("direct_inquiries", [])[-8:]):
+            pin = inquiry["requested"]
+            identifiers.add(
+                node(
+                    f"inquiry:{p['id']}:{index}",
+                    "attention",
+                    "Text inquiry",
+                    status="complete",
+                    model=inquiry["effective_model"],
+                    provider=pin["provider_id"],
+                    harness_id=pin["harness_id"],
+                    effort=inquiry["effort"],
+                    detail="Interpretation of permitted listening accounts. No audio sent.",
+                    href=href,
+                )
+            )
         decisions = p.get("decisions", [])[-8:]
         for d in decisions:
             result = d.get("decision") or {}
@@ -305,6 +329,14 @@ def project(parts):
                 reason=text(move.get("reason")),
                 model=d.get("model_id"),
                 provider=d.get("provider_id"),
+                **(
+                    dict(
+                        harness_id=d["direct"]["requested"]["harness_id"],
+                        effort=d["direct"]["effort"],
+                    )
+                    if d.get("direct")
+                    else {}
+                ),
                 basis=text(d.get("basis")),
                 href=href,
                 findings=[
@@ -840,10 +872,10 @@ class Feed:
         self.last = None
         self.last_at = 0
 
-    def read(self):
+    def read(self, direct=()):
         with self.lock:
             tick = time.monotonic()
-            if self.last and tick - self.last_at < 2:
+            if not direct and self.last and tick - self.last_at < 2:
                 return deepcopy(self.last)
             due = {
                 name: read
@@ -874,7 +906,13 @@ class Feed:
                     except Exception:
                         self.errors[name] = "unavailable"
                     self.checked[name] = tick
-            value = project(self.cache)
+            inputs = self.cache
+            if direct:
+                local = self.cache.get("memory", {}).get("records", [])
+                inputs = dict(
+                    self.cache, memory={"records": direct_memory.merge_cards(local, direct, 81)}
+                )
+            value = project(inputs)
             value.update(
                 observed_at=now(),
                 parts={
@@ -890,11 +928,12 @@ class Feed:
                     for name in self.readers
                 },
                 window="Up to 80 recent memories, 100 sounds, 30 runs and 24 attention paths or programs. Referenced ancestors may lie outside this projection window.",
-                memory_has_more=len(self.cache.get("memory", {}).get("records", [])) > 80,
+                memory_has_more=len(inputs.get("memory", {}).get("records", [])) > 80,
                 attention_has_more=len(self.cache.get("attention", {}).get("chains", [])) > 24,
                 programs_have_more=len(self.cache.get("programs", {}).get("programs", [])) > 24,
             )
-            self.last, self.last_at = value, tick
+            if not direct:
+                self.last, self.last_at = value, tick
             return deepcopy(value)
 
 
@@ -932,8 +971,18 @@ def build_router(origins, get_control, get_programs, situated, get_discovery, ge
     router = APIRouter(prefix="/api/owner/observatory")
 
     @router.get("")
-    def state():
-        value = feed.read()
+    def state(request: Request):
+        # Never project a previously cached direct account on policy failure.
+        workspace = direct_memory.reader(request)
+        try:
+            direct = direct_memory.recent_cards(
+                lambda path: call("akousmata", path), workspace, origins, 81, request=request
+            )
+        except HTTPException:
+            value = feed.read()
+            value["parts"]["direct_memory"] = {"state": "unavailable", "cached": False}
+        else:
+            value = feed.read(direct) if direct else feed.read()
         if get_transport:
             store = get_transport().store
             snapshots = store.snapshots()[:64]

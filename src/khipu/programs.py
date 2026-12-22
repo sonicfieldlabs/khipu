@@ -1416,6 +1416,12 @@ def build_router(get_control):
             value = SwarmSubmit.model_validate_json(await body(request))
         except ValidationError as exc:
             raise HTTPException(422, str(exc.errors()[0]["msg"])) from exc
+        if any(step.source.external for plan in value.agents for step in plan.steps):
+            from .operation_policy import agent_of, require_local
+
+            require_local(request)
+            if agent_of(request):
+                raise HTTPException(403, "Only the local operator can grant external access")
         return await asyncio.to_thread(service().start_swarm, value)
 
     @router.post("/presets")

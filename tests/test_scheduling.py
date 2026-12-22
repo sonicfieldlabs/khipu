@@ -163,3 +163,106 @@ def test_snapshot_cap_is_enforced_under_transactions(store):
         snapshot(store)
     with pytest.raises(Exception, match="limit reached"):
         snapshot(store)
+
+
+@pytest.mark.parametrize("target", ["quick", "chain", "loop", "swarm"])
+def test_separate_scheduled_direct_grant_matches_snapshot_and_only_selected_steps(store, target):
+    from khipu.run_contracts import RunOptions
+    from khipu.scheduling import scheduled_configuration
+
+    pin = dict(
+        role="decision",
+        harness_id="codex",
+        transport="codex_app_server",
+        provider_id="openai",
+        model_id="test",
+        deployment_id="deployment",
+    )
+    src = dict(kind="library", ref="a" * 64, label="Example")
+    step = dict(
+        source=dict(
+            src,
+            external=dict(kind="library", ref=src["ref"], speech=True, text=True),
+            allow_external_audio=True,
+        ),
+        decision=dict(
+            enabled=True, provider_id="openai", model_id="test", allow_external_text=True
+        ),
+        decision_harness=pin,
+        decision_effort="medium",
+    )
+    plan = dict(steps=[step, dict(source=src)])
+    saved = store.save_snapshot(
+        "Direct", dict(target=target, options=step, chain=plan, loop=plan, swarm=[plan])
+    )
+    assert "external" not in str(saved["configuration"])
+    args = dict(target=target, snapshot_id=saved["id"], snapshot_hash=saved["sha256"], revision=1)
+    with pytest.raises(ValueError, match="Authorize"):
+        entry(store, **args)
+    with pytest.raises(ValueError, match="boolean"):
+        entry(store, **args, direct_text=1)
+    e = entry(store, **args, direct_text=True)
+    active = scheduled_configuration(saved, e)
+    step = (
+        active["options"]
+        if target == "quick"
+        else (active["swarm"][0] if target == "swarm" else active[target])["steps"][0]
+    )
+    selected = RunOptions.model_validate(step)
+    assert (
+        selected.source.external.ref == src["ref"]
+        and selected.source.external.speech
+        and selected.source.external.text
+        and selected.source.external.memory
+        and not selected.source.external.web
+    )
+    assert selected.decision.allow_external_text and not selected.source.allow_external_audio
+    assert str(active).count("'external':") == 1
+    assert "external" not in str(saved["configuration"])
+    with pytest.raises(ValueError, match="exact"):
+        scheduled_configuration(saved, dict(e, snapshot_hash="c" * 64))
+    with pytest.raises(ValueError, match="exact"):
+        scheduled_configuration(saved, dict(e, target="loop" if target == "quick" else "quick"))
+
+
+@pytest.mark.parametrize("plan", [None, {"steps": None}, {"steps": [None]}])
+def test_invalid_scheduled_swarm_steps_are_refused_before_admission(store, plan):
+    saved = store.save_snapshot("Broken", dict(target="swarm", options={}, swarm=[plan]))
+    with pytest.raises(ValueError, match="Invalid scheduled"):
+        entry(
+            store,
+            target="swarm",
+            snapshot_id=saved["id"],
+            snapshot_hash=saved["sha256"],
+            direct_text=True,
+        )
+
+
+@pytest.mark.parametrize("case", ["microphone", "web", "external", "audio"])
+def test_scheduled_grant_cannot_authorize_additional_routes(store, case):
+    step = dict(
+        source=dict(kind="library", ref="b" * 64, label="Sound"),
+        decision=dict(enabled=True, provider_id="google", model_id="test"),
+        decision_harness=dict(
+            role="decision",
+            harness_id="antigravity",
+            transport="antigravity_acp",
+            provider_id="google",
+            model_id="test",
+            deployment_id="deployment",
+        ),
+        decision_effort="high",
+    )
+    if case == "microphone":
+        step["source"].update(kind="microphone", ref="device")
+    if case == "web":
+        step.update(reasoning=True, reasoning_context="web", provider_id="local_structured")
+    if case == "external":
+        step.update(reasoning=True, provider_id="openai", model_id="other")
+    if case == "audio":
+        step["source"].update(
+            audio_model=dict(provider_id="google", model_id="test", deployment_id="remote")
+        )
+    saved = store.save_snapshot("Other", dict(target="quick", options=step))
+    with pytest.raises(ValueError, match="persistent source"):
+        entry(store, snapshot_id=saved["id"], snapshot_hash=saved["sha256"], direct_text=True)

@@ -1,3 +1,5 @@
+import { StepRoles } from "./DirectRoles";
+import { Providers } from "./HarnessControls";
 import { readDraft, writeDraft } from "./draftStorage";
 import { EcologyControls } from "./EcologyControls";
 import { useEffect, useRef, useState } from "react";
@@ -167,6 +169,7 @@ export function useSwarmSetup({
   }
   const swarmSection = (
     <article className="source-panel swarm-setup">
+      <Providers />
       <div className="control-actions">
         <button
           disabled={agents.length >= 3 || catalog.ready === false}
@@ -298,6 +301,16 @@ export function useSwarmSetup({
                     }
                   />
                   {agent.steps.length > 1 && <h4>Step {stepIndex + 1}</h4>}
+                  <StepRoles
+                    options={step}
+                    update={(value) =>
+                      patch(index, {
+                        steps: agent.steps.map((s: Options, i: number) =>
+                          i === stepIndex ? value : s,
+                        ),
+                      })
+                    }
+                  />
                   <label>
                     Listening model
                     <select

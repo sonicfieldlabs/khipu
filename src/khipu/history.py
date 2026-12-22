@@ -12,6 +12,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from . import direct_memory
+from .accounts import listening_accounts
 from .library_pages import library_inventory
 from .owners import checked_origin
 from .source_inputs import owner_request
@@ -304,8 +306,47 @@ def build_router(
             request=request,
         )
 
+    def project_snapshot(snapshot, request):
+        # The immutable snapshot stores only the reference and digest for a
+        # direct account. A restriction, edit, outage or forgetting wins today.
+        for chain in snapshot.get("chains", []):
+            if isinstance(chain.get("record"), dict):
+                chain["accounts"] = listening_accounts(chain["record"])
+        refs = snapshot.get("direct_refs", {})
+        if not refs:
+            return snapshot
+        try:
+            allowed = direct_memory.current_records(
+                direct_memory.reader(request), origins, list(refs)
+            )
+        except HTTPException:
+            allowed = {}
+        chains = snapshot["chains"]
+        for rid, record in allowed.items():
+            if refs[rid] == direct_memory.digest(record):
+                direct_memory.bind(request, record)
+                chains.append(
+                    dict(
+                        card=direct_memory.direct_card(record),
+                        record=record,
+                        accounts=listening_accounts(record),
+                        sha256=refs[rid],
+                        sounds=[],
+                        reasoning=[],
+                    )
+                )
+        chains.sort(
+            key=lambda row: (row["card"].get("created_at") or "", row["card"]["akousma_id"]),
+            reverse=True,
+        )
+        snapshot.pop("direct_refs")
+        snapshot["unavailable_direct_count"] = len(refs) - sum(
+            1 for c in chains if c["card"]["akousma_id"] in refs
+        )
+        return snapshot
+
     @router.get("/{identifier}")
-    def detail(identifier: str):
+    def detail(identifier: str, request: Request):
         db = database()
         if db is None:
             raise HTTPException(404, "Snapshot not found")
@@ -313,7 +354,7 @@ def build_router(
             row = db.execute("SELECT payload FROM snapshots WHERE id=?", (identifier,)).fetchone()
             if not row:
                 raise HTTPException(404, "Snapshot not found")
-            return json.loads(row[0])
+            return project_snapshot(json.loads(row[0]), request)
         except (sqlite3.DatabaseError, json.JSONDecodeError) as exc:
             status = 423 if "locked" in str(exc).lower() else 409
             raise HTTPException(
@@ -322,12 +363,21 @@ def build_router(
         finally:
             db.close()
 
-    def capture():
+    def capture(request):
+        workspace = direct_memory.reader(request)
         cards = call("akousmata", "/api/records?app_filter=oida&accountable=true&limit=101")[
             "records"
         ]
+        direct = direct_memory.recent_cards(
+            lambda path: call("akousmata", path), workspace, origins, 101
+        )
+        cards = direct_memory.merge_cards(cards, direct, 101)
+        direct_ids = {c["akousma_id"] for c in direct}
+        selected = [c["akousma_id"] for c in cards[:100] if c["akousma_id"] in direct_ids]
         library = Lineage(
             library_inventory(lambda path: call("germ", path), owner=origins.get("germ"))["items"]
+            if "germ" in origins or not selected
+            else []
         )
 
         if situated is not None:
@@ -355,7 +405,9 @@ def build_router(
             )
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            chains = list(pool.map(retain, cards[:100]))
+            chains = list(
+                pool.map(retain, [c for c in cards[:100] if c["akousma_id"] not in direct_ids])
+            )
         execution_page = (
             executions(limit=200, offset=0, text="", kind="all")
             if get_control
@@ -385,6 +437,11 @@ def build_router(
             ),
             audio_policy="Audio remains in the local library; this snapshot caches records and lineage, not audio bytes.",
         )
+        if selected:
+            current = direct_memory.current_records(workspace, origins, selected)
+            if len(current) != len(selected):
+                raise HTTPException(423, "Listening access changed during capture")
+            snapshot["direct_refs"] = {rid: direct_memory.digest(r) for rid, r in current.items()}
         payload = json.dumps(snapshot, ensure_ascii=False)
         if len(payload.encode()) > 32 * 1024 * 1024:
             raise HTTPException(413, "Snapshot exceeds 32 MiB; no partial snapshot was saved")
@@ -393,17 +450,17 @@ def build_router(
             with db:
                 db.execute(
                     "INSERT INTO snapshots VALUES (?,?,?,?)",
-                    (snapshot["id"], snapshot["captured_at"], len(chains), payload),
+                    (snapshot["id"], snapshot["captured_at"], len(chains) + len(selected), payload),
                 )
         finally:
             db.close()
-        return snapshot
+        return project_snapshot(snapshot, request)
 
     @router.post("")
     async def save(request: Request):
         origin = request.headers.get("origin")
         if origin and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(403, "History requires the same origin")
-        return await asyncio.to_thread(capture)
+        return await asyncio.to_thread(capture, request)
 
     return router

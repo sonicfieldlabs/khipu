@@ -192,6 +192,7 @@ def test_workspace_open_launches_supervised_restart(tmp_path, monkeypatch):
     launcher.write_text("# fixture launcher\n")
     monkeypatch.setenv("LISTENINGSTACK_CONFIG", str(config))
     monkeypatch.setenv("LISTENINGSTACK_LAUNCHER", str(launcher))
+    monkeypatch.delenv("KHIPU_RESTART_WAIT_SECONDS", raising=False)
     calls = []
 
     class Child:
@@ -217,18 +218,21 @@ def test_workspace_open_launches_supervised_restart(tmp_path, monkeypatch):
             )
         assert response.status_code == 200
         assert response.json()["status"] == "restart_requested"
+        assert response.json()["wait_seconds"] == 90
         assert value.pending()["slug"] == "manual"
         assert calls[0][0][0][-1] == "manual"
         assert (
             json.loads((value.root / "runtime/restart-request.json").read_text())["pid"] == 424242
         )
         (value.root / "runtime/restart-request.json").unlink()
+        monkeypatch.setenv("KHIPU_RESTART_WAIT_SECONDS", "245")
         response = client.post(
             "/api/owner/workspaces/testing/restart",
             headers={"X-Centaur-Workspace": context.id, "X-Centaur-Generation": "g1"},
         )
         assert response.status_code == 200
         assert response.json()["status"] == "restart_requested"
+        assert response.json()["wait_seconds"] == 245
         assert calls[-1][0][0][-1] == "testing"
         (value.root / "runtime/restart-request.json").unlink()
         response = client.post(

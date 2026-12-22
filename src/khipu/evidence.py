@@ -8,9 +8,10 @@ from threading import BoundedSemaphore
 from urllib.parse import quote
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from . import direct_memory
 from .source_inputs import owner_request
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -109,6 +110,8 @@ def build_router(origins):
         return "/api/records/" + quote(identifier, safe="")
 
     def bundle(identifier):
+        if identifier.startswith(direct_memory.PREFIX):
+            raise HTTPException(404, "No spectral bundle retained for direct accounts")
         base = path(identifier)
         admitted = call(base + "/derivatives")
         record = call(base)["record"]
@@ -131,8 +134,13 @@ def build_router(origins):
         return value, view, data
 
     @router.get("/{identifier}")
-    def metadata(identifier: str):
+    def metadata(identifier: str, request: Request):
+        direct_memory.require_reader(request, identifier)
         record = call(path(identifier))["record"]
+        if identifier.startswith(direct_memory.PREFIX):
+            if not record or record.get("akousma_id") != identifier:
+                raise HTTPException(404, "Listening record unavailable")
+            direct_memory.bind(request, record)
         extensions = record.get("extensions", {})
         source_snapshot = (
             record.get("listening", {})

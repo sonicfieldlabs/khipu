@@ -35,6 +35,26 @@ workspace ID, generation and owner-derived storage fingerprint before publishing
 PID, start token and command identity, so Stop does not kill a reused PID or unrelated
 service. `status` is read-only and does not initialize stores.
 
+### Optional local planner
+
+Set `planner_enabled = false` above the first table in the private launcher
+configuration to leave the planner stopped on the next start. The launcher
+ignores its manifest, interpreter, checkout and port while disabled. Oída,
+MOSS, the independent Omni speech specialist and AKOÚŌ remain available
+under their own configurations. A run pinned to the planner still requires
+it. No other provider is substituted. To restore the planner, set the flag
+to `true` with a valid manifest and port and restart. Omitting the flag
+preserves the previous behavior for existing configurations.
+
+### Startup timing
+
+Each service normally has 25 seconds to prove readiness. Oída verifies specialist
+files before serving its identity. If a large deployment on external storage
+needs more time, set `oida_startup_timeout_seconds = 180` in `[runtime]`. The
+launcher accepts whole seconds from 25 to 300. Only Oída gets the extra time.
+The Workspaces page extends its 90-second restart watch by the same amount.
+All workspace and deployment checks still apply.
+
 In a supervised stack, Browser Open records `pending.json` and launches one detached
 `stack.py switch` request. The launcher holds the cross-process switch lease, refuses
 unsettled work, stops only receipt-owned children, verifies the target, then publishes

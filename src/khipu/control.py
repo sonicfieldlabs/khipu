@@ -19,8 +19,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
 from . import execution_cards, sqlite_util
+from .external_access import check_audio, check_budget, check_text, external_audio, same_source
 from .generator_selection import reason as generator_reason
 from .generator_selection import recheck
+from .harnesses import check_listener, require_run_harnesses
 from .job_status import read_generation_job, settled_job
 from .operations import BudgetEnded, observe
 from .owners import checked_origin
@@ -200,36 +202,17 @@ class RunService:
         return dict(runs=runs, presets=presets)
 
     def preflight(self, options):
-        source = options.source.model_copy(
-            update={
-                "allow_external_audio": options.allow_external_audio
-                or options.source.allow_external_audio
-            }
+        require_run_harnesses(
+            options, getattr(getattr(self, "situated", None), "direct_text", None)
         )
-        audio_model = getattr(source, "audio_model", None)
-        is_cloud_model = bool(audio_model and audio_model.provider_id in {"google", "alibaba"})
-        if is_cloud_model:
-            if source.kind == "cosmic":
-                raise HTTPException(
-                    400, "Cosmic signals cannot be dispatched to cloud audio providers"
-                )
-            if source.kind in {"microphone", "browser-microphone", "live_input"} and not (
-                options.allow_external_audio or source.allow_external_audio
-            ):
-                raise HTTPException(
-                    400, "Live microphone input requires explicit external audio permission"
-                )
-            budget = self.call("oida", "/reasoning/budget")
-            is_enabled = bool(
-                budget.get("enabled", False) or budget.get("config", {}).get("enabled", False)
-            )
-            if not is_enabled:
-                raise HTTPException(400, "Cloud trial budget is not enabled")
-            rem = budget.get("remaining_usd", budget.get("balance", {}).get("remaining_usd", 0.0))
-            if rem <= 0:
-                raise HTTPException(400, "Cloud trial budget is exhausted")
+        source = options.source.model_copy()
+        external = check_audio(source)
+        if external:
+            check_budget(self.call("oida", "/reasoning/budget"))
         controls = self.call("oida", "/listening/options")
         check_specialists(source, controls)
+        if check_audio(source, controls) and not external:
+            check_budget(self.call("oida", "/reasoning/budget"))
         if source.kind != "cosmic":
             route = next(
                 (
@@ -249,19 +232,9 @@ class RunService:
                     ),
                     None,
                 )
-            if not route or (
-                route["moss_passes"]
-                and not any(
-                    (
-                        m.get("audio_model") == source.audio_model.model_dump()
-                        if source.audio_model
-                        else m["id"] == source.model_id
-                    )
-                    and m["available"]
-                    for m in controls["models"]
-                )
-            ):
+            if not route:
                 raise HTTPException(400, "Choose an available listening model and route")
+            check_listener(source, route, controls)
             if source.listening_mode and source.listening_mode not in controls["controls"]["modes"]:
                 raise HTTPException(400, "Choose an available listening modality")
         if source.kind == "radio" and (reason := refusal(source.ref)):
@@ -308,13 +281,33 @@ class RunService:
                 s["id"] == source.ref and s.get("sourceId") in COSMO_SOURCES for s in signals
             ):
                 raise HTTPException(400, "Choose an available cosmic signal")
-        if options.reasoning:
+        if options.reasoning and not options.reasoning_harness:
             catalog = self.call("oida", "/reasoning/workspace/options")
-            if not any(
-                p["id"] == options.provider_id and p.get("enabled") for p in catalog["providers"]
-            ):
+            provider = next(
+                (
+                    p
+                    for p in catalog["providers"]
+                    if p["id"] == options.provider_id and p.get("enabled")
+                ),
+                None,
+            )
+            if not provider:
                 raise HTTPException(409, "Enable the reasoning provider in Stack first")
-        if options.decision is not None and options.decision.enabled:
+            check_text(
+                source,
+                options.provider_id,
+                options.model_id,
+                locality=provider.get("locality"),
+                context=dict(
+                    memories="memory" in options.reasoning_context,
+                    web="web" in options.reasoning_context,
+                ),
+            )
+        if (
+            options.decision is not None
+            and options.decision.enabled
+            and not options.decision_harness
+        ):
             # T1/§5.1: the router is selected separately from the reasoner. A
             # decision provider must be connected; "rules" is always available.
             router_options = self.call("oida", "/reasoning/workspace/routing/options")
@@ -326,6 +319,17 @@ class RunService:
             wanted = options.decision.provider_id
             if wanted not in available:
                 raise HTTPException(409, f"Enable the {wanted} decision provider in Stack first")
+            decision = options.decision.model_dump()
+            for prefix in ("", "fallback_") if options.decision.fallback == "provider" else ("",):
+                provider = decision[prefix + "provider_id"]
+                row = next((r for r in router_options["providers"] if r.get("id") == provider), {})
+                check_text(
+                    source,
+                    provider,
+                    decision[prefix + "model_id"],
+                    locality=row.get("locality"),
+                    decision=decision,
+                )
         if options.generation != "off":
             catalog = self.call("germ", "/workspace/capabilities")
             entry = next(
@@ -357,12 +361,33 @@ class RunService:
 
         return source.expected_source_sha256
 
+    def _prepare_policy(self, options, policy=None):
+        if not self.situated:
+            return policy
+        if policy is None:
+            policy = deepcopy(self.situated.policy())
+        if hasattr(self.situated, "prepare"):
+            check_policy = deepcopy(policy or {})
+            check_policy.update(
+                enabled=options.reasoning,
+                provider_id=options.provider_id,
+                model_id=options.model_id,
+                context=dict(
+                    memories="memory" in options.reasoning_context,
+                    web="web" in options.reasoning_context,
+                ),
+                decision=options.decision.model_dump() if options.decision else None,
+            )
+            self.situated.prepare(options.source, check_policy)
+        return policy
+
     def preview_plan(self, options: RunOptions) -> dict:
         """Derive the exact preview of the next admitted operation without starting work or side effects."""
         refusal_reasons: list[str] = []
 
         try:
             self.preflight(options)
+            self._prepare_policy(options)
             preflight_valid = True
         except HTTPException as exc:
             preflight_valid = False
@@ -393,10 +418,7 @@ class RunService:
             refusal_reasons.append(f"Retention resolution failed: {exc}")
 
         cloud_budget_remaining_usd = None
-        if source.audio_model and getattr(source.audio_model, "provider_id", None) in {
-            "google",
-            "alibaba",
-        }:
+        if source.audio_model and external_audio(source):
             try:
                 b = self.call("oida", "/reasoning/budget")
                 cloud_budget_remaining_usd = b.get(
@@ -501,13 +523,12 @@ class RunService:
         # Preflight, the situated policy and its preparation are owner reads. They
         # happen outside the service lock so a slow owner cannot stall `get`, `save`
         # or the monitoring feed; admission is then re-checked under the lock.
+        if (request_origin or {}).get(
+            "ingress", "loopback"
+        ) != "loopback" and req.options.source.external:
+            raise HTTPException(403, "Only the local operator can grant external access")
         admitted_digest = self.preflight(req.options)
-        if policy is None and self.situated:
-            policy = deepcopy(self.situated.policy())
-        if self.situated and hasattr(self.situated, "prepare"):
-            check_policy = deepcopy(policy or {})
-            check_policy["enabled"] = req.options.reasoning
-            self.situated.prepare(req.options.source, check_policy)
+        policy = self._prepare_policy(req.options, policy)
         with self.lock:
             previous = self._admitted(req, owner)
             if previous is not None:
@@ -701,6 +722,9 @@ class RunService:
         resource_context = None
         try:
             options = RunOptions.model_validate(run["options"])
+            require_run_harnesses(
+                options, getattr(getattr(self, "situated", None), "direct_text", None)
+            )
             from .retention import (
                 create_retention_receipt,
                 resolve_effective_retention,
@@ -741,8 +765,6 @@ class RunService:
                     "retain_library_audio": effective_retention["effective_mode"] == "preserve",
                     "retention_mode": effective_retention["effective_mode"],
                     "buffer_ttl_seconds": effective_retention.get("ttl_seconds"),
-                    "allow_external_audio": options.allow_external_audio
-                    or options.source.allow_external_audio,
                 }
             )
             from .resources import listening_slot, operation_context
@@ -810,7 +832,7 @@ class RunService:
                         time.sleep(1)
                     else:
                         raise ValueError("Mac input did not provide a listening window")
-                    source = source.model_copy(update={"ref": mic})
+                    source = same_source(source, ref=mic)
                 self.done(run, "source", source.label)
                 self.stage(run, "listening")
                 operation_id = "control-" + hashlib.sha256(run["id"].encode()).hexdigest()[:40]
@@ -917,7 +939,7 @@ class RunService:
             # view reports unknown rather than a default.
             provenance = event.get("pass_provenance")
             if isinstance(provenance, list) and provenance:
-                run["results"]["pass_provenance"] = provenance[:4]
+                run["results"]["pass_provenance"] = provenance
             timings = raw.get("timings")
             if isinstance(timings, dict) and isinstance(timings.get("stages"), list):
                 # Where the owner says the listening's time went (oida/listen-timings/v1).
@@ -1028,6 +1050,7 @@ class RunService:
                     provider_id=options.provider_id,
                     model_id=options.model_id,
                 )
+                policy.pop("decision", None)
                 if routing_enabled:
                     policy["decision"] = decision_settings.model_dump()
                     if options.circuit is not None:
@@ -1060,6 +1083,22 @@ class RunService:
 
                 deadline = getattr(self.guards.get(run["id"]), "deadline_at", None)
                 deadline = deadline() if callable(deadline) else None
+                direct = {}
+                if options.decision_harness or options.reasoning_harness:
+                    direct = dict(
+                        direct=dict(
+                            reasoning=options.reasoning_harness.model_dump()
+                            if options.reasoning_harness
+                            else None,
+                            decision=options.decision_harness.model_dump()
+                            if options.decision_harness
+                            else None,
+                            reasoning_effort=options.reasoning_effort,
+                            decision_effort=options.decision_effort,
+                            question=options.question,
+                        ),
+                        direct_stop=self.events[run["id"]],
+                    )
                 with deadline_scope(deadline):
                     # A circuit that names a session is a chain of loops; any other is one loop.
                     follow = getattr(self.situated, "follow_session", None) or self.situated.follow
@@ -1068,6 +1107,7 @@ class RunService:
                         source,
                         policy=policy,
                         origin="control",
+                        initial_provenance=run["results"].get("pass_provenance"),
                         parent_id=run["id"],
                         budget_scope_id=run.get("execution_owner") or run["id"],
                         checkpoint=lambda: self.stage(run, "reasoning"),
@@ -1084,6 +1124,7 @@ class RunService:
                         admission=self.guards.get(run["id"]),
                         retention=effective_retention,
                         window_lease=run["results"].get("window_lease"),
+                        **direct,
                     )
                 run["results"]["reasoning_chain"] = chain
                 self.save(run)
@@ -1109,6 +1150,8 @@ class RunService:
                         ).encode()
                     ).hexdigest(),
                 )
+                if chain.get("direct_inquiries"):
+                    run["results"]["direct_inquiries"] = chain["direct_inquiries"]
                 if chain["decisions"]:
                     decision = chain["decisions"][-1]
                     run["results"].update(

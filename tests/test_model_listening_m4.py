@@ -29,6 +29,9 @@ def test_frozen_legacy_schema_hashes_remain_intact():
         # selection; naming the added shape keeps the legacy hash honest.
         definitions.pop("DecisionSettings", None)
         definitions.pop("DecisionLimits", None)
+        # Optional exact harness pins are outside the frozen legacy shape.
+        definitions.pop("HarnessTarget", None)
+        definitions.pop("ExternalAccess", None)
         # Listening circuits (30 Oct 2026): a run may carry its station rules.
         definitions.pop("StationRules", None)
         # A circuit may name the score that set it (13 Nov 2026).
@@ -42,6 +45,12 @@ def test_frozen_legacy_schema_hashes_remain_intact():
                 node["properties"].pop("speech_task", None)
             node.get("properties", {}).pop("audio_model", None)
             for added in [
+                "external",
+                "harness",
+                "reasoning_harness",
+                "decision_harness",
+                "reasoning_effort",
+                "decision_effort",
                 "allow_external_audio",
                 "explicit_passes",
                 "context_refs",

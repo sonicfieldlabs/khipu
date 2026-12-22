@@ -188,6 +188,7 @@ def test_the_chosen_profile_reaches_the_owner_command(tmp_path):
 
 def test_runtime_defaults_are_lazy_and_closed(tmp_path):
     supervisor = stack.Supervisor(stack.load_config(config(tmp_path)))
+    assert supervisor.startup_seconds("oida") == 25
     env = supervisor.environment("testing", "g1", owner="oida")
     assert env["OIDA_MOSS_PREWARM"] == "0"  # load on first use, not at startup
     assert env["OIDA_MOSS_RESIDENT"] == "single"  # a second model evicts the first
@@ -214,6 +215,31 @@ def test_runtime_block_is_honoured_and_validated(tmp_path):
     bad.write_text(bad.read_text() + '\n[runtime]\noida_resident = "many"\n')
     with pytest.raises(ValueError, match="oida_resident"):
         stack.load_config(bad)
+
+
+@pytest.mark.parametrize("seconds", [25, 180, 300])
+def test_slow_specialist_start_only_extends_oida_and_restart_watch(tmp_path, monkeypatch, seconds):
+    path = config(tmp_path)
+    path.write_text(path.read_text() + f"\n[runtime]\noida_startup_timeout_seconds = {seconds}\n")
+    monkeypatch.setenv("KHIPU_RESTART_WAIT_SECONDS", "9999")
+    supervisor = stack.Supervisor(stack.load_config(path))
+    assert supervisor.startup_seconds("oida") == seconds
+    for owner in ("akousmata", "germ", "planner", "khipu", "jev"):
+        assert supervisor.startup_seconds(owner) == 25
+    for owner in ("akousmata", "germ", "oida"):
+        assert "KHIPU_RESTART_WAIT_SECONDS" not in supervisor.environment(
+            "testing", "g", owner=owner
+        )
+    env = supervisor.environment("testing", "g", owner="khipu")
+    assert env["KHIPU_RESTART_WAIT_SECONDS"] == str(90 + seconds - 25)
+
+
+@pytest.mark.parametrize("value", ["24", "301", "true", "25.5", '"180"'])
+def test_reject_invalid_oida_startup_timeout(tmp_path, value):
+    path = config(tmp_path)
+    path.write_text(path.read_text() + f"\n[runtime]\noida_startup_timeout_seconds = {value}\n")
+    with pytest.raises(ValueError, match="oida_startup_timeout_seconds"):
+        stack.load_config(path)
 
 
 def test_a_leftover_legacy_prewarm_in_the_shell_cannot_win(tmp_path, monkeypatch):
@@ -724,4 +750,24 @@ def test_deep_specialist_profiles_are_explicit_and_scoped_to_oida(tmp_path):
     assert "OIDA_DEEP_MOCK" not in supervisor.environment("testing", "g1", owner="germ")
     path.write_text(path.read_text().replace('oida = "stub"', 'oida = "mac-mps"'))
     with pytest.raises(ValueError, match="stub profile"):
+        stack.load_config(path)
+
+
+def test_optional_planner_can_stay_configured_while_offline(tmp_path):
+    path = config(tmp_path)
+    body = path.read_text().replace(
+        "[ports]", 'planning_config = "/missing/model.json"\n[ports]\nplanner = 5194'
+    )
+    path.write_text("planner_enabled = false\n" + body)
+    config_off = stack.load_config(path)
+    assert "planner" not in config_off["ports"] and "planning_config" not in config_off
+    supervisor = stack.Supervisor(config_off)
+    assert "OIDA_LOCAL_REASONING_CONFIG" not in supervisor.environment(
+        "testing", "g1", owner="oida"
+    )
+    path.write_text("planner_enabled = true\n" + body)
+    with pytest.raises(ValueError, match="planning_config"):
+        stack.load_config(path)
+    path.write_text('planner_enabled = "false"\n' + body)
+    with pytest.raises(ValueError, match="boolean"):
         stack.load_config(path)
