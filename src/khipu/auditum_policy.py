@@ -21,7 +21,17 @@ class AuditumExportError(ValueError):
     """An encounter or collection cannot be exported under current policy."""
 
 
-def validate_attestation(raw, recorded_runs, identifier):
+def _lineage_time(value):
+    try:
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            raise ValueError
+        return parsed.astimezone(UTC)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise AuditumExportError("A zoned lineage timestamp is required") from exc
+
+
+def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
     basis = raw.get("basis")
     run_id = basis.get("run_id") if isinstance(basis, dict) else None
     if (
@@ -33,14 +43,39 @@ def validate_attestation(raw, recorded_runs, identifier):
     runs = [run for run in recorded_runs if run.get("id") == run_id]
     if len(runs) != 1:
         raise AuditumExportError("Missing or ambiguous recorded lineage run")
-    expected = attest_generated_descendant(runs[0])
+    run = runs[0]
+    results = run.get("results")
+    review = results.get("generation_review") if isinstance(results, dict) else None
+    steps = run.get("steps", [])
+    if (
+        not isinstance(review, dict)
+        or review.get("status", "complete") != "complete"
+        or results.get("record_id", raw["parent_record_id"]) != raw["parent_record_id"]
+        or not isinstance(steps, list)
+        or any(not isinstance(step, dict) for step in steps)
+    ):
+        raise AuditumExportError("Inconsistent generation review receipt")
+
     timestamp = raw.get("attested_at")
-    try:
-        when = datetime.fromisoformat(timestamp)
-        if when.tzinfo is None or when > datetime.now(UTC):
-            raise ValueError
-    except (ValueError, TypeError) as exc:
-        raise AuditumExportError("A current, zoned attestation timestamp is required") from exc
+    when = _lineage_time(timestamp)
+    created = _lineage_time(run.get("created_at"))
+    # Attestations are post-hoc. The run records the review in its step log,
+    # while the owner's review binds the original attestation and timestamp.
+    upper = datetime.now(UTC)
+    if receipt_time is not None:
+        upper = min(upper, _lineage_time(receipt_time))
+    review_times = [
+        _lineage_time(step.get("at")) for step in steps if step.get("stage") == "generation_review"
+    ]
+    if "created_at" in review:
+        review_times.append(_lineage_time(review["created_at"]))
+    if (
+        not created <= when <= upper
+        or any(not created <= at <= when for at in review_times)
+        or ("attested_at" in review and _lineage_time(review["attested_at"]) != when)
+    ):
+        raise AuditumExportError("Attestation chronology conflicts with the recorded run")
+    expected = attest_generated_descendant(run)
     if not expected or raw != {**expected.as_dict(), "attested_at": timestamp}:
         raise AuditumExportError("Attestation differs from the recorded run")
     return raw
@@ -50,21 +85,33 @@ def research_identities(rows):
     if not isinstance(rows, list):
         raise AuditumExportError("Authoritative research registry unavailable")
     identities = set()
+    sample_ids = set()
     for row in rows:
         if not isinstance(row, dict):
             raise AuditumExportError("Invalid research sample")
+        sample_id = row.get("id")
+        if (
+            not isinstance(sample_id, str)
+            or not re.fullmatch(r"rs_[0-9a-f]{24}", sample_id)
+            or sample_id in sample_ids
+            or row.get("contract", "oida/research-sample/v1") != "oida/research-sample/v1"
+            or row.get("audience", "local") != "local"
+            or row.get("exportable", False) is not False
+        ):
+            raise AuditumExportError("Invalid or ambiguous research sample identity")
+        sample_ids.add(sample_id)
         sha = row.get("sha256")
         if not isinstance(sha, str) or not re.fullmatch(r"(?:sha256:)?[a-f0-9]{64}", sha):
             raise AuditumExportError("Uncertain research content identity")
         identities.add(sha.removeprefix("sha256:"))
-        for key in ("id", "record_id", "asset_id"):
+        for key in ("record_id", "asset_id"):
             value = row.get(key)
-            if value is None and key != "id":
+            if value is None:
                 continue
             if not isinstance(value, str) or not value or value != value.strip():
                 raise AuditumExportError("Uncertain research sample identity")
             identities.add(value)
-    return identities
+    return identities | sample_ids
 
 
 def check_source(record):

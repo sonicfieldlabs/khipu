@@ -218,22 +218,21 @@ def export_encounter_auditum(
     check_source(record)
     check_source(effective)
     matched_attestations = [
-        validate_attestation(_normalize_attestation(item), recorded_runs or [], akousma_id)
+        validate_attestation(
+            _normalize_attestation(item), recorded_runs or [], akousma_id, receipt_time=receipt_time
+        )
         for item in lineage_attestations or []
     ]
     reject_local_uri([record, overlays, matched_attestations, authority])
-    public = None
-    decision = None
-    if not owner_only or disclosure_review is not None:
-        export_context, public, decision = authorize_metadata(
-            store,
-            record,
-            overlays,
-            matched_attestations,
-            audience,
-            target_projection,
-            disclosure_review,
-        )
+    export_context, public, decision = authorize_metadata(
+        store,
+        record,
+        overlays,
+        matched_attestations,
+        audience,
+        target_projection,
+        disclosure_review,
+    )
     sample_ids = research_identities(research_registry)
     sample_ids.update(str(value).removeprefix("sha256:") for value in research_sample_ids or ())
     audio = record.get("audio") or {}
@@ -271,6 +270,12 @@ def export_encounter_auditum(
         if asset_id and actual_sha
         else (False, "No verifiable source audio")
     )
+    # The owner's public projection never grants asset IDs, source digests or
+    # private release text. Keep registry diagnostics out of every public channel.
+    if public is not None:
+        authority = "khipu"
+        if not permitted:
+            reason = "No current audio release permits this export"
     if require_audio_release and (not permitted or is_research):
         raise AuditumExportError(reason if not permitted else "Research audio is not releasable")
     matched_release: AudioRelease | None = None
@@ -306,6 +311,13 @@ def export_encounter_auditum(
             effective_media_status = "embedded"
     if matched_release is not None:
         reject_local_uri(matched_release.as_dict())
+        # A Khipu release cannot supersede a withdrawal or expand the source
+        # archive's audience. This also covers field-only public projections,
+        # which are built directly with Core instead of the Akousma bridge.
+        if store.media_revoked(akousma_id, actual_sha, audience=audience, for_export=True) or not (
+            store.canonical_media_allowed(akousma_id, actual_sha, audience=audience)
+        ):
+            raise AuditumExportError("Source media authorization is not current")
 
     with tempfile.TemporaryDirectory(prefix="khipu-auditum-") as tmp_str:
         work_dir = Path(tmp_str) / "encounter.auditum.d"
@@ -382,6 +394,20 @@ def export_encounter_auditum(
 
         manifest = json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))
         genesis_id = manifest["genesis_id"]
+        if public is not None and (
+            store.forgotten(genesis_id)
+            or (
+                matched_release is not None
+                and store.media_revoked(
+                    akousma_id,
+                    actual_sha,
+                    genesis_id=genesis_id,
+                    audience=audience,
+                    for_export=True,
+                )
+            )
+        ):
+            raise AuditumExportError("Public encounter is no longer authorized")
 
         # 1. Attach decoupled Core governance media_release layer when audio was released & embedded
         embedded_entry = next(
@@ -394,13 +420,19 @@ def export_encounter_auditum(
         ):
             raise AuditumExportError("Packaged media does not match the released bytes")
         if matched_release is not None and embedded_entry is not None:
-            rel_auth = matched_release.authorized_by.strip()[:512]
+            if public is None:
+                rel_auth = matched_release.authorized_by.strip()[:512]
+                release_basis = matched_release.basis[:512]
+            else:
+                # Core requires attribution and a basis. The detailed receipt stays local.
+                rel_auth = "Audio release authority (identity withheld)"
+                release_basis = "Khipu verified a current release for this media and audience"
             media_release_item: dict[str, Any] = {
                 "media_sha256": embedded_entry["sha256"],
                 "genesis_id": genesis_id,
                 "audience": matched_release.audience[:256],
                 "authorized_by": rel_auth,
-                "basis": matched_release.basis[:512],
+                "basis": release_basis,
                 "revoked": False,
             }
             if matched_release.expires_at:
@@ -408,16 +440,17 @@ def export_encounter_auditum(
 
             khipu_release_ext: dict[str, Any] = {
                 "contract": AUDIO_RELEASE_CONTRACT,
-                "asset_id": matched_release.asset_id,
-                "record_id": matched_release.record_id,
                 "audience": matched_release.audience,
             }
-            if matched_release.record_sha256:
-                khipu_release_ext["record_sha256"] = matched_release.record_sha256
-            if matched_release.revision is not None:
-                khipu_release_ext["revision"] = matched_release.revision
-            if matched_release.source_terms and audience != "public":
-                khipu_release_ext["source_terms"] = matched_release.source_terms
+            if public is None:
+                khipu_release_ext.update(
+                    asset_id=matched_release.asset_id,
+                    record_id=matched_release.record_id,
+                    record_sha256=matched_release.record_sha256,
+                    revision=matched_release.revision,
+                )
+                if matched_release.source_terms:
+                    khipu_release_ext["source_terms"] = matched_release.source_terms
 
             rel_layer: dict[str, Any] = {
                 "kind": "governance",
@@ -438,7 +471,7 @@ def export_encounter_auditum(
                 "policy": refusal_policy_authority,
                 "media_status": effective_media_status,
             }
-            if asset_id and audience != "public":
+            if asset_id and public is None:
                 khipu_refusal_ext["asset_id"] = asset_id
             refusal_layer: dict[str, Any] = {
                 "kind": "governance",
@@ -493,7 +526,7 @@ def export_encounter_auditum(
                 work_dir,
                 ann_layer,
                 parent_ids=sorted(manifest["head_ids"]),
-                created_at=_normalize_utc_z(att.get("attested_at")),
+                created_at=_normalize_utc_z(att["attested_at"]),
                 include_markdown=True,
             )
 

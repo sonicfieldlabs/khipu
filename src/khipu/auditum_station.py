@@ -22,16 +22,16 @@ from .station_feed import load_receipts
 from .station_publication import RecordStore
 
 
-class WorkspaceSnapshot(RecordStore):
-    """Read grant tables, records and overlays from one frozen owner index."""
+class WorkspaceSnapshot(RecordStore, AkousmataStore):
+    """Use Akousma's media and overlay policies against Station's read-only snapshot.
 
-    forgotten = AkousmataStore.forgotten
-    list_overlays = AkousmataStore.list_overlays
-    resolve_uri = AkousmataStore.resolve_uri
+    RecordStore owns the connection. Never open or migrate the live owner index.
+    """
 
     def __init__(self, workspace):
         self.root = checked_directory(workspace / "akousmata")
         self.objects_dir = self.root / "objects"
+        self.auditum_dir = self.root / "auditum"
         with open_regular(self.root / "index.sqlite"):
             super().__init__(workspace)
 

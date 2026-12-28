@@ -120,6 +120,13 @@ def _review(store, rid, projection="redacted", attestations=None, audience="edit
     }
 
 
+def _local_review(store, rid, attestations=None):
+    return {
+        **_review(store, rid, "full", attestations, audience="local"),
+        "owner_disclosures": True,
+    }
+
+
 def _layers_from_archive(archive_path: Path) -> dict[str, dict]:
     container = load_container(archive_path)
     out: dict[str, dict] = {}
@@ -299,6 +306,7 @@ def test_research_sample_is_unconditionally_ephemeral_local_fail_closed(tmp_path
             research_sample_ids={akm_id},
             audience="local",
             trusted_local=True,
+            disclosure_review=_local_review(store, akm_id),
             research_registry=[],
             include_audio=True,
         )
@@ -336,6 +344,7 @@ def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis
     canonical_sha_before = store.record_sha256(akm_id)
     recorded_run = {
         "id": "run-khipu-42",
+        "created_at": "2025-03-01T00:00:00Z",
         "results": {
             "generation_review": {
                 "record_id": akm_id,
@@ -491,6 +500,7 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
     reviews = station / "auditum-reviews"
     reviews.mkdir()
     (reviews / f"{akm_id}.editorial.redacted.json").write_text(json.dumps(_review(store, akm_id)))
+    approved_local = _local_review(store, akm_id)
     store.close()
 
     record_release(
@@ -574,12 +584,19 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
     route = "/api/owner/station/auditum/export"
     url = body["download_url"]
     assert client.post(route, json={"akousma_id": akm_id, "trusted_local": True}).status_code == 400
-    assert (
-        client.post(
-            route, json={"akousma_id": akm_id, "audience": "local", "projection": "full"}
-        ).status_code
-        == 409
-    )
+    local = {"akousma_id": akm_id, "audience": "local", "projection": "full"}
+    review_path = reviews / f"{akm_id}.local.full.json"
+    assert client.post(route, json=local).status_code == 409
+    review_path.write_text("null")
+    assert client.post(route, json=local).status_code == 409
+    assert client.post(route, json={**local, "format": "binary"}).status_code == 409
+    review_path.write_text(json.dumps(approved_local))
+    local_export = client.post(route, json=local)
+    assert local_export.status_code == 200
+    local_url = local_export.json()["download_url"]
+    assert client.head(local_url).status_code == 200
+    review_path.write_text("null")
+    assert client.get(local_url).status_code == client.head(local_url).status_code == 409
     assert (
         client.post(
             route, json={"akousma_id": akm_id}, headers={"sec-fetch-site": "cross-site"}
@@ -679,6 +696,7 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
             target_projection="full",
             audience="local",
             trusted_local=True,
+            disclosure_review=_local_review(store, akm_id),
             research_registry=[],
             include_audio=False,
         )
@@ -892,7 +910,11 @@ def test_full_local_mode_requires_ingress_and_honors_release_policy(tmp_path):
     with store:
         with pytest.raises(AuditumExportError, match="ingress"):
             export_encounter_auditum(store, rid, **options)
-        options.update(trusted_local=True, require_audio_release=True)
+        options.update(
+            trusted_local=True,
+            require_audio_release=True,
+            disclosure_review=_local_review(store, rid),
+        )
         with pytest.raises(AuditumExportError, match="no audio release"):
             export_encounter_auditum(store, rid, **options)
         release = _release(station, record, wav_sha, audience="local")
@@ -959,6 +981,8 @@ def test_lineage_receipt_needs_exact_run_and_original_timestamp(tmp_path):
     rid = record["akousma_id"]
     run = {
         "id": "run1",
+        "created_at": "2025-03-01T00:00:00Z",
+        "steps": [{"stage": "generation_review", "at": "2025-03-02T00:00:00Z"}],
         "results": {"generation_review": {"record_id": rid, "parent_record_id": "akm_p"}},
     }
     att = attest_generated_descendant(run).as_dict()
@@ -968,6 +992,7 @@ def test_lineage_receipt_needs_exact_run_and_original_timestamp(tmp_path):
             trusted_local=True,
             audience="local",
             target_projection="full",
+            disclosure_review=_local_review(store, rid, [att]),
             research_registry=[],
             include_audio=False,
         )
@@ -1015,3 +1040,227 @@ def test_publication_refuses_collision_and_symlinks(tmp_path):
         publish(link / "outside.auditum", b"refused")
     assert not (tmp_path / "outside.auditum").exists()
     assert target.read_bytes() == b"kept"
+
+
+@pytest.mark.parametrize("state", ["missing", "granted", "revoked"])
+def test_public_governance_is_field_scoped(tmp_path, state):
+    from akousmata_app import publication
+
+    secret = "ungranted-asset-id"
+    store, record, _, sha = _seed_store(tmp_path / "akousmata", asset_id=secret)
+    rid = record["akousma_id"]
+    station = tmp_path / "station"
+    with store:
+        publication.grant(store, rid, ["summary"])
+        if state != "missing":
+            # A local release can repeat ungranted fields in free-text metadata.
+            record_release(
+                station,
+                asset_id=secret,
+                record_id=rid,
+                audience="public",
+                authorized_by="private-operator",
+                basis=f"Consent for {secret}",
+                source_terms="private-terms",
+                content_sha256=sha,
+                record_sha256=digest(record),
+                expires_at="2099-01-01T00:00:00Z",
+            )
+        if state == "revoked":
+            _release(station, record, sha, "public", revoked=True)
+        review = {**_review(store, rid, audience="public"), "fields": ["summary"]}
+        options = dict(
+            audience="public",
+            disclosure_review=review,
+            research_registry=[],
+            audio_releases=station,
+        )
+        result = export_encounter_auditum(store, rid, **options)
+        assert result["audio_included"] is (state == "granted")
+        with zipfile.ZipFile(io.BytesIO(result["bytes"])) as archive:
+            all_entries = b"".join(archive.read(item) for item in archive.namelist())
+        for value in (
+            secret,
+            digest(record),
+            "private-operator",
+            "private-terms",
+            '"asset_id"',
+            '"record_sha256"',
+        ):
+            assert value.encode() not in all_entries
+            assert value not in str(result["audio_refusal_reason"])
+        if state != "granted":
+            with pytest.raises(AuditumExportError) as exc:
+                export_encounter_auditum(store, rid, require_audio_release=True, **options)
+            assert secret not in str(exc.value)
+        else:
+            assert sha.encode() in all_entries
+
+
+def test_local_full_always_requires_an_affirmative_review(tmp_path):
+    store, record, _, _ = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    with store:
+        approval = _local_review(store, rid)
+        opts = dict(
+            audience="local",
+            target_projection="full",
+            trusted_local=True,
+            research_registry=[],
+            include_audio=False,
+        )
+        with pytest.raises(AuditumExportError):
+            export_encounter_auditum(store, rid, **opts)
+        for review in (
+            None,
+            {},
+            {**approval, "approved": False},
+            {**approval, "owner_disclosures": None},
+            {**approval, "owner_disclosures": 1},
+        ):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(store, rid, disclosure_review=review, **opts)
+        assert export_encounter_auditum(store, rid, disclosure_review=approval, **opts)["verified"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "bad"},
+        {"id": "rs_" + "a" * 23},
+        {"id": "rs_" + "A" * 24},
+        {"id": "rs_" + "a" * 24 + "\n"},
+        {"sha256": "0" * 63},
+        {"sha256": None},
+        {"asset_id": 42},
+        {"record_id": " "},
+        {"audience": "public"},
+        {"exportable": True},
+        {"contract": "other"},
+    ],
+)
+def test_research_registry_rejects_malformed_unrelated_rows(tmp_path, bad):
+    store, record, _, sha = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    with store:
+        release = _release(tmp_path / "station", record, sha)
+        row = {"id": "rs_" + "a" * 24, "sha256": "0" * 64, **bad}
+        with pytest.raises(AuditumExportError, match="research"):
+            export_encounter_auditum(
+                store,
+                rid,
+                disclosure_review=_review(store, rid),
+                research_registry=[row],
+                audio_releases=AudioReleases([release]),
+            )
+
+
+@pytest.mark.parametrize(
+    "created,reviewed,attested",
+    [
+        ("2026-03-01T00:00:00Z", "2026-03-01T00:00:10Z", "2025-03-04T12:13:14.123456+00:00"),
+        ("2026-03-01T00:00:00Z", "2026-03-01T00:00:10Z", "2026-03-01T02:00:05+02:00"),
+        (None, "2026-03-01T00:00:10Z", "2026-03-02T00:00:00Z"),
+        ("2026-03-01T00:00:00", "2026-03-01T00:00:10Z", "2026-03-02T00:00:00Z"),
+        ("2026-03-01T00:00:00Z", "2026-02-01T00:00:00Z", "2026-03-02T00:00:00Z"),
+    ],
+)
+def test_lineage_cannot_predate_the_authoritative_run_or_review(
+    tmp_path, created, reviewed, attested
+):
+    store, record, _, _ = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    run = {
+        "id": "run1",
+        "created_at": created,
+        "steps": [{"stage": "generation_review", "at": reviewed}],
+        "results": {"generation_review": {"record_id": rid, "parent_record_id": "akm_p"}},
+    }
+    att = {**attest_generated_descendant(run).as_dict(), "attested_at": attested}
+    with store, pytest.raises(AuditumExportError, match="chronology|timestamp"):
+        export_encounter_auditum(
+            store,
+            rid,
+            recorded_runs=[run],
+            lineage_attestations=[att],
+            disclosure_review=_review(store, rid, attestations=[att]),
+            research_registry=[],
+            include_audio=False,
+        )
+
+
+def test_current_public_release_cannot_override_a_source_revocation(tmp_path):
+    from akousmata_app import publication
+
+    from khipu.auditum_station import WorkspaceSnapshot
+
+    store, record, _, sha = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    station = tmp_path / "station"
+    bundle = tmp_path / "source.auditum.d"
+    with store:
+        publication.grant(store, rid, ["summary"])
+        review = {**_review(store, rid, audience="public"), "fields": ["summary"]}
+        _release(station, record, sha, audience="public")
+        store.export_record_as_auditum(
+            rid, bundle, media_release_audience="public", media_release_authority="owner"
+        )
+        grant = store.put_auditum(bundle)
+        auditum.append_layer(
+            bundle,
+            {
+                "kind": "governance",
+                "subtype": "media_release",
+                "authority": "owner",
+                "media_releases": [
+                    {
+                        "genesis_id": grant["genesis_id"],
+                        "media_sha256": sha,
+                        "audience": "public",
+                        "authorized_by": "owner",
+                        "basis": "withdrawal",
+                        "revoked": True,
+                    }
+                ],
+            },
+        )
+        store.put_auditum(bundle)
+    with WorkspaceSnapshot(tmp_path) as snapshot:
+        assert snapshot.media_revoked(rid, sha, audience="public", for_export=True)
+        with pytest.raises(AuditumExportError, match="Source media authorization"):
+            export_encounter_auditum(
+                snapshot,
+                rid,
+                audience="public",
+                disclosure_review=review,
+                audio_releases=station,
+                research_registry=[],
+            )
+
+
+def test_lineage_timestamp_must_match_the_review_and_export_receipt(tmp_path):
+    store, record, _, _ = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    review = {"record_id": rid, "parent_record_id": "akm_p", "attested_at": "2026-03-02T10:00:00Z"}
+    run = {
+        "id": "run1",
+        "created_at": "2026-03-01T00:00:00Z",
+        "results": {"generation_review": review},
+    }
+    att = {**attest_generated_descendant(run).as_dict(), "attested_at": review["attested_at"]}
+    with store:
+        for when, receipt_time in (
+            ("2026-03-02T10:00:01Z", "2026-03-03T00:00:00Z"),
+            (review["attested_at"], "2026-03-02T09:59:59Z"),
+        ):
+            supplied = {**att, "attested_at": when}
+            with pytest.raises(AuditumExportError, match="chronology"):
+                export_encounter_auditum(
+                    store,
+                    rid,
+                    recorded_runs=[run],
+                    receipt_time=receipt_time,
+                    lineage_attestations=[supplied],
+                    research_registry=[],
+                    disclosure_review=_review(store, rid, attestations=[supplied]),
+                )
