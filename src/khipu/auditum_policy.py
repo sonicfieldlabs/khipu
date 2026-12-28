@@ -46,32 +46,47 @@ def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
     run = runs[0]
     results = run.get("results")
     review = results.get("generation_review") if isinstance(results, dict) else None
-    steps = run.get("steps", [])
+    steps = run.get("steps")
+    # review_output saves the result before RunService.done saves the final step.
+    # A restart in that gap retains the result, but it cannot certify completion.
     if (
-        not isinstance(review, dict)
-        or review.get("status", "complete") != "complete"
-        or results.get("record_id", raw["parent_record_id"]) != raw["parent_record_id"]
+        run.get("status") != "complete"
+        or run.get("stage") not in ("complete", "generation_review")
+        or not isinstance(review, dict)
+        or review.get("status") != "complete"
+        or results.get("record_id") != raw["parent_record_id"]
         or not isinstance(steps, list)
+        or not steps
         or any(not isinstance(step, dict) for step in steps)
+        or steps[-1].get("stage") != "generation_review"
     ):
         raise AuditumExportError("Inconsistent generation review receipt")
 
     timestamp = raw.get("attested_at")
     when = _lineage_time(timestamp)
     created = _lineage_time(run.get("created_at"))
-    # Attestations are post-hoc. The run records the review in its step log,
-    # while the owner's review binds the original attestation and timestamp.
+    started = _lineage_time(run.get("stage_started_at"))
+    completed = _lineage_time(steps[-1].get("at"))
+    previous = created
+    for step in steps[:-1]:
+        if step.get("stage") == "generation_review":
+            raise AuditumExportError("Ambiguous generation review receipt")
+        # Waiting for a listening slot can finish during the review itself.
+        latest = completed if step.get("stage") == "queue" else started
+        at = _lineage_time(step.get("at"))
+        if not previous <= at <= latest:
+            raise AuditumExportError("Step chronology conflicts with the generation review")
+        previous = at
     upper = datetime.now(UTC)
     if receipt_time is not None:
         upper = min(upper, _lineage_time(receipt_time))
-    review_times = [
-        _lineage_time(step.get("at")) for step in steps if step.get("stage") == "generation_review"
-    ]
-    if "created_at" in review:
-        review_times.append(_lineage_time(review["created_at"]))
     if (
-        not created <= when <= upper
-        or any(not created <= at <= when for at in review_times)
+        not created <= started <= completed <= when <= upper
+        or (
+            "created_at" in review
+            and not started <= _lineage_time(review["created_at"]) <= completed
+        )
+        or ("updated_at" in run and not completed <= _lineage_time(run["updated_at"]) <= when)
         or ("attested_at" in review and _lineage_time(review["attested_at"]) != when)
     ):
         raise AuditumExportError("Attestation chronology conflicts with the recorded run")

@@ -338,20 +338,31 @@ def test_research_sample_is_unconditionally_ephemeral_local_fail_closed(tmp_path
     assert refusal_layers[0]["ext"][KHIPU_PROFILE_ID]["media_status"] == "ephemeral_local"
 
 
+def _completed_review_run(rid, date="2025-03-01"):
+    parent = "akm_01PARENT000000000000000000"
+    return {
+        "id": "run-khipu-42",
+        "status": "complete",
+        "stage": "complete",
+        "created_at": f"{date}T10:00:00Z",
+        "stage_started_at": f"{date}T10:15:00Z",
+        "steps": [{"stage": "generation_review", "at": f"{date}T10:30:00Z"}],
+        "results": {
+            "record_id": parent,
+            "generation_review": {
+                "status": "complete",
+                "record_id": rid,
+                "parent_record_id": parent,
+            },
+        },
+    }
+
+
 def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis(tmp_path):
     store, record, _, _ = _seed_store(tmp_path / "akousmata")
     akm_id = record["akousma_id"]
     canonical_sha_before = store.record_sha256(akm_id)
-    recorded_run = {
-        "id": "run-khipu-42",
-        "created_at": "2025-03-01T00:00:00Z",
-        "results": {
-            "generation_review": {
-                "record_id": akm_id,
-                "parent_record_id": "akm_01PARENT000000000000000000",
-            }
-        },
-    }
+    recorded_run = _completed_review_run(akm_id)
     attestation = attest_generated_descendant(recorded_run)
     assert attestation is not None
 
@@ -474,7 +485,8 @@ def test_build_session_collection_validates_against_collection_schema(tmp_path):
         assert schema_path.read_bytes() == bundled.read_bytes()
 
 
-def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station_transport_store):
+@pytest.fixture
+def auditum_station(tmp_path, monkeypatch, station_transport_store):
     workspace = tmp_path / "workspace"
     station = workspace / "station"
     feed = station / "feed"
@@ -482,8 +494,6 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
     (feed / "settings.json").write_text(
         json.dumps({"contract": SETTINGS_CONTRACT, "revision": 1, "enabled": True})
     )
-    store, record, wav, wav_sha = _seed_store(workspace / "akousmata")
-    akm_id = record["akousma_id"]
     from khipu.station_feed import OwnerReads
 
     monkeypatch.setattr(OwnerReads, "visibility", lambda self, ids: dict.fromkeys(ids, "available"))
@@ -497,6 +507,24 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
             "samples": [],
         },
     )
+    monkeypatch.setenv("KHIPU_STATION_ROOT", str(station))
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<html>fixture</html>")
+    app = create_app(static, owner_urls={"oida": "http://127.0.0.1:5191"})
+    client = TestClient(app, client=LOOPBACK)
+
+    return station, client
+
+
+def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, auditum_station):
+    from khipu.station_feed import OwnerReads
+
+    station, client = auditum_station
+    workspace = station.parent
+    feed = station / "feed"
+    store, record, _, wav_sha = _seed_store(workspace / "akousmata")
+    akm_id = record["akousma_id"]
     reviews = station / "auditum-reviews"
     reviews.mkdir()
     (reviews / f"{akm_id}.editorial.redacted.json").write_text(json.dumps(_review(store, akm_id)))
@@ -514,13 +542,6 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
         record_sha256=digest(record),
         expires_at="2099-01-01T00:00:00Z",
     )
-
-    monkeypatch.setenv("KHIPU_STATION_ROOT", str(station))
-    static = tmp_path / "static"
-    static.mkdir()
-    (static / "index.html").write_text("<html>fixture</html>")
-    app = create_app(static, owner_urls={"oida": "http://127.0.0.1:5191"})
-    client = TestClient(app, client=LOOPBACK)
 
     # 1. Metadata export writes verified .auditum and serves download
     resp = client.post(
@@ -634,6 +655,62 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
     monkeypatch.setenv("AKOUSMATA_PATH", str(alternate))
     assert client.post(route, json={"akousma_id": akm_id}).status_code == 409
     assert not (workspace / "akousmata").exists()
+
+
+def test_station_refuses_interrupted_generation_review_after_restart(auditum_station, monkeypatch):
+    from types import SimpleNamespace
+
+    from khipu import control, ecology
+
+    station, client = auditum_station
+    store, record, _, _ = _seed_store(station.parent / "akousmata")
+    rid = record["akousma_id"]
+    run = _completed_review_run(rid, "2026-03-01")
+    att = {**attest_generated_descendant(run).as_dict(), "attested_at": "2026-03-01T10:45:00Z"}
+    reviews = station / "auditum-reviews"
+    reviews.mkdir()
+    with store:
+        (reviews / f"{rid}.editorial.redacted.json").write_text(
+            json.dumps(_review(store, rid, attestations=[att]))
+        )
+
+    # Admit a valid export first, so both download methods have a real archive to recheck.
+    root = station / "control"
+    service = control.RunService(root, {}, lambda *a, **kw: {"result": {"akousma_id": rid}})
+    monkeypatch.setattr(control, "now", lambda: "2026-03-01T10:31:00Z")
+    service.save(run)
+    route = "/api/owner/station/auditum/export"
+    payload = {"akousma_id": rid, "include_audio": False, "lineage_attestations": [att]}
+    binary = {**payload, "format": "binary"}
+    response = client.post(route, json=payload)
+    assert response.status_code == 200, response.text
+    url = response.json()["download_url"]
+    assert client.post(route, json=binary).status_code == 200
+    assert client.get(url).status_code == client.head(url).status_code == 200
+
+    # Replay the same run with a later review. Stop immediately after saving its result.
+    run.update(status="running", stage="generation", steps=[])
+    run["results"] = {"record_id": att["parent_record_id"], "sounds": [{"key": "generated"}]}
+    monkeypatch.setattr(control, "now", lambda: "2026-03-01T11:00:00Z")
+    monkeypatch.setattr(ecology, "generated_review_source", lambda *args: object())
+
+    def interrupt(*args):
+        raise InterruptedError
+
+    monkeypatch.setattr(service, "done", interrupt)
+    with pytest.raises(InterruptedError):
+        ecology.review_output(service, run, None, SimpleNamespace(duration=1))
+    restarted = control.RunService(root, {}, None).get(run["id"])
+    assert restarted["status"] == "needs_review"
+    assert restarted["stage_started_at"] == "2026-03-01T11:00:00Z"
+    assert restarted["results"]["generation_review"]["status"] == "complete"
+    assert restarted["steps"] == []
+    assert (
+        client.post(route, json=payload).status_code,
+        client.post(route, json=binary).status_code,
+        client.get(url).status_code,
+        client.head(url).status_code,
+    ) == (409, 409, 409, 409)
 
 
 def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
@@ -976,15 +1053,56 @@ def test_collection_rejects_invalid_values(bad):
         )
 
 
+@pytest.mark.parametrize(
+    "run_changes,review_changes",
+    [
+        ({"status": "needs_review"}, {}),
+        ({"stage": "generation"}, {}),
+        ({"steps": []}, {}),
+        ({"steps": [{"stage": "generation_review"}]}, {}),
+        ({"steps": [{"stage": "generation_review", "at": "2025-03-01T10:30:00Z"}] * 2}, {}),
+        ({"stage_started_at": None}, {}),
+        ({"stage_started_at": "2025-03-01T10:10:00"}, {}),
+        ({"stage_started_at": "2025-03-01T09:59:59Z"}, {}),
+        ({"stage_started_at": "2025-03-01T10:31:00Z"}, {}),
+        ({"stage_started_at": "2025-03-01T11:00:00Z"}, {}),
+        ({"updated_at": "2025-03-01T10:29:59Z"}, {}),
+        ({"updated_at": "2025-03-01T10:45:01Z"}, {}),
+        ({}, {"status": "pending"}),
+        ({}, {"created_at": "2025-03-01T10:14:59Z"}),
+        ({}, {"created_at": "2025-03-01T10:30:01Z"}),
+    ],
+)
+def test_lineage_requires_a_complete_consistent_review(run_changes, review_changes):
+    from khipu.auditum_policy import validate_attestation
+
+    run = _completed_review_run("akm_child")
+    att = {**attest_generated_descendant(run).as_dict(), "attested_at": "2025-03-01T10:45:00Z"}
+    run.update(run_changes)
+    run["results"]["generation_review"].update(review_changes)
+    with pytest.raises(AuditumExportError, match="receipt|chronology|timestamp"):
+        validate_attestation(att, [run], "akm_child")
+
+
+def test_lineage_allows_queue_wait_during_review_but_generation_must_precede_it():
+    from khipu.auditum_policy import validate_attestation
+
+    run = _completed_review_run("akm_child")
+    att = {**attest_generated_descendant(run).as_dict(), "attested_at": "2025-03-01T10:45:00Z"}
+    run["steps"][:0] = [
+        {"stage": "generation", "at": "2025-03-01T12:15:00+02:00"},
+        {"stage": "queue", "at": "2025-03-01T10:20:00Z"},
+    ]
+    assert validate_attestation(att, [run], "akm_child") == att
+    run["steps"][0]["at"] = "2025-03-01T10:15:01Z"
+    with pytest.raises(AuditumExportError, match="chronology"):
+        validate_attestation(att, [run], "akm_child")
+
+
 def test_lineage_receipt_needs_exact_run_and_original_timestamp(tmp_path):
     store, record, _, _ = _seed_store(tmp_path / "akousmata")
     rid = record["akousma_id"]
-    run = {
-        "id": "run1",
-        "created_at": "2025-03-01T00:00:00Z",
-        "steps": [{"stage": "generation_review", "at": "2025-03-02T00:00:00Z"}],
-        "results": {"generation_review": {"record_id": rid, "parent_record_id": "akm_p"}},
-    }
+    run = _completed_review_run(rid)
     att = attest_generated_descendant(run).as_dict()
     att["attested_at"] = "2025-03-04T12:13:14.123456+00:00"
     with store:
@@ -1170,12 +1288,9 @@ def test_lineage_cannot_predate_the_authoritative_run_or_review(
 ):
     store, record, _, _ = _seed_store(tmp_path / "akousmata")
     rid = record["akousma_id"]
-    run = {
-        "id": "run1",
-        "created_at": created,
-        "steps": [{"stage": "generation_review", "at": reviewed}],
-        "results": {"generation_review": {"record_id": rid, "parent_record_id": "akm_p"}},
-    }
+    run = _completed_review_run(rid)
+    run.update(created_at=created, stage_started_at="2026-03-01T00:00:05Z")
+    run["steps"][0]["at"] = reviewed
     att = {**attest_generated_descendant(run).as_dict(), "attested_at": attested}
     with store, pytest.raises(AuditumExportError, match="chronology|timestamp"):
         export_encounter_auditum(
@@ -1241,12 +1356,9 @@ def test_current_public_release_cannot_override_a_source_revocation(tmp_path):
 def test_lineage_timestamp_must_match_the_review_and_export_receipt(tmp_path):
     store, record, _, _ = _seed_store(tmp_path / "akousmata")
     rid = record["akousma_id"]
-    review = {"record_id": rid, "parent_record_id": "akm_p", "attested_at": "2026-03-02T10:00:00Z"}
-    run = {
-        "id": "run1",
-        "created_at": "2026-03-01T00:00:00Z",
-        "results": {"generation_review": review},
-    }
+    run = _completed_review_run(rid, "2026-03-01")
+    review = run["results"]["generation_review"]
+    review["attested_at"] = "2026-03-02T10:00:00Z"
     att = {**attest_generated_descendant(run).as_dict(), "attested_at": review["attested_at"]}
     with store:
         for when, receipt_time in (
