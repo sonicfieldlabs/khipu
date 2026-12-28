@@ -28,7 +28,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import auditum
 from akousma import fold_overlays
@@ -144,6 +144,7 @@ _SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SHA256_EMBEDDED_HEX_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", re.I)
 _AKM_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])akm_[A-Za-z0-9_-]{1,124}(?![A-Za-z0-9_-])")
 _AKOUSMA_URN_RE = re.compile(r"urn:sfl:akousma:[^\s\"'<>/?#\\]+")
+_HTTPS_URI_RE = re.compile(r"https://[^\s\"'<>]+", re.I)
 _RFC3339_RE = re.compile(
     r"^(?P<date>(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))"
     r"[Tt]"
@@ -774,6 +775,43 @@ def _opaque_absent_genesis(session_id: str, index: int, status: str) -> str:
     return f"sha256:{digest_hex}"
 
 
+def _opaque_absent_genesis_for_akousma(session_id: str, akousma_id: str, status: str) -> str:
+    digest_hex = hashlib.sha256(
+        f"khipu:absent-akm:{session_id}:{akousma_id}:{status}".encode()
+    ).hexdigest()
+    return f"sha256:{digest_hex}"
+
+
+def _normalize_relative_path(path: str) -> str:
+    return path.strip().lower()
+
+
+def _normalize_resolver_uri(uri: str) -> str:
+    cleaned = uri.strip()
+    if cleaned.lower().startswith("cas:sha256:"):
+        return cleaned.lower()
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError:
+        return cleaned.lower()
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not scheme or not host:
+        return cleaned.lower()
+    try:
+        port = parsed.port
+    except ValueError:
+        return cleaned.lower()
+    netloc = f"[{host}]" if ":" in host else host
+    if port is not None and not (scheme == "https" and port == 443):
+        netloc = f"{netloc}:{port}"
+    path = parsed.path or ""
+    if path == "/":
+        path = ""
+    query = f"?{parsed.query}" if parsed.query else ""
+    return f"{scheme}://{netloc}{path}{query}".lower()
+
+
 def _allow_move_summary(
     *,
     is_public: bool,
@@ -822,13 +860,48 @@ def _text_references_protected(
     protected_digests_hex: set[str],
     protected_akousma_ids: set[str],
     protected_logical_ids: set[str],
+    protected_relative_paths: set[str] | frozenset[str] = frozenset(),
+    protected_resolver_uris: set[str] | frozenset[str] = frozenset(),
 ) -> bool:
     protected_lids_lower = {lid.lower() for lid in protected_logical_ids}
     protected_akms_lower = {akm.lower() for akm in protected_akousma_ids}
     for candidate in _decoded_variants(text):
         lower = candidate.lower()
+        stripped_low = lower.strip()
         if candidate in protected_logical_ids or lower in protected_lids_lower:
             return True
+        for lid in protected_logical_ids:
+            lid_low = lid.lower()
+            if ":" in lid_low:
+                if lid_low in lower:
+                    return True
+            elif re.search(
+                rf"(?<![A-Za-z0-9_-]){re.escape(lid)}(?![A-Za-z0-9_-])", candidate, re.I
+            ):
+                return True
+        if protected_relative_paths:
+            if stripped_low in protected_relative_paths:
+                return True
+            for prp in protected_relative_paths:
+                if "/" in prp or "." in prp:
+                    if prp in lower:
+                        return True
+                elif re.search(
+                    rf"(?<![A-Za-z0-9_-]){re.escape(prp)}(?![A-Za-z0-9_-])", candidate, re.I
+                ):
+                    return True
+        if protected_resolver_uris:
+            if (
+                stripped_low in protected_resolver_uris
+                or _normalize_resolver_uri(candidate) in protected_resolver_uris
+            ):
+                return True
+            for uri_match in _HTTPS_URI_RE.findall(candidate):
+                trimmed = uri_match.rstrip(".,;:)")
+                if _normalize_resolver_uri(trimmed) in protected_resolver_uris:
+                    return True
+            if any(puri in lower for puri in protected_resolver_uris):
+                return True
         if any(
             match.lower() in protected_digests_hex
             for match in _SHA256_EMBEDDED_HEX_RE.findall(candidate)
@@ -967,6 +1040,8 @@ def build_session_collection(
     protected_refs: set[str] = set()
     protected_akousma_ids: set[str] = set()
     protected_logical_ids: set[str] = set()
+    protected_relative_paths: set[str] = set()
+    protected_resolver_uris: set[str] = set()
     prepared_entries: list[dict[str, Any]] = []
 
     for index, raw in enumerate(encounter_entries):
@@ -1061,11 +1136,17 @@ def build_session_collection(
                             protected_refs.add("sha256:" + low)
                 for loc_key in ("resolver_uri", "relative_path"):
                     loc_val = raw.get(loc_key)
-                    if isinstance(loc_val, str):
-                        for hex_match in _SHA256_EMBEDDED_HEX_RE.findall(unquote(loc_val)):
-                            low = hex_match.lower()
-                            protected_digests_hex.add(low)
-                            protected_refs.add("sha256:" + low)
+                    if isinstance(loc_val, str) and loc_val.strip():
+                        for variant in _decoded_variants(loc_val):
+                            for hex_match in _SHA256_EMBEDDED_HEX_RE.findall(variant):
+                                low = hex_match.lower()
+                                protected_digests_hex.add(low)
+                                protected_refs.add("sha256:" + low)
+                            if loc_key == "relative_path":
+                                protected_relative_paths.add(_normalize_relative_path(variant))
+                            else:
+                                protected_resolver_uris.add(variant.strip().lower())
+                                protected_resolver_uris.add(_normalize_resolver_uri(variant))
 
         prepared_entries.append(
             {
@@ -1083,6 +1164,9 @@ def build_session_collection(
     has_sfl_logical = False
     absent_emitted_genesis: set[str] = set()
     genesis_remap: dict[str, str] = {}
+    akousma_absent_remap: dict[str, str] = {}
+    seen_absent_akousma_members: set[tuple[str, str]] = set()
+    seen_absent_akousma_moves: set[tuple[str, str, tuple[datetime, int]]] = set()
     present_public_layers: dict[str, set[str]] = {}
     akousma_to_genesis: dict[str, str] = {}
     derived_encounter_moves: list[tuple[tuple[datetime, int], int, dict[str, Any]]] = []
@@ -1120,12 +1204,22 @@ def build_session_collection(
             )
 
             if shield_identity:
-                if raw_gid is not None and raw_gid in genesis_remap:
-                    member_gid = genesis_remap[raw_gid]
+                if raw_gid is not None:
+                    if raw_gid in genesis_remap:
+                        member_gid = genesis_remap[raw_gid]
+                    else:
+                        member_gid = _opaque_absent_genesis(clean_session_id, index, status)
+                        genesis_remap[raw_gid] = member_gid
+                elif raw_akousma_id is not None:
+                    if raw_akousma_id in akousma_absent_remap:
+                        member_gid = akousma_absent_remap[raw_akousma_id]
+                    else:
+                        member_gid = _opaque_absent_genesis_for_akousma(
+                            clean_session_id, raw_akousma_id, status
+                        )
+                        akousma_absent_remap[raw_akousma_id] = member_gid
                 else:
                     member_gid = _opaque_absent_genesis(clean_session_id, index, status)
-                    if raw_gid is not None:
-                        genesis_remap[raw_gid] = member_gid
             else:
                 member_gid = raw_gid
 
@@ -1152,7 +1246,18 @@ def build_session_collection(
                     member["start_utc"] = validated_start
                 if validated_duration is not None:
                     member["duration_ms"] = validated_duration
-            members.append(member)
+            is_dedup_absent = False
+            if raw_gid is None and raw_akousma_id is not None:
+                member_sig = (
+                    raw_akousma_id,
+                    json.dumps(member, sort_keys=True, separators=(",", ":")),
+                )
+                if member_sig in seen_absent_akousma_members:
+                    is_dedup_absent = True
+                else:
+                    seen_absent_akousma_members.add(member_sig)
+            if not is_dedup_absent:
+                members.append(member)
 
             move_role = (
                 "listening"
@@ -1170,6 +1275,11 @@ def build_session_collection(
             else:
                 move_ts = validated_start
                 move_ts_key = validated_start_key
+            if raw_gid is None and raw_akousma_id is not None:
+                move_sig = (raw_akousma_id, move_role, move_ts_key)
+                if move_sig in seen_absent_akousma_moves:
+                    continue
+                seen_absent_akousma_moves.add(move_sig)
             derived_encounter_moves.append(
                 (
                     move_ts_key,
@@ -1249,6 +1359,8 @@ def build_session_collection(
                         protected_digests_hex=protected_digests_hex,
                         protected_akousma_ids=protected_akousma_ids,
                         protected_logical_ids=protected_logical_ids,
+                        protected_relative_paths=protected_relative_paths,
+                        protected_resolver_uris=protected_resolver_uris,
                     )
                 ]
         if logical_ids:
@@ -1290,6 +1402,8 @@ def build_session_collection(
                 protected_digests_hex=protected_digests_hex,
                 protected_akousma_ids=protected_akousma_ids,
                 protected_logical_ids=protected_logical_ids,
+                protected_relative_paths=protected_relative_paths,
+                protected_resolver_uris=protected_resolver_uris,
             ):
                 raise AuditumExportError(
                     f"encounter_entries[{index}].relative_path cannot reference a protected encounter"
@@ -1311,6 +1425,8 @@ def build_session_collection(
                     protected_digests_hex=protected_digests_hex,
                     protected_akousma_ids=protected_akousma_ids,
                     protected_logical_ids=protected_logical_ids,
+                    protected_relative_paths=protected_relative_paths,
+                    protected_resolver_uris=protected_resolver_uris,
                 ):
                     raise AuditumExportError(
                         f"encounter_entries[{index}].resolver_uri cannot reference a protected encounter"
@@ -1630,7 +1746,11 @@ def build_session_collection(
 
     validated = validate_collection(collection)
     if audience != "local" and (
-        protected_digests_hex or protected_akousma_ids or protected_logical_ids
+        protected_digests_hex
+        or protected_akousma_ids
+        or protected_logical_ids
+        or protected_relative_paths
+        or protected_resolver_uris
     ):
         for leaf in _iter_leaf_strings(validated):
             if _text_references_protected(
@@ -1638,6 +1758,8 @@ def build_session_collection(
                 protected_digests_hex=protected_digests_hex,
                 protected_akousma_ids=protected_akousma_ids,
                 protected_logical_ids=protected_logical_ids,
+                protected_relative_paths=protected_relative_paths,
+                protected_resolver_uris=protected_resolver_uris,
             ):
                 raise AuditumExportError(
                     "Protected encounter identity cannot appear in exported collection"

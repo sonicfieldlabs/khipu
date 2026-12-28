@@ -2289,3 +2289,157 @@ def test_session_weave_preserves_nanoseconds_and_sorts_explicit_and_projected_mo
         ("move-003", "decision", "2026-12-28T10:05:00Z"),
     ]
     assert "2026-12-28T10:00:05Z" not in json.dumps(projected)
+
+
+def test_session_weave_blocks_withheld_custom_urns_and_shared_locators():
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+    g_withheld = "sha256:" + "9" * 64
+    custom_urn = "urn:example:private-encounter:42"
+    custom_tag = "private-vault-token-77"
+    withheld_rel = "encounters/secret-room.auditum"
+    withheld_uri = "https://example.org/vault/secret-room.auditum"
+
+    withheld_entry = {
+        "genesis_id": g_withheld,
+        "status": "withheld",
+        "absence_reason": "Restricted vault artifact",
+        "logical_ids": [custom_urn, custom_tag],
+        "relative_path": withheld_rel,
+        "resolver_uri": withheld_uri,
+    }
+    base_pub = {
+        "genesis_id": g_pub,
+        "head_ids": [h_pub],
+        "akousma_id": "akm_01PUB_OK000000000000000",
+    }
+
+    # Each vector embedding a withheld custom URN, custom logical_id, relative_path,
+    # or normalized HTTPS resolver_uri into a public export fails closed.
+    for pub_override, extra_kwargs in (
+        ({**base_pub, "summary": f"Heard after {custom_urn} in courtyard"}, {}),
+        ({**base_pub, "summary": f"Mentioned {custom_tag} briefly"}, {}),
+        ({**base_pub, "resolver_uri": f"https://example.org/lookup?ref={custom_urn}"}, {}),
+        (
+            {
+                **base_pub,
+                "resolver_uri": "https://example.org/lookup?ref=urn%3Aexample%3Aprivate-encounter%3A42",
+            },
+            {},
+        ),
+        ({**base_pub, "relative_path": withheld_rel}, {}),
+        ({**base_pub, "resolver_uri": withheld_uri}, {}),
+        ({**base_pub, "resolver_uri": "https://EXAMPLE.ORG:443/vault/secret-room.auditum"}, {}),
+        (
+            base_pub,
+            {
+                "moves": [
+                    {
+                        "role": "listening",
+                        "timestamp": "2026-12-28T10:00:00Z",
+                        "genesis_id": g_pub,
+                        "summary": f"See {withheld_uri} for background",
+                    }
+                ]
+            },
+        ),
+    ):
+        with pytest.raises(AuditumExportError):
+            build_session_collection(
+                "sess-custom-urn-block",
+                created_at="2026-12-28T10:00:00Z",
+                audience="public",
+                disclosed_fields=["summary"],
+                encounter_entries=[pub_override, withheld_entry],
+                **extra_kwargs,
+            )
+
+    # Distinct, non-withheld locators and clean summary pass cleanly with zero leaks.
+    clean = build_session_collection(
+        "sess-custom-urn-clean",
+        created_at="2026-12-28T10:00:00Z",
+        audience="public",
+        disclosed_fields=["summary"],
+        encounter_entries=[
+            {
+                **base_pub,
+                "summary": "Clean public courtyard rain",
+                "relative_path": "encounters/public-001.auditum",
+                "resolver_uri": "https://example.org/public/001.auditum",
+            },
+            withheld_entry,
+        ],
+    )
+    auditum.validate_collection(clean)
+    dumped = json.dumps(clean)
+    for forbidden in (custom_urn, custom_tag, withheld_rel, withheld_uri, g_withheld):
+        assert forbidden not in dumped
+
+
+def test_session_weave_deduplicates_identical_absent_entries_by_akousma_id_without_genesis():
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+    akm_absent = "akm_01ABSENT_NO_GENESIS00000"
+
+    collection = build_session_collection(
+        "sess-absent-akm-dedup",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[
+            {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": "akm_01PUB_KEEP00000000000"},
+            {"akousma_id": akm_absent, "status": "withheld", "absence_reason": "Policy"},
+            {"akousma_id": akm_absent, "status": "withheld", "absence_reason": "Policy"},
+            {"status": "unavailable"},
+            {"status": "unavailable"},
+        ],
+        moves=[
+            {"role": "listening", "timestamp": "2026-12-28T11:59:00Z", "genesis_id": g_pub},
+            {"role": "decision", "timestamp": "2026-12-28T11:59:30Z", "akousma_id": akm_absent},
+        ],
+    )
+    auditum.validate_collection(collection)
+
+    # Identical repeated absent entries sharing akousma_id deduplicate to ONE member,
+    # while anonymous absent entries (no genesis_id, no akousma_id) keep distinct placeholders.
+    assert len(collection["members"]) == 4
+    m_pub, m_akm_absent, m_anon_1, m_anon_2 = collection["members"]
+    assert m_pub["status"] == "present"
+    assert m_akm_absent["status"] == "withheld"
+    assert m_anon_1["status"] == "unavailable"
+    assert m_anon_2["status"] == "unavailable"
+    assert m_anon_1["genesis_id"] != m_anon_2["genesis_id"]
+
+    # Explicit move targeting akousma_id resolves unambiguously to that single placeholder
+    decision_move = next(m for m in collection["moves"] if m["role"] == "decision")
+    assert decision_move["genesis_id"] == m_akm_absent["genesis_id"]
+    assert akm_absent not in json.dumps(collection)
+
+    # Placeholder is deterministic and independent of list position
+    reordered = build_session_collection(
+        "sess-absent-akm-dedup",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[
+            {"akousma_id": akm_absent, "status": "withheld", "absence_reason": "Policy"},
+            {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": "akm_01PUB_KEEP00000000000"},
+        ],
+    )
+    auditum.validate_collection(reordered)
+    assert reordered["members"][0]["genesis_id"] == m_akm_absent["genesis_id"]
+
+    # Conflicting status or absence_reason on the same akousma_id without genesis_id still fails closed
+    for bad_second in (
+        {"akousma_id": akm_absent, "status": "forgotten", "absence_reason": "Policy"},
+        {"akousma_id": akm_absent, "status": "withheld", "absence_reason": "Different reason"},
+    ):
+        with pytest.raises(AuditumExportError, match="Conflicting"):
+            build_session_collection(
+                "sess-absent-akm-conflict",
+                created_at="2026-12-28T12:00:00Z",
+                audience="public",
+                encounter_entries=[
+                    {"genesis_id": g_pub, "head_ids": [h_pub]},
+                    {"akousma_id": akm_absent, "status": "withheld", "absence_reason": "Policy"},
+                    bad_second,
+                ],
+            )
