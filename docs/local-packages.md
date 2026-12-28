@@ -10,9 +10,9 @@ software qualification, not provider, physical audio, or deployment evidence.
 | Distribution | Version | Wheel SHA-256 |
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
-| auditum | 0.1.0 | `d8129a29fe0565a571bd6142521ddcb14c0d61ecbf5aa4ee672f24c42f79977b` |
-| akousma | 0.12.0 | `848df088c3246de24b27984ecc97fb9a3d26ed806348b6f68b1c9372b7393c26` |
-| akousmata | 0.11.0 | `60e188e6001d9b35e3906e7f4f6a5a3475ee4601de32b4b31215db9d707c7e2f` |
+| auditum | 0.1.0 | `7d5a4271f9d8e8ebc0e4c3f8d7b13b2870c061a59d9dedf6286a79ae56f8a9dc` |
+| akousma | 0.12.0 | `7ab98e29ba1c888f78c7da111382ee647aa1bbc77fe9edf3e48c4104d6298310` |
+| akousmata | 0.11.0 | `9c4ea0ce40a9b4a716f3af45b412b755bc22dfc78f85109925234e2663a302bf` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,
 payload inventory and this guide before installing:

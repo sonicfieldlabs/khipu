@@ -180,10 +180,13 @@ class AudioReleases:
         if station_root is None:
             return cls([])
         path = Path(station_root) / cls.FILENAME
-        if not path.is_file():
-            return cls([])
+        from .export_safety import open_regular
+
         try:
-            raw = json.loads(path.read_text())
+            with open_regular(path) as handle:
+                raw = json.load(handle)
+        except FileNotFoundError:
+            return cls([])
         except (OSError, ValueError) as exc:
             raise AudioReleaseError(
                 f"{path} could not be read as audio releases: {exc}. Refusing to "

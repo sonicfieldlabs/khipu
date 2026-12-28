@@ -21,9 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import shutil
 import tempfile
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -31,14 +29,27 @@ from pathlib import Path
 from typing import Any
 
 import auditum
+from akousma import fold_overlays
 from akousma.auditum_bridge import (
     AUDITUM_AKOUSMA_PROFILE_ID,
     akousma_to_auditum,
+    canonical_legacy_sha256,
 )
 
 from .audio_release import AUDIENCES, AudioRelease, AudioReleases
 from .audio_release import CONTRACT as AUDIO_RELEASE_CONTRACT
-from .export_safety import digest
+from .auditum_collection import validate_collection
+from .auditum_policy import (
+    AuditumExportError,
+    authorize_metadata,
+    check_source,
+    file_digest,
+    publish,
+    reject_local_uri,
+    research_identities,
+    validate_attestation,
+)
+from .export_safety import digest, open_regular
 from .lineage_attestation import CONTRACT as LINEAGE_CONTRACT
 from .lineage_attestation import LineageAttestation
 
@@ -59,10 +70,6 @@ _SAFE_REL_PATH_RE = re.compile(
     r"^(?![A-Za-z]:)(?!(?:[\s\S]*/)?\.{1,2}(?:/|$))[^/\\\x00-\x1f\x7f-\x9f]+(?:/[^/\\\x00-\x1f\x7f-\x9f]+)*$"
 )
 _PROJECTIONS = ("full", "thin", "redacted", "absent")
-
-
-class AuditumExportError(ValueError):
-    """Raised when an encounter or session cannot be validly exported as Auditum."""
 
 
 def _parse_utc(value: str | None) -> datetime:
@@ -130,7 +137,9 @@ def _normalize_attestation(
     if not isinstance(raw, dict):
         raise AuditumExportError("lineage attestation must be an object")
     if raw.get("contract") != LINEAGE_CONTRACT:
-        raise AuditumExportError(f"unsupported lineage attestation contract: {raw.get('contract')!r}")
+        raise AuditumExportError(
+            f"unsupported lineage attestation contract: {raw.get('contract')!r}"
+        )
     if raw.get("supersedes_owner_record") is not False:
         raise AuditumExportError("lineage attestation must declare supersedes_owner_record=false")
     for key in ("child_record_id", "parent_record_id", "relation"):
@@ -138,7 +147,9 @@ def _normalize_attestation(
         if not isinstance(val, str) or not val.strip():
             raise AuditumExportError(f"lineage attestation missing {key}")
     if raw["child_record_id"] == raw["parent_record_id"]:
-        raise AuditumExportError("lineage attestation cannot reference the same record at both ends")
+        raise AuditumExportError(
+            "lineage attestation cannot reference the same record at both ends"
+        )
     return raw
 
 
@@ -148,30 +159,6 @@ def _load_releases(audio_releases: AudioReleases | Path | str | None) -> AudioRe
     if isinstance(audio_releases, AudioReleases):
         return audio_releases
     return AudioReleases.load(Path(audio_releases))
-
-
-def _check_release(
-    releases: AudioReleases,
-    *,
-    asset_id: str,
-    audience: str,
-    akousma_id: str,
-    content_sha256: str | None,
-    record_digests: list[str],
-) -> tuple[bool, str, AudioRelease | None]:
-    last_reason = "no audio release permits this asset"
-    for rec_sha in record_digests:
-        permitted, reason = releases.permits(
-            asset_id,
-            audience,
-            record_id=akousma_id,
-            content_sha256=content_sha256,
-            record_sha256=rec_sha,
-        )
-        if permitted:
-            return True, reason, releases.find(asset_id, audience, akousma_id)
-        last_reason = reason
-    return False, last_reason, None
 
 
 def export_encounter_auditum(
@@ -188,6 +175,11 @@ def export_encounter_auditum(
     include_audio: bool = True,
     require_audio_release: bool = False,
     overwrite: bool = False,
+    disclosure_review: dict | None = None,
+    research_registry: list[dict] | None = None,
+    recorded_runs: list[dict] | None = None,
+    trusted_local: bool = False,
+    receipt_time: str | None = None,
 ) -> dict[str, Any]:
     """Export one Akousmata encounter into a verified ``.auditum`` archive.
 
@@ -202,140 +194,205 @@ def export_encounter_auditum(
     if not isinstance(authority, str) or not authority.strip():
         raise AuditumExportError("authority must be a non-empty string")
 
-    if hasattr(store, "forgotten") and store.forgotten(akousma_id):
+    if store.forgotten(akousma_id):
         raise AuditumExportError(f"record {akousma_id} is forgotten and cannot be exported")
     record = store.get(akousma_id)
     if record is None:
         raise AuditumExportError(f"record not found: {akousma_id}")
 
-    record_digests = [digest(record)]
-    if hasattr(store, "record_sha256"):
-        store_sha = store.record_sha256(akousma_id)
-        if isinstance(store_sha, str) and store_sha not in record_digests:
-            record_digests.append(store_sha)
-
-    overlays = store.list_overlays(akousma_id) if hasattr(store, "list_overlays") else []
-    releases = _load_releases(audio_releases)
-
-    sample_ids = {str(item) for item in (research_sample_ids or ()) if item}
-    audio = record.get("audio") if isinstance(record.get("audio"), dict) else None
-    asset_id = str(audio["asset_id"]) if audio and audio.get("asset_id") else None
-
-    resolved_audio_path: Path | None = None
-    actual_sha: str | None = None
-    if audio is not None:
-        uri = audio.get("uri")
-        if isinstance(uri, str) and uri.startswith("akousmata://objects/"):
-            candidate = store.resolve_uri(uri, content_hash=audio.get("content_hash"))
-            if candidate is not None and candidate.is_file():
-                resolved_audio_path = candidate
-                actual_sha = hashlib.sha256(candidate.read_bytes()).hexdigest()
-        if actual_sha is None:
-            actual_sha = _clean_sha256_hex(audio.get("content_hash"))
-
-    is_research = _is_research_sample(
-        record,
-        akousma_id=akousma_id,
-        asset_id=asset_id,
-        content_sha256=actual_sha,
-        research_sample_ids=sample_ids,
+    if record.get("akousma_id") != akousma_id:
+        raise AuditumExportError("Record identity mismatch")
+    if audience == "local" and trusted_local is not True:
+        raise AuditumExportError("Trusted local owner ingress required")
+    owner_only = audience == "local" and target_projection == "full"
+    receipt_time = _normalize_utc_z(receipt_time)
+    overlays = store.list_overlays(akousma_id)
+    source_hash = canonical_legacy_sha256(record)
+    if any(
+        overlay.get("target_record_sha256") != source_hash
+        or overlay.get("target_akousma_id") != akousma_id
+        for overlay in overlays
+    ):
+        raise AuditumExportError("Overlay belongs to another source revision")
+    effective = fold_overlays(record, overlays)
+    check_source(record)
+    check_source(effective)
+    matched_attestations = [
+        validate_attestation(_normalize_attestation(item), recorded_runs or [], akousma_id)
+        for item in lineage_attestations or []
+    ]
+    reject_local_uri([record, overlays, matched_attestations, authority])
+    public = None
+    decision = None
+    if not owner_only or disclosure_review is not None:
+        export_context, public, decision = authorize_metadata(
+            store,
+            record,
+            overlays,
+            matched_attestations,
+            audience,
+            target_projection,
+            disclosure_review,
+        )
+    sample_ids = research_identities(research_registry)
+    sample_ids.update(str(value).removeprefix("sha256:") for value in research_sample_ids or ())
+    audio = record.get("audio") or {}
+    asset_id = audio.get("asset_id")
+    actual_sha = _clean_sha256_hex(audio.get("content_hash"))
+    resolved_audio_path = None
+    uri = audio.get("uri")
+    if isinstance(uri, str) and uri.startswith("akousmata://objects/"):
+        candidate = store.resolve_uri(uri, content_hash=audio.get("content_hash"))
+        if candidate is None:
+            raise AuditumExportError("Unverifiable audio identity")
+        if candidate.is_file():
+            with open_regular(candidate) as handle:
+                actual_sha = file_digest(handle)
+            resolved_audio_path = candidate
+    is_research = any(
+        _is_research_sample(
+            source,
+            akousma_id=akousma_id,
+            asset_id=asset_id,
+            content_sha256=actual_sha,
+            research_sample_ids=sample_ids,
+        )
+        for source in (record, effective)
     )
-
+    releases = _load_releases(audio_releases)
+    permitted, reason = (
+        releases.permits(
+            asset_id,
+            audience,
+            record_id=akousma_id,
+            content_sha256=actual_sha,
+            record_sha256=digest(record),
+        )
+        if asset_id and actual_sha
+        else (False, "No verifiable source audio")
+    )
+    if require_audio_release and (not permitted or is_research):
+        raise AuditumExportError(reason if not permitted else "Research audio is not releasable")
     matched_release: AudioRelease | None = None
-    audio_refusal_reason: str | None = None
-    refusal_policy_authority: str | None = None
+    audio_refusal_reason = refusal_policy_authority = effective_media_status = None
     effective_include_audio = False
-    effective_media_status: str | None = None
     base_authority = authority.strip()
-
     if is_research:
-        effective_include_audio = False
         effective_media_status = "ephemeral_local"
-        base_authority = RESEARCH_SAMPLE_ATTRIBUTION
-        refusal_policy_authority = RESEARCH_SAMPLE_ATTRIBUTION
+        base_authority = refusal_policy_authority = RESEARCH_SAMPLE_ATTRIBUTION
         audio_refusal_reason = (
             "research sample is local only, marked ephemeral_local and refused from packed audio"
         )
-    elif audio is not None:
-        non_local = target_projection != "full" or audience != "local"
+    elif audio:
         if target_projection == "absent":
-            effective_include_audio = False
             effective_media_status = "absent"
         elif target_projection == "thin":
-            effective_include_audio = False
+            if not permitted or not include_audio:
+                raise AuditumExportError("External media require an active audio release")
             effective_media_status = "external"
-        elif not include_audio:
-            effective_include_audio = False
+            matched_release = releases.find(asset_id, audience, akousma_id)
+        elif not include_audio or not permitted:
             effective_media_status = "withheld"
             base_authority = AUDIO_RELEASE_REFUSAL_ATTRIBUTION
-            audio_refusal_reason = "audio omitted by export options"
+            if include_audio:
+                refusal_policy_authority = base_authority
+            audio_refusal_reason = reason if include_audio else "audio omitted by export options"
+        elif resolved_audio_path is None:
+            effective_media_status = "absent"
+            audio_refusal_reason = "audio bytes unavailable in store"
         else:
-            permitted, reason, rel = (
-                _check_release(
-                    releases,
-                    asset_id=asset_id,
-                    audience=audience,
-                    akousma_id=akousma_id,
-                    content_sha256=actual_sha,
-                    record_digests=record_digests,
-                )
-                if asset_id
-                else (False, "record audio lacks an asset_id", None)
-            )
-            if permitted and rel is not None:
-                matched_release = rel
-                if resolved_audio_path is not None:
-                    effective_include_audio = True
-                    effective_media_status = "embedded"
-                else:
-                    effective_include_audio = False
-                    effective_media_status = "absent"
-                    audio_refusal_reason = "audio bytes unavailable in store"
-            elif non_local:
-                if require_audio_release:
-                    raise AuditumExportError(reason)
-                effective_include_audio = False
-                effective_media_status = "withheld"
-                base_authority = AUDIO_RELEASE_REFUSAL_ATTRIBUTION
-                refusal_policy_authority = AUDIO_RELEASE_REFUSAL_ATTRIBUTION
-                audio_refusal_reason = reason
-            else:
-                # Full local owner export may carry local store bytes without a third-party release.
-                effective_include_audio = resolved_audio_path is not None
-                effective_media_status = "embedded" if effective_include_audio else "absent"
-
-    matched_attestations: list[dict[str, Any]] = []
-    for raw_att in lineage_attestations or []:
-        att = _normalize_attestation(raw_att)
-        if att["child_record_id"] == akousma_id or att["parent_record_id"] == akousma_id:
-            matched_attestations.append(att)
+            matched_release = releases.find(asset_id, audience, akousma_id)
+            effective_include_audio = True
+            effective_media_status = "embedded"
+    if matched_release is not None:
+        reject_local_uri(matched_release.as_dict())
 
     with tempfile.TemporaryDirectory(prefix="khipu-auditum-") as tmp_str:
         work_dir = Path(tmp_str) / "encounter.auditum.d"
-        initial_projection = "thin" if target_projection == "thin" else "full"
-        akousma_to_auditum(
-            record,
-            store=store,
-            output_path=work_dir,
-            target_projection=initial_projection,
-            strip_audiences=["owner_local"] if target_projection == "thin" else None,
-            include_audio=effective_include_audio,
-            media_status=effective_media_status,
-            authority=base_authority,
-            overlays=overlays,
-            include_markdown=True,
-            overwrite=True,
-        )
+        if public is None:
+            akousma_to_auditum(
+                record,
+                store=store,
+                output_path=work_dir,
+                target_projection="full",
+                local_only=True,
+                include_audio=effective_include_audio,
+                media_status=effective_media_status,
+                authority=base_authority,
+                overlays=overlays,
+                include_markdown=True,
+            )
+        else:
+            # Only Akousmata's field-scoped projection is public. Never place the
+            # original record, overlay chain or owner-local disclosures in this bundle.
+            media = []
+            files = []
+            if effective_include_audio or effective_media_status == "external":
+                if resolved_audio_path is None:
+                    raise AuditumExportError("External media identity is unavailable")
+                ext = resolved_audio_path.suffix.lstrip(".")
+                mime = {
+                    "wav": "audio/wav",
+                    "flac": "audio/flac",
+                    "mp3": "audio/mpeg",
+                    "ogg": "audio/ogg",
+                    "m4a": "audio/mp4",
+                }.get(ext)
+                if mime is None:
+                    raise AuditumExportError("Unsupported public audio format")
+            if effective_include_audio:
+                files.append(("m0", resolved_audio_path, ext, mime))
+            elif effective_media_status == "external":
+                media.append(
+                    {
+                        "id": "m0",
+                        "status": "external",
+                        "sha256": actual_sha,
+                        "bytes": resolved_audio_path.stat().st_size,
+                        "mime": mime,
+                        "resolvers": ["cas:sha256:" + actual_sha],
+                    }
+                )
+            elif effective_media_status:
+                media.append(
+                    {
+                        "id": "m0",
+                        "status": effective_media_status,
+                        "absence_kind": "not_retained"
+                        if is_research
+                        else "refused"
+                        if effective_media_status == "withheld"
+                        else "unavailable",
+                        "attributed_to": base_authority,
+                    }
+                )
+            auditum.init_bundle(
+                work_dir,
+                subject="Public encounter",
+                profiles=[KHIPU_PROFILE_ID],
+                logical_ids=[f"urn:sfl:akousma:{akousma_id}"],
+                created_at=_normalize_utc_z(record["created_at"]),
+                media_entries=media,
+                media_files=files,
+                ext={KHIPU_PROFILE_ID: {"metadata": public}},
+                media_absence=None
+                if media or files
+                else {"absence_kind": "unavailable", "attributed_to": base_authority},
+            )
 
         manifest = json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))
         genesis_id = manifest["genesis_id"]
 
         # 1. Attach decoupled Core governance media_release layer when audio was released & embedded
         embedded_entry = next(
-            (m for m in manifest.get("media") or [] if m.get("status") == "embedded"),
+            (m for m in manifest.get("media") or [] if m.get("status") in ("embedded", "external")),
             None,
         )
         release_layer_id: str | None = None
+        if embedded_entry is not None and (
+            matched_release is None or embedded_entry["sha256"] != matched_release.content_sha256
+        ):
+            raise AuditumExportError("Packaged media does not match the released bytes")
         if matched_release is not None and embedded_entry is not None:
             rel_auth = matched_release.authorized_by.strip()[:512]
             media_release_item: dict[str, Any] = {
@@ -359,7 +416,7 @@ def export_encounter_auditum(
                 khipu_release_ext["record_sha256"] = matched_release.record_sha256
             if matched_release.revision is not None:
                 khipu_release_ext["revision"] = matched_release.revision
-            if matched_release.source_terms:
+            if matched_release.source_terms and audience != "public":
                 khipu_release_ext["source_terms"] = matched_release.source_terms
 
             rel_layer: dict[str, Any] = {
@@ -381,7 +438,7 @@ def export_encounter_auditum(
                 "policy": refusal_policy_authority,
                 "media_status": effective_media_status,
             }
-            if asset_id:
+            if asset_id and audience != "public":
                 khipu_refusal_ext["asset_id"] = asset_id
             refusal_layer: dict[str, Any] = {
                 "kind": "governance",
@@ -397,7 +454,7 @@ def export_encounter_auditum(
                 work_dir,
                 refusal_layer,
                 parent_ids=sorted(manifest["head_ids"]),
-                created_at=_normalize_utc_z(None),
+                created_at=receipt_time,
                 include_markdown=True,
             )
 
@@ -440,37 +497,12 @@ def export_encounter_auditum(
                 include_markdown=True,
             )
 
-        # 3. Apply redacted / absent projection through public auditum.project(),
-        #    stripping owner_local disclosures with transactional rollback safety and
-        #    fail-closed export authorization while preserving ancestor layer hashes
-        if target_projection in ("redacted", "absent"):
+        if not owner_only:
             projected_dir = Path(tmp_str) / "projected.auditum.d"
-            eval_dt = datetime.now(UTC)
-            if matched_release is not None and matched_release.authorized_at:
-                auth_dt = _parse_utc(matched_release.authorized_at)
-                if auth_dt > eval_dt:
-                    eval_dt = auth_dt
-            eval_time = _format_utc_z(eval_dt)
-            approved_features = sorted(
-                {
-                    entry["sha256"]
-                    for entry in (manifest.get("entries") or {}).values()
-                    if isinstance(entry, dict)
-                    and entry.get("role") == "feature"
-                    and isinstance(entry.get("sha256"), str)
-                }
+            export_context.update(
+                evaluation_time=_normalize_utc_z(None),
+                approved_receipts=[release_layer_id] if release_layer_id else [],
             )
-            reviewed_profiles = sorted(
-                set(manifest.get("profiles") or []) - {"auditum.core/1", "auditum.governance/1"}
-            )
-            export_context: dict[str, Any] = {
-                "destination_audience": audience,
-                "evaluation_time": eval_time,
-                "approved_receipts": [release_layer_id] if release_layer_id is not None else [],
-                "approved_feature": approved_features,
-                "reviewed_profiles": reviewed_profiles,
-                "public_fields_reviewed": True,
-            }
             try:
                 _, manifest, _ = auditum.project(
                     work_dir,
@@ -478,14 +510,18 @@ def export_encounter_auditum(
                     target_projection=target_projection,
                     authority=authority.strip()[:512],
                     strip_audiences=["owner_local"],
-                    strip_media=(target_projection == "absent"),
+                    strip_media=target_projection == "absent",
                     context=export_context,
-                    created_at=eval_time,
+                    created_at=receipt_time,
                     include_markdown=True,
-                    overwrite=True,
                 )
+                if target_projection == "thin" and not any(
+                    media["status"] == "external" for media in manifest["media"]
+                ):
+                    raise AuditumExportError("No explicitly reviewed external resolver")
+                auditum.authorize_export(projected_dir, export_context)
             except auditum.AuditumError as exc:
-                raise AuditumExportError(str(exc)) from exc
+                raise AuditumExportError("Unauthorized Auditum projection") from exc
             work_dir = projected_dir
 
         # 4. Verify unpacked bundle, pack deterministically, and re-verify packed archive
@@ -499,29 +535,26 @@ def export_encounter_auditum(
         archive_bytes = packed_tmp.read_bytes()
         archive_sha256 = hashlib.sha256(archive_bytes).hexdigest()
 
-        written_path: str | None = None
+        if not owner_only:
+            export_context["evaluation_time"] = _normalize_utc_z(None)
+            auditum.authorize_export(packed_tmp, export_context)
+        if (
+            matched_release
+            and not releases.permits(
+                asset_id,
+                audience,
+                record_id=akousma_id,
+                content_sha256=actual_sha,
+                record_sha256=digest(record),
+            )[0]
+        ):
+            raise AuditumExportError("Audio release is no longer current")
+        written_path = None
         if output_path is not None:
             dst = Path(output_path)
-            if dst.suffix == ".auditum":
-                if dst.exists() and not overwrite:
-                    raise FileExistsError(f"Destination archive already exists: {dst}")
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                fd, staging_name = tempfile.mkstemp(prefix=".auditum-", dir=dst.parent)
-                try:
-                    with os.fdopen(fd, "wb") as handle:
-                        handle.write(archive_bytes)
-                        handle.flush()
-                        os.fsync(handle.fileno())
-                    os.replace(staging_name, dst)
-                finally:
-                    Path(staging_name).unlink(missing_ok=True)
-            else:
-                if dst.exists():
-                    if not overwrite:
-                        raise FileExistsError(f"Destination bundle already exists: {dst}")
-                    shutil.rmtree(dst)
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(work_dir, dst, symlinks=False)
+            if dst.suffix != ".auditum":
+                raise AuditumExportError("Export destination must be a packed .auditum file")
+            publish(dst, archive_bytes, overwrite=overwrite)
             written_path = str(dst)
 
         final_manifest = packed_report.manifest or manifest
@@ -541,6 +574,16 @@ def export_encounter_auditum(
             "research_sample": is_research,
             "lineage_attestation_count": len(matched_attestations),
             "archive_sha256": archive_sha256,
+            "authorization_sha256": digest(
+                [
+                    decision,
+                    record,
+                    overlays,
+                    is_research,
+                    matched_release.as_dict() if matched_release else None,
+                ]
+            ),
+            "receipt_time": receipt_time,
             "archive_bytes": len(archive_bytes),
             "verified": packed_report.ok,
             "path": written_path,
@@ -571,10 +614,14 @@ def build_session_collection(
             raise AuditumExportError(f"encounter_entries[{index}] must be an object")
         genesis_id = raw.get("genesis_id")
         if not isinstance(genesis_id, str) or not _SHA256_REF_RE.fullmatch(genesis_id):
-            raise AuditumExportError(f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>")
+            raise AuditumExportError(
+                f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
+            )
         head_ids = raw.get("head_ids")
         if not isinstance(head_ids, list) or not head_ids:
-            raise AuditumExportError(f"encounter_entries[{index}].head_ids must be a non-empty list")
+            raise AuditumExportError(
+                f"encounter_entries[{index}].head_ids must be a non-empty list"
+            )
         dedup_heads: list[str] = []
         for hid in head_ids:
             if not isinstance(hid, str) or not _SHA256_REF_RE.fullmatch(hid):
@@ -587,9 +634,12 @@ def build_session_collection(
             "head_ids": dedup_heads,
         }
         logical_ids: list[str] = []
-        for lid in raw.get("logical_ids") or []:
-            if isinstance(lid, str) and lid.strip() and lid not in logical_ids:
-                logical_ids.append(lid.strip())
+        if not isinstance(raw.get("logical_ids", []), list):
+            raise AuditumExportError("Expected a list of logical IDs")
+        for lid in raw.get("logical_ids", []):
+            if not isinstance(lid, str) or not lid.strip() or lid.strip() in logical_ids:
+                raise AuditumExportError("Invalid or duplicate logical ID")
+            logical_ids.append(lid.strip())
         if isinstance(raw.get("akousma_id"), str) and raw["akousma_id"].strip():
             urn = f"urn:sfl:akousma:{raw['akousma_id'].strip()}"
             if urn not in logical_ids:
@@ -613,13 +663,19 @@ def build_session_collection(
             if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
                 raise AuditumExportError(f"encounter_entries[{index}].duration_ms must be >= 0")
             member["duration_ms"] = float(val)
-        if isinstance(raw.get("relative_path"), str) and raw["relative_path"].strip():
-            rel_path = raw["relative_path"].strip()
+        if "relative_path" in raw:
+            rel_path = raw["relative_path"]
+            if (
+                not isinstance(rel_path, str)
+                or not rel_path.strip()
+                or rel_path != rel_path.strip()
+            ):
+                raise AuditumExportError("Invalid relative path")
             if not _SAFE_REL_PATH_RE.fullmatch(rel_path):
                 raise AuditumExportError(f"unsafe relative_path in encounter_entries[{index}]")
             member["relative_path"] = rel_path
-        if isinstance(raw.get("resolver_uri"), str) and raw["resolver_uri"].strip():
-            member["resolver_uri"] = raw["resolver_uri"].strip()
+        if "resolver_uri" in raw:
+            member["resolver_uri"] = raw["resolver_uri"]
         members.append(member)
 
     validated_ties: list[dict[str, Any]] = []
@@ -663,7 +719,11 @@ def build_session_collection(
     collection: dict[str, Any] = {
         "schema": COLLECTION_SCHEMA,
         "collection_id": f"khipu:session:{session_id.strip()}"[:256],
-        "title": (title.strip() if isinstance(title, str) and title.strip() else f"Khipu session {session_id.strip()}")[:512],
+        "title": (
+            title.strip()
+            if isinstance(title, str) and title.strip()
+            else f"Khipu session {session_id.strip()}"
+        )[:512],
         "created_at": _normalize_utc_z(created_at),
         "profiles": profiles,
         "logical_ids": [f"urn:sfl:khipu:session:{session_id.strip()}"],
@@ -680,7 +740,7 @@ def build_session_collection(
         collection["description"] = description.strip()[:4096]
     if validated_ties:
         collection["ties"] = validated_ties
-    return collection
+    return validate_collection(collection)
 
 
 __all__ = [

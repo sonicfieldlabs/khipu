@@ -16,6 +16,7 @@ import auditum
 import jsonschema
 import pytest
 from akousma import AkousmataStore, new_akousma
+from akousmata_app import editorial_grants
 from auditum.container import load_container, locate_media_slice
 from fastapi.testclient import TestClient
 
@@ -79,12 +80,44 @@ def _seed_store(
         origin="live-input",
         summary="Rain on a tin roof in a courtyard",
         tags=tags or ["rain", "courtyard"],
-        location=location or {"lat": 6.2442, "lon": -75.5812, "label": "private-yard", "source": "gps"},
+        location=location
+        or {"lat": 6.2442, "lon": -75.5812, "label": "private-yard", "source": "gps"},
         extensions=extra_extensions or {},
     )
     record["provenance"]["consent_status"] = "owned"
     store.put(record)
+    _grant(store, record)
     return store, record, wav, wav_sha
+
+
+def _grant(store, record):
+    return editorial_grants.grant(
+        store,
+        record["akousma_id"],
+        reviewer_group="reviewers",
+        expected_record_sha256=digest(record),
+        authorized_by="owner",
+        basis="reviewed",
+        expires_at="2099-01-01T00:00:00Z",
+    )
+
+
+def _review(store, rid, projection="redacted", attestations=None, audience="editorial"):
+    record = store.get(rid)
+    return {
+        "record_id": rid,
+        "record_sha256": digest(record),
+        "audience": audience,
+        "projection": projection,
+        "approved": True,
+        "reviewer_group": "reviewers",
+        "overlays_sha256": digest(store.list_overlays(rid)),
+        "attestations_sha256": digest(attestations or []),
+        "fields": sorted(record),
+        "reviewed_profiles": ["org.sonicfieldlabs.akousma/1", KHIPU_PROFILE_ID],
+        "approved_feature": [],
+        "approved_external": [],
+    }
 
 
 def _layers_from_archive(archive_path: Path) -> dict[str, dict]:
@@ -120,6 +153,8 @@ def test_authorized_audio_release_exports_verified_aligned_auditum(tmp_path):
             akm_id,
             output_path=out_path,
             target_projection="redacted",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id),
             audio_releases=AudioReleases.load(station_dir),
             audience="editorial",
             include_audio=True,
@@ -185,6 +220,8 @@ def test_missing_audio_release_on_non_local_projection_fails_closed(tmp_path):
             akm_id,
             output_path=out_path,
             target_projection="redacted",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id),
             audio_releases=AudioReleases([]),
             audience="editorial",
             include_audio=True,
@@ -195,6 +232,8 @@ def test_missing_audio_release_on_non_local_projection_fails_closed(tmp_path):
                 store,
                 akm_id,
                 target_projection="redacted",
+                research_registry=[],
+                disclosure_review=_review(store, akm_id),
                 audio_releases=AudioReleases([]),
                 audience="editorial",
                 include_audio=True,
@@ -259,6 +298,8 @@ def test_research_sample_is_unconditionally_ephemeral_local_fail_closed(tmp_path
             audio_releases=AudioReleases.load(station_dir),
             research_sample_ids={akm_id},
             audience="local",
+            trusted_local=True,
+            research_registry=[],
             include_audio=True,
         )
     finally:
@@ -293,17 +334,16 @@ def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis
     store, record, _, _ = _seed_store(tmp_path / "akousmata")
     akm_id = record["akousma_id"]
     canonical_sha_before = store.record_sha256(akm_id)
-    attestation = attest_generated_descendant(
-        {
-            "id": "run-khipu-42",
-            "results": {
-                "generation_review": {
-                    "record_id": akm_id,
-                    "parent_record_id": "akm_01PARENT000000000000000000",
-                }
-            },
-        }
-    )
+    recorded_run = {
+        "id": "run-khipu-42",
+        "results": {
+            "generation_review": {
+                "record_id": akm_id,
+                "parent_record_id": "akm_01PARENT000000000000000000",
+            }
+        },
+    }
+    attestation = attest_generated_descendant(recorded_run)
     assert attestation is not None
 
     plain_path = tmp_path / "plain.auditum"
@@ -314,6 +354,8 @@ def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis
             akm_id,
             output_path=plain_path,
             target_projection="redacted",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id),
             include_audio=False,
         )
         attested = export_encounter_auditum(
@@ -321,7 +363,10 @@ def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis
             akm_id,
             output_path=attested_path,
             target_projection="redacted",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id, attestations=[attestation.as_dict()]),
             lineage_attestations=[attestation],
+            recorded_runs=[recorded_run],
             include_audio=False,
         )
         canonical_sha_after = store.record_sha256(akm_id)
@@ -412,11 +457,12 @@ def test_build_session_collection_validates_against_collection_schema(tmp_path):
     assert collection["members"][0]["start_utc"] == "2026-12-28T06:00:00Z"
     assert collection["ext"][KHIPU_PROFILE_ID]["decision_records"][0]["move"] == "relisten_same"
 
-    # Validate against the canonical Draft 2020-12 collection schema if present in sibling checkout
+    bundled = ROOT / "src" / "khipu" / "collection.schema.json"
+    jsonschema.Draft202012Validator(json.loads(bundled.read_bytes())).validate(collection)
+    # Compare the shipped runtime schema to its canonical source when available.
     schema_path = ROOT.parent / "auditum-record" / "schemas" / "v1" / "collection.schema.json"
     if schema_path.is_file():
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        jsonschema.Draft202012Validator(schema).validate(collection)
+        assert schema_path.read_bytes() == bundled.read_bytes()
 
 
 def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station_transport_store):
@@ -429,6 +475,22 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
     )
     store, record, wav, wav_sha = _seed_store(workspace / "akousmata")
     akm_id = record["akousma_id"]
+    from khipu.station_feed import OwnerReads
+
+    monkeypatch.setattr(OwnerReads, "visibility", lambda self, ids: dict.fromkeys(ids, "available"))
+    monkeypatch.setattr(
+        OwnerReads,
+        "call",
+        lambda *args, **kwargs: {
+            "contract": "oida/research-samples/v1",
+            "audience": "local",
+            "exportable": False,
+            "samples": [],
+        },
+    )
+    reviews = station / "auditum-reviews"
+    reviews.mkdir()
+    (reviews / f"{akm_id}.editorial.redacted.json").write_text(json.dumps(_review(store, akm_id)))
     store.close()
 
     record_release(
@@ -508,6 +570,54 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
         == 404
     )
 
+    # Request fields cannot supply owner decisions or turn local operations into remote ones.
+    route = "/api/owner/station/auditum/export"
+    url = body["download_url"]
+    assert client.post(route, json={"akousma_id": akm_id, "trusted_local": True}).status_code == 400
+    assert (
+        client.post(
+            route, json={"akousma_id": akm_id, "audience": "local", "projection": "full"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            route, json={"akousma_id": akm_id}, headers={"sec-fetch-site": "cross-site"}
+        ).status_code
+        == 403
+    )
+    assert client.get(url, headers={"X-Khipu-Agent": "assistant"}).status_code == 403
+    with monkeypatch.context() as mp:
+        mp.setattr(OwnerReads, "visibility", lambda self, ids: dict.fromkeys(ids, "withheld"))
+        assert client.head(url).status_code == client.get(url).status_code == 409
+    with monkeypatch.context() as mp:
+        mp.setattr(OwnerReads, "call", lambda *args, **kwargs: {})
+        assert client.post(route, json={"akousma_id": akm_id}).status_code == 409
+        assert client.head(url).status_code == 409
+
+    target = feed / "auditums" / body["name"]
+    receipt = target.with_suffix(".auditum.json")
+    original_receipt = receipt.read_bytes()
+    receipt.write_bytes(b"{}")
+    assert client.head(url).status_code == 404
+    receipt.write_bytes(original_receipt)
+    target.write_bytes(b"changed")
+    assert client.head(url).status_code == client.get(url).status_code == 404
+    target.write_bytes(dl.content)
+    assert client.head(url).status_code == 200
+    # A later release revision cannot silently authorize a previously stored file.
+    _release(station, record, wav_sha, revoked=True)
+    assert client.head(url).status_code >= 400 and client.get(url).status_code >= 400
+    with AkousmataStore(workspace / "akousmata") as reopened:
+        reopened.forget(akm_id)
+    assert client.head(url).status_code == 404
+    # No fallback into a different env-configured workspace when this store disappears.
+    alternate = tmp_path / "different"
+    (workspace / "akousmata").rename(alternate)
+    monkeypatch.setenv("AKOUSMATA_PATH", str(alternate))
+    assert client.post(route, json={"akousma_id": akm_id}).status_code == 409
+    assert not (workspace / "akousmata").exists()
+
 
 def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
     """Patched GPS and private fields in curation overlays must never leak on redacted/absent exports."""
@@ -528,6 +638,7 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
     )
     base["provenance"]["consent_status"] = "owned"
     akm_id = store.put(base)
+    _grant(store, base)
 
     store.append_overlay(
         akm_id,
@@ -567,6 +678,8 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
             output_path=full_path,
             target_projection="full",
             audience="local",
+            trusted_local=True,
+            research_registry=[],
             include_audio=False,
         )
         red_res = export_encounter_auditum(
@@ -574,6 +687,8 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
             akm_id,
             output_path=red_path,
             target_projection="redacted",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id),
             audience="editorial",
             include_audio=False,
         )
@@ -582,6 +697,8 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
             akm_id,
             output_path=abs_path,
             target_projection="absent",
+            research_registry=[],
+            disclosure_review=_review(store, akm_id, "absent"),
             audience="editorial",
             include_audio=False,
         )
@@ -642,6 +759,259 @@ def test_auditum_export_uses_only_public_auditum_apis():
             for alias in node.names:
                 assert not alias.name.startswith("_"), f"Private auditum import: {alias.name}"
         if isinstance(node, ast.Attribute):
-            assert node.attr != "__wrapped__", "Must not bypass auditum transactions via __wrapped__"
+            assert node.attr != "__wrapped__", (
+                "Must not bypass auditum transactions via __wrapped__"
+            )
             if isinstance(node.value, ast.Name) and node.value.id == "auditum":
                 assert not node.attr.startswith("_"), f"Private auditum attribute: {node.attr}"
+
+
+def _release(station, record, wav_sha, audience="editorial", **extra):
+    return record_release(
+        station,
+        asset_id=record["audio"]["asset_id"],
+        record_id=record["akousma_id"],
+        authorized_by="owner",
+        audience=audience,
+        basis="reviewed audio",
+        content_sha256=wav_sha,
+        record_sha256=digest(record),
+        expires_at="2099-01-01T00:00:00Z",
+        **extra,
+    )
+
+
+def test_exact_metadata_and_review_scope_for_each_projection(tmp_path):
+    from akousmata_app import publication
+
+    store, record, wav, wav_sha = _seed_store(tmp_path / "akousmata")
+    station = tmp_path / "station"
+    rid = record["akousma_id"]
+    _release(station, record, wav_sha)
+    with store:
+        options = dict(research_registry=[], audio_releases=station)
+        with pytest.raises(AuditumExportError, match="review"):
+            export_encounter_auditum(store, rid, **options)
+        review = _review(store, rid)
+        for changed in (
+            {"approved": False},
+            {"fields": ["summary"]},
+            {"reviewer_group": "wrong"},
+            {"reviewed_profiles": []},
+            {"overlays_sha256": "0" * 64},
+        ):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(
+                    store, rid, disclosure_review={**review, **changed}, **options
+                )
+        for projection in ("full", "thin"):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(
+                    store,
+                    rid,
+                    target_projection=projection,
+                    disclosure_review=_review(store, rid, projection),
+                    **options,
+                )
+        approved = _review(store, rid, "thin")
+        descriptor = {
+            "id": "m0",
+            "status": "external",
+            "sha256": wav_sha,
+            "bytes": 0,
+            "mime": "audio/wav",
+            "resolvers": ["cas:sha256:" + wav_sha],
+            "duration_ms": 150.0,
+            "sample_rate_hz": 16000,
+            "channels": 1,
+        }
+        approved["approved_external"] = [auditum.sha256_jcs_hex(descriptor)]
+        thin = export_encounter_auditum(
+            store, rid, target_projection="thin", disclosure_review=approved, **options
+        )
+        assert not thin["audio_included"] and thin["media"] == [descriptor]
+        public = {**_review(store, rid, audience="public"), "fields": ["summary"]}
+        with pytest.raises(AuditumExportError):
+            export_encounter_auditum(
+                store, rid, audience="public", disclosure_review=public, **options
+            )
+        publication.grant(store, rid, ["summary"])
+        result = export_encounter_auditum(
+            store, rid, audience="public", disclosure_review=public, **options
+        )
+        assert not result["audio_included"] and wav not in result["bytes"]
+        with zipfile.ZipFile(io.BytesIO(result["bytes"])) as archive:
+            data = b"".join(archive.read(item) for item in archive.namelist())
+            assert b"Rain on a tin roof" in data
+            assert b"private-yard" not in data and b"live-input" not in data
+        editorial_grants.revoke(
+            store, rid, reviewer_group="reviewers", authorized_by="owner", basis="withdrawn"
+        )
+        with pytest.raises(AuditumExportError, match="current"):
+            export_encounter_auditum(store, rid, disclosure_review=review, **options)
+
+
+@pytest.mark.parametrize("match", ["record_id", "asset_id", "sha256", "overlay"])
+def test_authoritative_research_restriction(tmp_path, match):
+    store, record, wav, wav_sha = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    station = tmp_path / "station"
+    _release(station, record, wav_sha)
+    registry = [{"id": "rs_" + "1" * 24, "sha256": "f" * 64}]
+    with store:
+        if match == "overlay":
+            store.append_overlay(
+                rid,
+                kind="annotation",
+                payload={"akousmata_curation": {"tags_set": ["research_sample"]}},
+            )
+        else:
+            registry[0][match] = {
+                "record_id": rid,
+                "asset_id": record["audio"]["asset_id"],
+                "sha256": "sha256:" + wav_sha,
+            }[match]
+        result = export_encounter_auditum(
+            store,
+            rid,
+            research_registry=registry,
+            disclosure_review=_review(store, rid),
+            audio_releases=station,
+        )
+        assert result["research_sample"] and result["media"][0]["status"] == "ephemeral_local"
+        assert not result["audio_included"] and wav not in result["bytes"]
+
+
+def test_full_local_mode_requires_ingress_and_honors_release_policy(tmp_path):
+    from dataclasses import replace
+
+    store, record, _, wav_sha = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    station = tmp_path / "station"
+    options = dict(audience="local", target_projection="full", research_registry=[])
+    with store:
+        with pytest.raises(AuditumExportError, match="ingress"):
+            export_encounter_auditum(store, rid, **options)
+        options.update(trusted_local=True, require_audio_release=True)
+        with pytest.raises(AuditumExportError, match="no audio release"):
+            export_encounter_auditum(store, rid, **options)
+        release = _release(station, record, wav_sha, audience="local")
+        result = export_encounter_auditum(store, rid, audio_releases=station, **options)
+        assert result["audio_included"]
+        for changed in (
+            {"revoked": True},
+            {"record_id": "akm_other"},
+            {"audience": "editorial"},
+            {"record_sha256": "a" * 64},
+            {"content_sha256": "b" * 64},
+            {"authorized_at": "2020-01-01T00:00:00Z", "expires_at": "2020-02-01T00:00:00Z"},
+            {"authorized_at": "2098-01-01T00:00:00Z"},
+        ):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(
+                    store,
+                    rid,
+                    audio_releases=AudioReleases([replace(release, **changed)]),
+                    **options,
+                )
+        for registry in (None, [{}], [{"id": "rs_x", "sha256": None}]):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(
+                    store, rid, audio_releases=station, **{**options, "research_registry": registry}
+                )
+        store.append_overlay(rid, kind="annotation", payload={"note": "file:///private/tmp/x.wav"})
+        with pytest.raises(AuditumExportError, match="Local file"):
+            export_encounter_auditum(store, rid, audio_releases=station, **options)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"resolver_uri": uri}
+        for uri in (
+            "file:///x",
+            "https://host/%z1",
+            "https://a:bad/",
+            "https://[::1]/",
+            "https://wrong host/",
+            "https://user@example.com/",
+            "https://a/<x>",
+        )
+    ]
+    + [
+        {"duration_ms": float("nan")},
+        {"duration_ms": float("inf")},
+        {"offset_ms": float("-inf")},
+        {"logical_ids": ["id", " id "]},
+        {"relative_path": "x" * 1025},
+    ],
+)
+def test_collection_rejects_invalid_values(bad):
+    lid = "sha256:" + "1" * 64
+    with pytest.raises(AuditumExportError):
+        build_session_collection(
+            "session", encounter_entries=[{"genesis_id": lid, "head_ids": [lid], **bad}]
+        )
+
+
+def test_lineage_receipt_needs_exact_run_and_original_timestamp(tmp_path):
+    store, record, _, _ = _seed_store(tmp_path / "akousmata")
+    rid = record["akousma_id"]
+    run = {
+        "id": "run1",
+        "results": {"generation_review": {"record_id": rid, "parent_record_id": "akm_p"}},
+    }
+    att = attest_generated_descendant(run).as_dict()
+    att["attested_at"] = "2025-03-04T12:13:14.123456+00:00"
+    with store:
+        options = dict(
+            trusted_local=True,
+            audience="local",
+            target_projection="full",
+            research_registry=[],
+            include_audio=False,
+        )
+        for changed in (
+            {"basis": {}},
+            {"basis": {**att["basis"], "locator": "elsewhere"}},
+            {"relation": "other"},
+            {"attested_at": None},
+            {"attested_at": "2020-01-01"},
+            {"parent_record_id": "akm_other"},
+        ):
+            with pytest.raises(AuditumExportError):
+                export_encounter_auditum(
+                    store,
+                    rid,
+                    recorded_runs=[run],
+                    lineage_attestations=[{**att, **changed}],
+                    **options,
+                )
+        with pytest.raises(AuditumExportError):
+            export_encounter_auditum(store, rid, lineage_attestations=[att], **options)
+        out = tmp_path / "receipt.auditum"
+        export_encounter_auditum(
+            store, rid, output_path=out, recorded_runs=[run], lineage_attestations=[att], **options
+        )
+        layer = next(
+            layer
+            for layer in _layers_from_archive(out).values()
+            if layer.get("annotation_type") == "attestation"
+        )
+        assert layer["created_at"] == "2025-03-04T12:13:14.123456Z"
+        assert layer["ext"][KHIPU_PROFILE_ID] == att
+
+
+def test_publication_refuses_collision_and_symlinks(tmp_path):
+    from khipu.auditum_policy import publish
+
+    target = tmp_path / "archive.auditum"
+    publish(target, b"kept")
+    with pytest.raises(FileExistsError):
+        publish(target, b"other")
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(OSError):
+        publish(link / "outside.auditum", b"refused")
+    assert not (tmp_path / "outside.auditum").exists()
+    assert target.read_bytes() == b"kept"

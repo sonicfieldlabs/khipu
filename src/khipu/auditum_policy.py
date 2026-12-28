@@ -1,0 +1,178 @@
+"""Owner decisions for portable encounters. HTTP request bodies supply no approvals."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+from akousma.retained_policy import retained_covenant
+from akousmata_app import editorial_grants, exports, publication
+
+from .export_safety import digest, open_directory
+from .lineage_attestation import attest_generated_descendant
+
+
+class AuditumExportError(ValueError):
+    """An encounter or collection cannot be exported under current policy."""
+
+
+def validate_attestation(raw, recorded_runs, identifier):
+    basis = raw.get("basis")
+    run_id = basis.get("run_id") if isinstance(basis, dict) else None
+    if (
+        not isinstance(run_id, str)
+        or not run_id.strip()
+        or identifier not in (raw.get("child_record_id"), raw.get("parent_record_id"))
+    ):
+        raise AuditumExportError("Missing lineage run or unrelated record")
+    runs = [run for run in recorded_runs if run.get("id") == run_id]
+    if len(runs) != 1:
+        raise AuditumExportError("Missing or ambiguous recorded lineage run")
+    expected = attest_generated_descendant(runs[0])
+    timestamp = raw.get("attested_at")
+    try:
+        when = datetime.fromisoformat(timestamp)
+        if when.tzinfo is None or when > datetime.now(UTC):
+            raise ValueError
+    except (ValueError, TypeError) as exc:
+        raise AuditumExportError("A current, zoned attestation timestamp is required") from exc
+    if not expected or raw != {**expected.as_dict(), "attested_at": timestamp}:
+        raise AuditumExportError("Attestation differs from the recorded run")
+    return raw
+
+
+def research_identities(rows):
+    if not isinstance(rows, list):
+        raise AuditumExportError("Authoritative research registry unavailable")
+    identities = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise AuditumExportError("Invalid research sample")
+        sha = row.get("sha256")
+        if not isinstance(sha, str) or not re.fullmatch(r"(?:sha256:)?[a-f0-9]{64}", sha):
+            raise AuditumExportError("Uncertain research content identity")
+        identities.add(sha.removeprefix("sha256:"))
+        for key in ("id", "record_id", "asset_id"):
+            value = row.get(key)
+            if value is None and key != "id":
+                continue
+            if not isinstance(value, str) or not value or value != value.strip():
+                raise AuditumExportError("Uncertain research sample identity")
+            identities.add(value)
+    return identities
+
+
+def check_source(record):
+    covenant = retained_covenant(record)
+    if (
+        not exports.exportable(record)[0]
+        or any(covenant.get(key) for key in ("withheld", "rules_applied", "commitments"))
+        or (
+            (record.get("extensions") or {})
+            .get("akousmata.app", {})
+            .get("human_record", {})
+            .get("privacy")
+            in ("private", "restricted")
+        )
+    ):
+        raise AuditumExportError("Record policy does not allow export")
+
+
+def reject_local_uri(value):
+    if re.search(
+        r"(?<![a-z0-9+.-])file:", json.dumps(value, ensure_ascii=False, allow_nan=False), re.I
+    ):
+        raise AuditumExportError("Local file URIs cannot be exported")
+
+
+def authorize_metadata(store, record, overlays, attestations, audience, projection, review):
+    """Bind the exact reviewed source and artifacts to a still-current owner grant."""
+    if not isinstance(review, dict) or review.get("approved") is not True:
+        raise AuditumExportError("An explicit disclosure review is required")
+    identifier = record["akousma_id"]
+    expected = {
+        "record_id": identifier,
+        "record_sha256": digest(record),
+        "overlays_sha256": digest(overlays),
+        "attestations_sha256": digest(attestations),
+        "audience": audience,
+        "projection": projection,
+    }
+    if any(review.get(key) != value for key, value in expected.items()):
+        raise AuditumExportError("Disclosure review is stale or outside its scope")
+    if (audience, projection) == ("local", "full") and review.get("owner_disclosures") is not True:
+        raise AuditumExportError("Local disclosures require explicit owner approval")
+    fields = review.get("fields")
+    if not isinstance(fields, list) or not all(isinstance(key, str) for key in fields):
+        raise AuditumExportError("An explicit field review is required")
+    public = None
+    if audience == "editorial":
+        group = review.get("reviewer_group")
+        if not isinstance(group, str) or not group.strip():
+            raise AuditumExportError("An editorial reviewer group is required")
+        grant = editorial_grants.grant_status(store, identifier, reviewer_group=group)
+        if grant.get("record_sha256") != digest(record):
+            raise AuditumExportError("No matching editorial grant")
+    elif audience == "public":
+        grant = publication.grant_status(store, identifier)
+        if attestations or not set(fields) <= set(grant["fields"]):
+            raise AuditumExportError("Public disclosure exceeds the owner grant")
+        # A field-scoped grant cannot authorize the original immutable profile.
+        public = exports.sanitize(record, include_audio=False, fields=fields)
+    else:
+        grant = {"state": "granted", "audience": "local"}
+    if grant.get("state") != "granted":
+        raise AuditumExportError("Metadata grant is not current")
+    reviewed = public is not None or sorted(fields) == sorted(record)
+    if not reviewed:
+        raise AuditumExportError("Review does not cover the complete immutable source")
+    context = {"public_fields_reviewed": reviewed, "destination_audience": audience}
+    for key in ("reviewed_profiles", "approved_feature", "approved_external"):
+        values = review.get(key, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+            raise AuditumExportError("Invalid reviewed artifact list")
+        context[key] = list(values)
+    return context, public, digest([review, grant])
+
+
+def publish(path: Path, payload: bytes, *, overwrite=False):
+    """Stage privately and publish on the same no-follow directory descriptor."""
+    with open_directory(path.parent) as directory:
+        staging = ".auditum-" + uuid4().hex
+        fd = os.open(
+            staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory
+        )
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if overwrite:
+                os.replace(staging, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+                return
+            os.link(
+                staging,
+                path.name,
+                src_dir_fd=directory,
+                dst_dir_fd=directory,
+                follow_symlinks=False,
+            )
+        finally:
+            try:
+                os.unlink(staging, dir_fd=directory)
+            except FileNotFoundError:
+                pass
+
+
+def file_digest(handle):
+    handle.seek(0)
+    hasher = hashlib.sha256()
+    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+        hasher.update(chunk)
+    handle.seek(0)
+    return hasher.hexdigest()
