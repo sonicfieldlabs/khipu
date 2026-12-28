@@ -1525,7 +1525,11 @@ def build_session_collection(
             tie_item["note"] = raw_tie["note"].strip()[:2048]
         validated_ties.append(tie_item)
 
+    declared_member_gids = {member["genesis_id"] for member in members}
     normalized_decisions: list[dict[str, Any]] = []
+    validated_decisions: list[
+        tuple[dict[str, Any], str | None, str, tuple[datetime, int]]
+    ] = []
     for index, raw_dec in enumerate(decision_records or []):
         if not isinstance(raw_dec, dict):
             raise AuditumExportError(f"decision_records[{index}] must be an object")
@@ -1535,7 +1539,78 @@ def build_session_collection(
             raise AuditumExportError(
                 f"decision_records[{index}] has unsupported contract {dec_copy['contract']!r}"
             )
+
+        dec_gid_from_genesis: str | None = None
+        if dec_copy.get("genesis_id") is not None:
+            raw_dgid = dec_copy["genesis_id"]
+            if not isinstance(raw_dgid, str) or not _SHA256_REF_RE.fullmatch(raw_dgid):
+                raise AuditumExportError(
+                    f"decision_records[{index}].genesis_id must be sha256:<64-hex>"
+                )
+            dec_gid_from_genesis = genesis_remap.get(raw_dgid, raw_dgid)
+            if dec_gid_from_genesis not in declared_member_gids:
+                raise AuditumExportError(
+                    f"decision_records[{index}].genesis_id does not match a declared encounter"
+                )
+
+        rec_refs: list[str] = []
+        outcome_obj = dec_copy.get("outcome")
+        if outcome_obj is not None:
+            if not isinstance(outcome_obj, dict):
+                raise AuditumExportError(f"decision_records[{index}].outcome must be an object")
+            if outcome_obj.get("record") is not None:
+                out_rec = outcome_obj["record"]
+                if not isinstance(out_rec, str) or not out_rec.strip():
+                    raise AuditumExportError(
+                        f"decision_records[{index}].outcome.record must be a non-empty string"
+                    )
+                rec_refs.append(out_rec.strip())
+        for ref_key in ("record_id", "akousma_id"):
+            if dec_copy.get(ref_key) is not None:
+                ref_val = dec_copy[ref_key]
+                if not isinstance(ref_val, str) or not ref_val.strip():
+                    raise AuditumExportError(
+                        f"decision_records[{index}].{ref_key} must be a non-empty string"
+                    )
+                rec_refs.append(ref_val.strip())
+
+        dec_gid_from_akousma: str | None = None
+        for rec_ref in rec_refs:
+            mapped = akousma_to_genesis.get(rec_ref)
+            if mapped is None:
+                raise AuditumExportError(
+                    f"decision_records[{index}] references an undeclared encounter"
+                )
+            if dec_gid_from_akousma is not None and dec_gid_from_akousma != mapped:
+                raise AuditumExportError(
+                    f"decision_records[{index}] references conflicting encounters"
+                )
+            dec_gid_from_akousma = mapped
+
+        if (
+            dec_gid_from_genesis is not None
+            and dec_gid_from_akousma is not None
+            and dec_gid_from_genesis != dec_gid_from_akousma
+        ):
+            raise AuditumExportError(
+                f"decision_records[{index}] has conflicting genesis_id and record reference"
+            )
+        dec_target_gid = (
+            dec_gid_from_genesis
+            if dec_gid_from_genesis is not None
+            else dec_gid_from_akousma
+        )
+
+        raw_ts = dec_copy.get("timestamp") or dec_copy.get("at") or dec_copy.get("created_at")
+        if raw_ts is not None:
+            dec_ts, dec_ts_key = _parse_utc_ns(raw_ts, f"decision_records[{index}].timestamp")
+        else:
+            dec_ts, dec_ts_key = collection_created_at, collection_created_key
+        if is_public and dec_target_gid in absent_emitted_genesis:
+            dec_ts, dec_ts_key = collection_created_at, collection_created_key
+
         normalized_decisions.append(dec_copy)
+        validated_decisions.append((dec_copy, dec_target_gid, dec_ts, dec_ts_key))
 
     projected_moves: list[tuple[tuple[datetime, int], int, dict[str, Any], str | None]] = []
     if moves is not None:
@@ -1664,65 +1739,7 @@ def build_session_collection(
             (ts_key, seq, item, None) for ts_key, seq, item in derived_encounter_moves
         )
         base_seq = len(derived_encounter_moves)
-        for index, raw_dec in enumerate(normalized_decisions):
-            dec_gid_from_genesis: str | None = None
-            if raw_dec.get("genesis_id") is not None:
-                raw_dgid = raw_dec["genesis_id"]
-                if not isinstance(raw_dgid, str) or not _SHA256_REF_RE.fullmatch(raw_dgid):
-                    raise AuditumExportError(
-                        f"decision_records[{index}].genesis_id must be sha256:<64-hex>"
-                    )
-                dec_gid_from_genesis = genesis_remap.get(raw_dgid, raw_dgid)
-
-            outcome_obj = raw_dec.get("outcome")
-            rec_refs: list[str] = []
-            if (
-                isinstance(outcome_obj, dict)
-                and isinstance(outcome_obj.get("record"), str)
-                and outcome_obj["record"].strip()
-            ):
-                rec_refs.append(outcome_obj["record"].strip())
-            if isinstance(raw_dec.get("record_id"), str) and raw_dec["record_id"].strip():
-                rec_refs.append(raw_dec["record_id"].strip())
-            if isinstance(raw_dec.get("akousma_id"), str) and raw_dec["akousma_id"].strip():
-                rec_refs.append(raw_dec["akousma_id"].strip())
-
-            dec_gid_from_akousma: str | None = None
-            for rec_ref in rec_refs:
-                mapped = akousma_to_genesis.get(rec_ref)
-                if mapped is not None:
-                    if dec_gid_from_akousma is not None and dec_gid_from_akousma != mapped:
-                        raise AuditumExportError(
-                            f"decision_records[{index}] references conflicting encounters"
-                        )
-                    dec_gid_from_akousma = mapped
-                elif rec_ref in protected_akousma_ids:
-                    raise AuditumExportError(
-                        f"decision_records[{index}] references conflicting protected encounter"
-                    )
-
-            if (
-                dec_gid_from_genesis is not None
-                and dec_gid_from_akousma is not None
-                and dec_gid_from_genesis != dec_gid_from_akousma
-            ):
-                raise AuditumExportError(
-                    f"decision_records[{index}] has conflicting genesis_id and record reference"
-                )
-            target_gid = (
-                dec_gid_from_genesis
-                if dec_gid_from_genesis is not None
-                else dec_gid_from_akousma
-            )
-
-            raw_ts = raw_dec.get("timestamp") or raw_dec.get("at") or raw_dec.get("created_at")
-            if raw_ts is not None:
-                dec_ts, dec_ts_key = _parse_utc_ns(raw_ts, f"decision_records[{index}].timestamp")
-            else:
-                dec_ts, dec_ts_key = collection_created_at, collection_created_key
-            if is_public and target_gid in absent_emitted_genesis:
-                dec_ts, dec_ts_key = collection_created_at, collection_created_key
-
+        for index, (raw_dec, target_gid, dec_ts, dec_ts_key) in enumerate(validated_decisions):
             dec_move: dict[str, Any] = {
                 "role": "decision",
                 "timestamp": dec_ts,

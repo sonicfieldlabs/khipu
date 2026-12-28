@@ -2600,3 +2600,117 @@ def test_session_weave_unambiguous_absent_placeholders_and_contradictory_move_re
                 {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": akm_pub_2},
             ],
         )
+
+
+def test_session_weave_validates_contradictory_decision_records_with_explicit_moves():
+    g_pub_1 = "sha256:" + "1" * 64
+    h_pub_1 = "sha256:" + "a" * 64
+    g_pub_2 = "sha256:" + "2" * 64
+    h_pub_2 = "sha256:" + "b" * 64
+    g_withheld = "sha256:" + "9" * 64
+    g_undeclared = "sha256:" + "7" * 64
+    akm_pub_1 = "akm_01PUB_DEC1000000000000"
+    akm_pub_2 = "akm_01PUB_DEC2000000000000"
+    akm_withheld = "akm_01WITHHELD_DEC00000000"
+    akm_forgotten = "akm_01FORGOTTEN_DEC0000000"
+    akm_unavailable = "akm_01UNAVAILABLE_DEC00000"
+
+    entries = [
+        {"genesis_id": g_pub_1, "head_ids": [h_pub_1], "akousma_id": akm_pub_1},
+        {"genesis_id": g_pub_2, "head_ids": [h_pub_2], "akousma_id": akm_pub_2},
+        {"genesis_id": g_withheld, "status": "withheld", "akousma_id": akm_withheld},
+        {"status": "forgotten", "akousma_id": akm_forgotten},
+        {"status": "unavailable", "akousma_id": akm_unavailable},
+    ]
+    valid_explicit_moves = [
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_pub_1,
+            "akousma_id": akm_pub_1,
+            "summary": "Valid present listening window",
+        }
+    ]
+
+    # Even when valid explicit moves are supplied, contradictory decision_records
+    # MUST fail closed across both public and editorial projections.
+    for bad_decision in (
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "akousma_id": akm_withheld,
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "outcome": {"record": akm_forgotten},
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "record_id": akm_unavailable,
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "akousma_id": akm_pub_2,
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "outcome": {"record": akm_pub_2},
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "record_id": akm_pub_1,
+            "outcome": {"record": akm_pub_2},
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_undeclared,
+        },
+        {
+            "contract": "khipu/decision-record/v1",
+            "move": "continue",
+            "genesis_id": g_pub_1,
+            "outcome": {"record": "akm_01UNDECLARED_DEC000000"},
+        },
+    ):
+        for audience in ("public", "editorial"):
+            with pytest.raises(AuditumExportError, match="conflicting|undeclared|does not match"):
+                build_session_collection(
+                    "sess-mixed-contradictory-decisions",
+                    created_at="2026-12-28T12:05:00Z",
+                    audience=audience,
+                    disclosed_fields=["summary"],
+                    encounter_entries=entries,
+                    moves=valid_explicit_moves,
+                    decision_records=[bad_decision],
+                )
+
+    # Consistent decision_records paired with valid explicit moves still succeed cleanly
+    for audience in ("public", "editorial"):
+        ok = build_session_collection(
+            "sess-mixed-consistent-decisions",
+            created_at="2026-12-28T12:05:00Z",
+            audience=audience,
+            disclosed_fields=["summary"],
+            encounter_entries=entries,
+            moves=valid_explicit_moves,
+            decision_records=[
+                {
+                    "contract": "khipu/decision-record/v1",
+                    "move": "continue",
+                    "genesis_id": g_pub_1,
+                    "outcome": {"record": akm_pub_1},
+                }
+            ],
+        )
+        auditum.validate_collection(ok)
