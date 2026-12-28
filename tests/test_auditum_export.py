@@ -1959,3 +1959,333 @@ def test_draft2_model_native_embedding_export_and_review_boundary(tmp_path):
         )
         assert pub_res["verified"] is True
         assert auditum.extract_embeddings(pub_out) == []
+
+
+def test_session_weave_blocks_cross_member_withheld_identity_leakage():
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+    g_withheld_hex = "9" * 64
+    h_withheld_hex = "d" * 64
+    g_withheld = f"sha256:{g_withheld_hex}"
+    h_withheld = f"sha256:{h_withheld_hex}"
+    akm_pub = "akm_01PUBLIC_MEMBER000000000"
+    akm_withheld = "akm_01WITHHELD_MEMBER0000000"
+
+    withheld_entry = {
+        "genesis_id": g_withheld,
+        "head_ids": [h_withheld],
+        "akousma_id": akm_withheld,
+        "logical_ids": [f"urn:sfl:akousma:{akm_withheld}"],
+        "status": "withheld",
+        "absence_reason": "Withheld private encounter",
+    }
+
+    # 1. Present member's logical_ids cannot retain a withheld member's Akousma URN on public export
+    public_col = build_session_collection(
+        "sess-cross-urn",
+        created_at="2026-12-28T10:00:00Z",
+        audience="public",
+        disclosed_fields=["summary"],
+        encounter_entries=[
+            {
+                "genesis_id": g_pub,
+                "head_ids": [h_pub],
+                "akousma_id": akm_pub,
+                "logical_ids": [
+                    f"urn:sfl:akousma:{akm_pub}",
+                    f"urn:sfl:akousma:{akm_withheld}",
+                ],
+                "resolver_uri": f"cas:sha256:{g_pub.removeprefix('sha256:')}",
+            },
+            withheld_entry,
+        ],
+    )
+    auditum.validate_collection(public_col)
+    assert public_col["members"][0]["logical_ids"] == [f"urn:sfl:akousma:{akm_pub}"]
+    assert public_col["members"][0]["resolver_uri"] == f"cas:sha256:{'1' * 64}"
+    dumped = json.dumps(public_col)
+    assert akm_withheld not in dumped
+    assert g_withheld_hex not in dumped
+    assert h_withheld_hex not in dumped
+
+    # Present member without own akousma_id derives empty public logical_ids (never keeps foreign URN)
+    no_akm_pub = build_session_collection(
+        "sess-cross-urn-no-akm",
+        created_at="2026-12-28T10:00:00Z",
+        audience="public",
+        encounter_entries=[
+            {
+                "genesis_id": g_pub,
+                "head_ids": [h_pub],
+                "logical_ids": [f"urn:sfl:akousma:{akm_withheld}"],
+            },
+            withheld_entry,
+        ],
+    )
+    auditum.validate_collection(no_akm_pub)
+    assert "logical_ids" not in no_akm_pub["members"][0]
+    assert akm_withheld not in json.dumps(no_akm_pub)
+
+    # 2. Cross-member protected digests/URNs in head_ids, resolver_uri, relative_path, ties, or moves fail closed
+    base_pub = {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": akm_pub}
+    for bad_pub, extra_kwargs in (
+        ({**base_pub, "head_ids": [h_pub, g_withheld]}, {}),
+        ({**base_pub, "head_ids": [h_pub, h_withheld]}, {}),
+        ({**base_pub, "resolver_uri": f"cas:sha256:{g_withheld_hex}"}, {}),
+        ({**base_pub, "resolver_uri": f"cas:sha256:{h_withheld_hex}"}, {}),
+        ({**base_pub, "resolver_uri": f"cas:sha256:{'5' * 64}"}, {}),
+        ({**base_pub, "resolver_uri": f"https://example.org/enc/{g_withheld_hex}.auditum"}, {}),
+        ({**base_pub, "resolver_uri": f"https://example.org/enc/{akm_withheld}.auditum"}, {}),
+        ({**base_pub, "relative_path": f"encounters/{g_withheld_hex}.auditum"}, {}),
+        ({**base_pub, "relative_path": f"encounters/{akm_withheld}.auditum"}, {}),
+        (
+            base_pub,
+            {
+                "ties": [
+                    {
+                        "from_genesis_id": g_pub,
+                        "to_genesis_id": g_pub,
+                        "from_layer_id": h_withheld,
+                        "relation_type": "echo",
+                    }
+                ]
+            },
+        ),
+        (
+            base_pub,
+            {
+                "moves": [
+                    {
+                        "role": "listening",
+                        "timestamp": "2026-12-28T10:00:00Z",
+                        "genesis_id": g_pub,
+                        "layer_id": h_withheld,
+                    }
+                ]
+            },
+        ),
+    ):
+        with pytest.raises(AuditumExportError):
+            build_session_collection(
+                "sess-cross-reject",
+                created_at="2026-12-28T10:00:00Z",
+                audience="public",
+                disclosed_fields=["summary"],
+                encounter_entries=[bad_pub, withheld_entry],
+                **extra_kwargs,
+            )
+
+
+def test_session_weave_public_suppresses_reasoning_and_decision_summaries_on_derived_moves():
+    g1 = "sha256:" + "1" * 64
+    h1 = "sha256:" + "a" * 64
+    g2 = "sha256:" + "2" * 64
+    h2 = "sha256:" + "b" * 64
+    g3 = "sha256:" + "3" * 64
+    h3 = "sha256:" + "c" * 64
+
+    collection = build_session_collection(
+        "sess-derived-summary-scope",
+        created_at="2026-12-28T10:05:00Z",
+        audience="public",
+        disclosed_fields=["summary"],
+        encounter_entries=[
+            {
+                "genesis_id": g1,
+                "head_ids": [h1],
+                "role": "field-window",
+                "start_utc": "2026-12-28T10:00:00Z",
+                "summary": "Public listening summary",
+            },
+            {
+                "genesis_id": g2,
+                "head_ids": [h2],
+                "role": "reasoning",
+                "start_utc": "2026-12-28T10:00:10Z",
+                "summary": "PRIVATE-DERIVED-REASONING-SUMMARY",
+            },
+            {
+                "genesis_id": g3,
+                "head_ids": [h3],
+                "role": "decision",
+                "start_utc": "2026-12-28T10:00:20Z",
+                "summary": "PRIVATE-DERIVED-DECISION-SUMMARY",
+            },
+        ],
+    )
+    auditum.validate_collection(collection)
+    assert [(m["role"], m.get("summary")) for m in collection["moves"]] == [
+        ("listening", "Public listening summary"),
+        ("reasoning", None),
+        ("decision", None),
+    ]
+    dumped = json.dumps(collection)
+    assert "Public listening summary" in dumped
+    assert "PRIVATE-DERIVED-REASONING-SUMMARY" not in dumped
+    assert "PRIVATE-DERIVED-DECISION-SUMMARY" not in dumped
+
+
+def test_session_weave_rejects_contradictory_raw_absent_members_before_projection():
+    g_dup = "sha256:" + "9" * 64
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+
+    # Duplicate public withheld entries with different absence reasons fail closed
+    for conflicting_pair in (
+        [
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Reason A"},
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Reason B"},
+        ],
+        [
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Reason A"},
+            {"genesis_id": g_dup, "status": "withheld"},
+        ],
+        [
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Same reason"},
+            {"genesis_id": g_dup, "status": "forgotten", "absence_reason": "Same reason"},
+        ],
+        [
+            {"akousma_id": "akm_DUP01", "status": "withheld", "absence_reason": "Reason A"},
+            {"akousma_id": "akm_DUP01", "status": "withheld", "absence_reason": "Reason B"},
+        ],
+    ):
+        for audience in ("public", "editorial"):
+            with pytest.raises(AuditumExportError, match="Conflicting"):
+                build_session_collection(
+                    "sess-conflict",
+                    created_at="2026-12-28T10:00:00Z",
+                    audience=audience,
+                    encounter_entries=[{"genesis_id": g_pub, "head_ids": [h_pub]}, *conflicting_pair],
+                )
+
+    # Consistent duplicate visits with identical status and absence_reason remain valid and share one placeholder
+    consistent = build_session_collection(
+        "sess-consistent-dup",
+        created_at="2026-12-28T10:00:00Z",
+        audience="public",
+        encounter_entries=[
+            {"genesis_id": g_pub, "head_ids": [h_pub]},
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Same reason"},
+            {"genesis_id": g_dup, "status": "withheld", "absence_reason": "Same reason"},
+        ],
+    )
+    auditum.validate_collection(consistent)
+    assert consistent["members"][1]["genesis_id"] == consistent["members"][2]["genesis_id"]
+    assert g_dup not in json.dumps(consistent)
+
+
+def test_session_weave_preserves_nanoseconds_and_sorts_explicit_and_projected_moves():
+    g1 = "sha256:" + "1" * 64
+    h1 = "sha256:" + "a" * 64
+    g2 = "sha256:" + "2" * 64
+    h2 = "sha256:" + "b" * 64
+    g_withheld = "sha256:" + "9" * 64
+
+    # 1. Explicit moves sort stably by exact 9-digit nanosecond UTC instants without truncation
+    explicit = build_session_collection(
+        "sess-nano-explicit",
+        created_at="2026-12-28T11:00:00.123456789Z",
+        encounter_entries=[
+            {"genesis_id": g1, "head_ids": [h1]},
+            {"genesis_id": g2, "head_ids": [h2]},
+        ],
+        moves=[
+            {
+                "move_id": "m-half",
+                "role": "evaluation",
+                "timestamp": "2026-12-28T10:00:00.5Z",
+                "genesis_id": g2,
+            },
+            {
+                "move_id": "m-ns9",
+                "role": "sounding",
+                "timestamp": "2026-12-28T12:00:00.000000009+02:00",
+                "genesis_id": g2,
+            },
+            {
+                "move_id": "m-ns1-first",
+                "role": "reasoning",
+                "timestamp": "2026-12-28T10:00:00.000000001Z",
+                "genesis_id": g1,
+            },
+            {
+                "move_id": "m-ns1-second",
+                "role": "decision",
+                "timestamp": "2026-12-28T10:00:00.000000001Z",
+                "genesis_id": g1,
+            },
+            {
+                "move_id": "m-whole",
+                "role": "listening",
+                "timestamp": "2026-12-28T10:00:00Z",
+                "genesis_id": g1,
+            },
+        ],
+    )
+    auditum.validate_collection(explicit)
+    assert explicit["created_at"] == "2026-12-28T11:00:00.123456789Z"
+    assert [(m["move_id"], m["timestamp"]) for m in explicit["moves"]] == [
+        ("m-whole", "2026-12-28T10:00:00Z"),
+        ("m-ns1-first", "2026-12-28T10:00:00.000000001Z"),
+        ("m-ns1-second", "2026-12-28T10:00:00.000000001Z"),
+        ("m-ns9", "2026-12-28T10:00:00.000000009Z"),
+        ("m-half", "2026-12-28T10:00:00.5Z"),
+    ]
+
+    # 2. Derived moves also preserve full 9-digit nanosecond timestamps and ordering
+    derived = build_session_collection(
+        "sess-nano-derived",
+        created_at="2026-12-28T11:00:00Z",
+        encounter_entries=[
+            {
+                "genesis_id": g1,
+                "head_ids": [h1],
+                "role": "field-window",
+                "start_utc": "2026-12-28T10:00:00.000000005Z",
+            },
+            {
+                "genesis_id": g2,
+                "head_ids": [h2],
+                "role": "generation",
+                "start_utc": "2026-12-28T10:00:00.000000002Z",
+            },
+        ],
+        decision_records=[
+            {
+                "contract": "khipu/decision-record/v1",
+                "id": "dec_ns3",
+                "timestamp": "2026-12-28T10:00:00.000000003Z",
+                "move": "continue",
+            }
+        ],
+    )
+    auditum.validate_collection(derived)
+    assert [(m["role"], m["timestamp"]) for m in derived["moves"]] == [
+        ("sounding", "2026-12-28T10:00:00.000000002Z"),
+        ("decision", "2026-12-28T10:00:00.000000003Z"),
+        ("listening", "2026-12-28T10:00:00.000000005Z"),
+    ]
+
+    # 3. Public projection re-sorts explicit moves AFTER replacing withheld move timestamps
+    projected = build_session_collection(
+        "sess-public-resort",
+        created_at="2026-12-28T10:05:00Z",
+        audience="public",
+        encounter_entries=[
+            {"genesis_id": g1, "head_ids": [h1]},
+            {"genesis_id": g_withheld, "status": "withheld"},
+            {"genesis_id": g2, "head_ids": [h2]},
+        ],
+        moves=[
+            {"role": "listening", "timestamp": "2026-12-28T10:00:00Z", "genesis_id": g1},
+            {"role": "decision", "timestamp": "2026-12-28T10:00:05Z", "genesis_id": g_withheld},
+            {"role": "sounding", "timestamp": "2026-12-28T10:00:10Z", "genesis_id": g2},
+        ],
+    )
+    auditum.validate_collection(projected)
+    assert [(m["move_id"], m["role"], m["timestamp"]) for m in projected["moves"]] == [
+        ("move-001", "listening", "2026-12-28T10:00:00Z"),
+        ("move-002", "sounding", "2026-12-28T10:00:10Z"),
+        ("move-003", "decision", "2026-12-28T10:05:00Z"),
+    ]
+    assert "2026-12-28T10:00:05Z" not in json.dumps(projected)

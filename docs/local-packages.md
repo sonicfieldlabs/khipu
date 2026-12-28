@@ -11,8 +11,8 @@ software qualification, not provider, physical audio, or deployment evidence.
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
 | auditum | 0.2.0 | `92622f94a75f5d8b639e2a7984240ecb7439c1f20af52548dad3e423754714b0` |
-| akousma | 0.12.0 | `36a6840ea18dc2a6edc17f2f4b9609d94e83712e34f079c094cb9b7144f19391` |
-| akousmata | 0.11.0 | `2c05d5d881f5c391c9bf3c68dcc6de86117bb6d2c98390cf4d3419a982d54d8e` |
+| akousma | 0.12.0 | `6bf913606137c75d0bf0dccd5b9cc726e7ccfdc6f33c8ce55b4bbb1f7ccfc417` |
+| akousmata | 0.11.0 | `c0f9ac301cadbde47dd59a4df51baab2f582c342f744bc65f7336750ec6abec9` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,
 payload inventory and this guide before installing:

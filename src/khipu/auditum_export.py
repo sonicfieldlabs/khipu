@@ -28,6 +28,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import auditum
 from akousma import fold_overlays
@@ -140,6 +141,16 @@ AUDIO_RELEASE_REFUSAL_ATTRIBUTION = "khipu-audio-release-policy"
 
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 _SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_SHA256_EMBEDDED_HEX_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", re.I)
+_AKM_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])akm_[A-Za-z0-9_-]{1,124}(?![A-Za-z0-9_-])")
+_AKOUSMA_URN_RE = re.compile(r"urn:sfl:akousma:[^\s\"'<>/?#\\]+")
+_RFC3339_RE = re.compile(
+    r"^(?P<date>(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))"
+    r"[Tt]"
+    r"(?P<time>(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])"
+    r"(?:\.(?P<frac>[0-9]{1,9}))?"
+    r"(?P<tz>[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+)
 _SAFE_REL_PATH_RE = re.compile(
     r"^(?![A-Za-z]:)(?!(?:[\s\S]*/)?\.{1,2}(?:/|$))[^/\\\x00-\x1f\x7f-\x9f]+(?:/[^/\\\x00-\x1f\x7f-\x9f]+)*$"
 )
@@ -698,16 +709,41 @@ def export_encounter_auditum(
         }
 
 
-def _require_utc_z(value: Any, field: str) -> str:
+def _now_utc_ns() -> tuple[str, tuple[datetime, int]]:
+    now = datetime.now(UTC)
+    whole = now.replace(microsecond=0)
+    nanos = now.microsecond * 1000
+    if nanos:
+        canonical = f"{whole.strftime('%Y-%m-%dT%H:%M:%S')}.{f'{nanos:09d}'.rstrip('0')}Z"
+    else:
+        canonical = whole.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return canonical, (whole, nanos)
+
+
+def _parse_utc_ns(value: Any, field: str) -> tuple[str, tuple[datetime, int]]:
     if not isinstance(value, str) or not value.strip():
         raise AuditumExportError(f"{field} must be a valid RFC3339 timestamp")
+    match = _RFC3339_RE.fullmatch(value.strip())
+    if match is None:
+        raise AuditumExportError(f"{field} must be a valid zoned RFC3339 timestamp")
+    tz = "+00:00" if match.group("tz") in ("Z", "z") else match.group("tz")
     try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            raise ValueError("missing timezone")
-        return _format_utc_z(parsed)
+        whole_utc = datetime.fromisoformat(
+            f"{match.group('date')}T{match.group('time')}{tz}"
+        ).astimezone(UTC)
     except (TypeError, ValueError, OverflowError) as exc:
         raise AuditumExportError(f"{field} must be a valid zoned RFC3339 timestamp") from exc
+    frac_raw = match.group("frac") or ""
+    nanos = int(frac_raw.ljust(9, "0"))
+    if nanos:
+        canonical = f"{whole_utc.strftime('%Y-%m-%dT%H:%M:%S')}.{f'{nanos:09d}'.rstrip('0')}Z"
+    else:
+        canonical = whole_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return canonical, (whole_utc, nanos)
+
+
+def _require_utc_z(value: Any, field: str) -> str:
+    return _parse_utc_ns(value, field)[0]
 
 
 def _require_non_negative_number(value: Any, field: str) -> float:
@@ -736,6 +772,113 @@ def _opaque_absent_genesis(session_id: str, index: int, status: str) -> str:
         f"khipu:absent:{session_id}:{index}:{status}".encode()
     ).hexdigest()
     return f"sha256:{digest_hex}"
+
+
+def _allow_move_summary(
+    *,
+    is_public: bool,
+    effective_disclosed: frozenset[str],
+    target_gid: str | None,
+    absent_emitted_genesis: set[str],
+    role: str,
+) -> bool:
+    if not is_public:
+        return True
+    return (
+        "summary" in effective_disclosed
+        and target_gid is not None
+        and target_gid not in absent_emitted_genesis
+        and role not in ("decision", "reasoning")
+    )
+
+
+def _iter_leaf_strings(value: Any):
+    stack = [value]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            stack.extend(current.values())
+        elif isinstance(current, list):
+            stack.extend(current)
+        elif isinstance(current, str):
+            yield current
+
+
+def _decoded_variants(text: str) -> tuple[str, ...]:
+    variants = [text]
+    current = text
+    for _ in range(3):
+        decoded = unquote(current)
+        if decoded == current:
+            break
+        variants.append(decoded)
+        current = decoded
+    return tuple(variants)
+
+
+def _text_references_protected(
+    text: str,
+    *,
+    protected_digests_hex: set[str],
+    protected_akousma_ids: set[str],
+    protected_logical_ids: set[str],
+) -> bool:
+    protected_lids_lower = {lid.lower() for lid in protected_logical_ids}
+    protected_akms_lower = {akm.lower() for akm in protected_akousma_ids}
+    for candidate in _decoded_variants(text):
+        lower = candidate.lower()
+        if candidate in protected_logical_ids or lower in protected_lids_lower:
+            return True
+        if any(
+            match.lower() in protected_digests_hex
+            for match in _SHA256_EMBEDDED_HEX_RE.findall(candidate)
+        ):
+            return True
+        for urn in _AKOUSMA_URN_RE.findall(candidate):
+            urn_low = urn.lower()
+            if (
+                urn in protected_logical_ids
+                or urn_low in protected_lids_lower
+                or urn_low.removeprefix("urn:sfl:akousma:") in protected_akms_lower
+            ):
+                return True
+        if any(token.lower() in protected_akms_lower for token in _AKM_TOKEN_RE.findall(candidate)):
+            return True
+        for akm in protected_akousma_ids:
+            akm_low = akm.lower()
+            if akm_low.startswith("akm_") and akm_low in lower:
+                return True
+            if re.search(
+                rf"(?<![A-Za-z0-9_-]){re.escape(akm)}(?![A-Za-z0-9_-])", candidate, re.I
+            ):
+                return True
+    return False
+
+
+def _validate_public_locator(
+    value: str,
+    *,
+    field: str,
+    own_hexes: set[str],
+    own_akousma_id: str | None,
+    is_cas_allowed: bool,
+) -> None:
+    if is_cas_allowed and value.startswith("cas:sha256:"):
+        cas_hex = value.removeprefix("cas:sha256:").lower()
+        if cas_hex not in own_hexes:
+            raise AuditumExportError(f"{field} must bind to the member's own authorized digest")
+        return
+    own_akm_lower = own_akousma_id.lower() if own_akousma_id is not None else None
+    for candidate in _decoded_variants(value):
+        for digest_hex in _SHA256_EMBEDDED_HEX_RE.findall(candidate):
+            if digest_hex.lower() not in own_hexes:
+                raise AuditumExportError(f"{field} cannot reference an unowned digest")
+        for urn in _AKOUSMA_URN_RE.findall(candidate):
+            if own_akm_lower is None or urn.lower() != f"urn:sfl:akousma:{own_akm_lower}":
+                raise AuditumExportError(f"{field} cannot reference an unowned akousma URN")
+        for token in _AKM_TOKEN_RE.findall(candidate):
+            if own_akm_lower is None or token.lower() != own_akm_lower:
+                raise AuditumExportError(f"{field} cannot reference an unowned akousma ID")
 
 
 def _decision_outcome_from_record(raw_dec: dict[str, Any], *, public: bool) -> str | None:
@@ -796,7 +939,9 @@ def build_session_collection(
 
     is_public = audience == "public"
     if disclosed_fields is None:
-        effective_disclosed: frozenset[str] = frozenset() if is_public else frozenset(PUBLIC_PROJECTION_FIELDS)
+        effective_disclosed: frozenset[str] = (
+            frozenset() if is_public else frozenset(PUBLIC_PROJECTION_FIELDS)
+        )
     else:
         if not isinstance(disclosed_fields, (set, frozenset, list, tuple)) or any(
             not isinstance(field, str) or not field.strip() for field in disclosed_fields
@@ -804,24 +949,25 @@ def build_session_collection(
             raise AuditumExportError("disclosed_fields must contain non-empty strings")
         effective_disclosed = frozenset(field.strip() for field in disclosed_fields)
         if is_public and not effective_disclosed <= PUBLIC_PROJECTION_FIELDS:
-            raise AuditumExportError("Public collection disclosed_fields exceed allowed projection fields")
+            raise AuditumExportError(
+                "Public collection disclosed_fields exceed allowed projection fields"
+            )
 
     clean_session_id = session_id.strip()
-    collection_created_at = (
-        _format_utc_z(datetime.now(UTC))
-        if created_at is None
-        else _require_utc_z(created_at, "created_at")
-    )
+    if created_at is None:
+        collection_created_at, collection_created_key = _now_utc_ns()
+    else:
+        collection_created_at, collection_created_key = _parse_utc_ns(created_at, "created_at")
 
-    members: list[dict[str, Any]] = []
-    has_sfl_logical = False
-    present_raw_genesis: set[str] = set()
-    absent_raw_genesis: set[str] = set()
-    absent_emitted_genesis: set[str] = set()
-    genesis_remap: dict[str, str] = {}
-    present_public_layers: dict[str, set[str]] = {}
-    akousma_to_genesis: dict[str, str] = {}
-    derived_encounter_moves: list[tuple[str, int, dict[str, Any]]] = []
+    # Pass 1: validate raw per-member consistency and collect all protected
+    # absent/withheld identities before any remapping or public projection.
+    raw_member_state: dict[str, tuple[str, str | None]] = {}
+    raw_akousma_state: dict[str, tuple[str, str | None, str | None]] = {}
+    protected_digests_hex: set[str] = set()
+    protected_refs: set[str] = set()
+    protected_akousma_ids: set[str] = set()
+    protected_logical_ids: set[str] = set()
+    prepared_entries: list[dict[str, Any]] = []
 
     for index, raw in enumerate(encounter_entries):
         if not isinstance(raw, dict):
@@ -830,14 +976,13 @@ def build_session_collection(
         if not isinstance(status, str) or status not in MEMBER_STATUSES:
             raise AuditumExportError(f"encounter_entries[{index}].status is invalid: {status!r}")
 
-        raw_akousma_id = (
-            raw["akousma_id"].strip()
-            if isinstance(raw.get("akousma_id"), str) and raw["akousma_id"].strip()
-            else None
-        )
+        raw_akm_val = raw.get("akousma_id")
+        if raw_akm_val is not None and (not isinstance(raw_akm_val, str) or not raw_akm_val.strip()):
+            raise AuditumExportError(f"encounter_entries[{index}].akousma_id must be non-empty")
+        raw_akousma_id = raw_akm_val.strip() if isinstance(raw_akm_val, str) else None
 
+        raw_gid = raw.get("genesis_id")
         if status in ABSENT_MEMBER_STATUSES:
-            raw_gid = raw.get("genesis_id")
             if raw_gid is not None and (
                 not isinstance(raw_gid, str) or not _SHA256_REF_RE.fullmatch(raw_gid)
             ):
@@ -845,21 +990,127 @@ def build_session_collection(
                     f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
                 )
             raw_reason = raw.get("absence_reason")
-            if raw_reason is not None and (not isinstance(raw_reason, str) or not raw_reason.strip()):
+            if raw_reason is not None and (
+                not isinstance(raw_reason, str) or not raw_reason.strip()
+            ):
                 raise AuditumExportError(
                     f"encounter_entries[{index}].absence_reason must be a non-empty string"
                 )
+            clean_reason = raw_reason.strip() if isinstance(raw_reason, str) else None
+        else:
+            if "absence_reason" in raw and raw["absence_reason"] is not None:
+                raise AuditumExportError(
+                    f"encounter_entries[{index}]: present member cannot carry absence_reason"
+                )
+            if not isinstance(raw_gid, str) or not _SHA256_REF_RE.fullmatch(raw_gid):
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
+                )
+            clean_reason = None
+
+        if raw_gid is not None:
+            state = (status, clean_reason)
+            if raw_gid in raw_member_state and raw_member_state[raw_gid] != state:
+                raise AuditumExportError(
+                    "Conflicting status or absence_reason for the same encounter"
+                )
+            raw_member_state[raw_gid] = state
+        if raw_akousma_id is not None:
+            akm_state = (status, raw_gid, clean_reason)
+            if raw_akousma_id in raw_akousma_state and raw_akousma_state[raw_akousma_id] != akm_state:
+                raise AuditumExportError(
+                    "Conflicting encounter identity, status, or absence_reason for akousma_id"
+                )
+            raw_akousma_state[raw_akousma_id] = akm_state
+
+        shield_identity = status in ABSENT_MEMBER_STATUSES and (
+            is_public or (status == "withheld" and audience != "local") or raw_gid is None
+        )
+        if status in ABSENT_MEMBER_STATUSES:
+            if shield_identity and raw_gid is not None:
+                protected_refs.add(raw_gid)
+                protected_digests_hex.add(raw_gid.removeprefix("sha256:"))
+            if audience != "local":
+                raw_heads = raw.get("head_ids")
+                if isinstance(raw_heads, list):
+                    for hid in raw_heads:
+                        if not isinstance(hid, str):
+                            continue
+                        cleaned_hid = hid.strip().lower()
+                        if _SHA256_REF_RE.fullmatch(cleaned_hid):
+                            protected_refs.add(cleaned_hid)
+                            protected_digests_hex.add(cleaned_hid.removeprefix("sha256:"))
+                        elif _SHA256_HEX_RE.fullmatch(cleaned_hid):
+                            protected_digests_hex.add(cleaned_hid)
+                            protected_refs.add("sha256:" + cleaned_hid)
+                if raw_akousma_id is not None:
+                    protected_akousma_ids.add(raw_akousma_id)
+                    protected_logical_ids.add(f"urn:sfl:akousma:{raw_akousma_id}")
+                raw_lids = raw.get("logical_ids")
+                if isinstance(raw_lids, list):
+                    for lid in raw_lids:
+                        if not isinstance(lid, str) or not lid.strip():
+                            continue
+                        clean_lid = lid.strip()
+                        protected_logical_ids.add(clean_lid)
+                        if clean_lid.startswith("urn:sfl:akousma:"):
+                            protected_akousma_ids.add(clean_lid.removeprefix("urn:sfl:akousma:"))
+                        for hex_match in _SHA256_EMBEDDED_HEX_RE.findall(clean_lid):
+                            low = hex_match.lower()
+                            protected_digests_hex.add(low)
+                            protected_refs.add("sha256:" + low)
+                for loc_key in ("resolver_uri", "relative_path"):
+                    loc_val = raw.get(loc_key)
+                    if isinstance(loc_val, str):
+                        for hex_match in _SHA256_EMBEDDED_HEX_RE.findall(unquote(loc_val)):
+                            low = hex_match.lower()
+                            protected_digests_hex.add(low)
+                            protected_refs.add("sha256:" + low)
+
+        prepared_entries.append(
+            {
+                "index": index,
+                "raw": raw,
+                "status": status,
+                "raw_gid": raw_gid,
+                "raw_akousma_id": raw_akousma_id,
+                "clean_reason": clean_reason,
+                "shield_identity": shield_identity,
+            }
+        )
+
+    members: list[dict[str, Any]] = []
+    has_sfl_logical = False
+    absent_emitted_genesis: set[str] = set()
+    genesis_remap: dict[str, str] = {}
+    present_public_layers: dict[str, set[str]] = {}
+    akousma_to_genesis: dict[str, str] = {}
+    derived_encounter_moves: list[tuple[tuple[datetime, int], int, dict[str, Any]]] = []
+
+    for entry in prepared_entries:
+        index = entry["index"]
+        raw = entry["raw"]
+        status = entry["status"]
+        raw_gid = entry["raw_gid"]
+        raw_akousma_id = entry["raw_akousma_id"]
+        clean_reason = entry["clean_reason"]
+        shield_identity = entry["shield_identity"]
+
+        if status in ABSENT_MEMBER_STATUSES:
             # Validate optional numeric/time fields even when stripped in public mode.
             validated_offset = (
-                _require_non_negative_number(raw["offset_ms"], f"encounter_entries[{index}].offset_ms")
+                _require_non_negative_number(
+                    raw["offset_ms"], f"encounter_entries[{index}].offset_ms"
+                )
                 if raw.get("offset_ms") is not None
                 else None
             )
-            validated_start = (
-                _require_utc_z(raw["start_utc"], f"encounter_entries[{index}].start_utc")
-                if raw.get("start_utc") is not None
-                else None
-            )
+            validated_start = None
+            validated_start_key = None
+            if raw.get("start_utc") is not None:
+                validated_start, validated_start_key = _parse_utc_ns(
+                    raw["start_utc"], f"encounter_entries[{index}].start_utc"
+                )
             validated_duration = (
                 _require_non_negative_number(
                     raw["duration_ms"], f"encounter_entries[{index}].duration_ms"
@@ -868,11 +1119,6 @@ def build_session_collection(
                 else None
             )
 
-            shield_identity = (
-                is_public
-                or (status == "withheld" and audience != "local")
-                or raw_gid is None
-            )
             if shield_identity:
                 if raw_gid is not None and raw_gid in genesis_remap:
                     member_gid = genesis_remap[raw_gid]
@@ -883,20 +1129,14 @@ def build_session_collection(
             else:
                 member_gid = raw_gid
 
-            if raw_gid is not None:
-                if raw_gid in present_raw_genesis:
-                    raise AuditumExportError(
-                        "Conflicting present and absent status for the same encounter"
-                    )
-                absent_raw_genesis.add(raw_gid)
             absent_emitted_genesis.add(member_gid)
             if raw_akousma_id is not None:
                 akousma_to_genesis[raw_akousma_id] = member_gid
 
             absence_reason = (
                 _DEFAULT_ABSENCE_REASONS[status]
-                if is_public or raw_reason is None
-                else raw_reason.strip()[:1024]
+                if is_public or clean_reason is None
+                else clean_reason[:1024]
             )
             member: dict[str, Any] = {
                 "genesis_id": member_gid,
@@ -924,10 +1164,15 @@ def build_session_collection(
                     "listening",
                 )
             )
-            move_ts = collection_created_at if is_public else (validated_start or collection_created_at)
+            if is_public or validated_start is None or validated_start_key is None:
+                move_ts = collection_created_at
+                move_ts_key = collection_created_key
+            else:
+                move_ts = validated_start
+                move_ts_key = validated_start_key
             derived_encounter_moves.append(
                 (
-                    move_ts,
+                    move_ts_key,
                     index,
                     {
                         "role": move_role,
@@ -939,18 +1184,12 @@ def build_session_collection(
             continue
 
         # Present member
-        if "absence_reason" in raw and raw["absence_reason"] is not None:
-            raise AuditumExportError(
-                f"encounter_entries[{index}]: present member cannot carry absence_reason"
-            )
-        genesis_id = raw.get("genesis_id")
-        if not isinstance(genesis_id, str) or not _SHA256_REF_RE.fullmatch(genesis_id):
-            raise AuditumExportError(
-                f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
-            )
-        if genesis_id in absent_raw_genesis:
-            raise AuditumExportError("Conflicting present and absent status for the same encounter")
-        present_raw_genesis.add(genesis_id)
+        genesis_id = raw_gid
+        if (
+            genesis_id in protected_refs
+            or genesis_id.removeprefix("sha256:") in protected_digests_hex
+        ):
+            raise AuditumExportError("Present member references a protected encounter digest")
 
         head_ids = raw.get("head_ids")
         if not isinstance(head_ids, list) or not head_ids:
@@ -961,11 +1200,23 @@ def build_session_collection(
         for hid in head_ids:
             if not isinstance(hid, str) or not _SHA256_REF_RE.fullmatch(hid):
                 raise AuditumExportError(f"invalid head_id in encounter_entries[{index}]: {hid!r}")
+            if hid in protected_refs or hid.removeprefix("sha256:") in protected_digests_hex:
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].head_ids cannot reference a protected digest"
+                )
             if hid not in dedup_heads:
                 dedup_heads.append(hid)
 
+        own_hexes = {
+            genesis_id.removeprefix("sha256:"),
+            *(hid.removeprefix("sha256:") for hid in dedup_heads),
+        }
         present_public_layers.setdefault(genesis_id, set()).update([genesis_id, *dedup_heads])
         if raw_akousma_id is not None:
+            if raw_akousma_id in protected_akousma_ids:
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].akousma_id conflicts with a protected encounter"
+                )
             akousma_to_genesis[raw_akousma_id] = genesis_id
 
         member = {
@@ -973,19 +1224,33 @@ def build_session_collection(
             "status": "present",
             "head_ids": dedup_heads,
         }
-        logical_ids: list[str] = []
+        raw_logical_ids: list[str] = []
         if not isinstance(raw.get("logical_ids", []), list):
             raise AuditumExportError("Expected a list of logical IDs")
         for lid in raw.get("logical_ids", []):
-            if not isinstance(lid, str) or not lid.strip() or lid.strip() in logical_ids:
+            if not isinstance(lid, str) or not lid.strip() or lid.strip() in raw_logical_ids:
                 raise AuditumExportError("Invalid or duplicate logical ID")
-            logical_ids.append(lid.strip())
-        if raw_akousma_id is not None:
-            urn = f"urn:sfl:akousma:{raw_akousma_id}"
-            if urn not in logical_ids:
-                logical_ids.append(urn)
+            raw_logical_ids.append(lid.strip())
         if is_public:
-            logical_ids = [lid for lid in logical_ids if lid.startswith("urn:sfl:akousma:")]
+            # Public logical_ids derive strictly from each present member's own akousma_id.
+            logical_ids = [f"urn:sfl:akousma:{raw_akousma_id}"] if raw_akousma_id is not None else []
+        else:
+            logical_ids = list(raw_logical_ids)
+            if raw_akousma_id is not None:
+                urn = f"urn:sfl:akousma:{raw_akousma_id}"
+                if urn not in logical_ids:
+                    logical_ids.append(urn)
+            if audience != "local":
+                logical_ids = [
+                    lid
+                    for lid in logical_ids
+                    if not _text_references_protected(
+                        lid,
+                        protected_digests_hex=protected_digests_hex,
+                        protected_akousma_ids=protected_akousma_ids,
+                        protected_logical_ids=protected_logical_ids,
+                    )
+                ]
         if logical_ids:
             member["logical_ids"] = logical_ids
             if any(lid.startswith("urn:sfl:akousma:") for lid in logical_ids):
@@ -998,8 +1263,11 @@ def build_session_collection(
                 raw["offset_ms"], f"encounter_entries[{index}].offset_ms"
             )
         validated_start = None
+        validated_start_key = None
         if raw.get("start_utc") is not None:
-            validated_start = _require_utc_z(raw["start_utc"], f"encounter_entries[{index}].start_utc")
+            validated_start, validated_start_key = _parse_utc_ns(
+                raw["start_utc"], f"encounter_entries[{index}].start_utc"
+            )
             member["start_utc"] = validated_start
         if raw.get("duration_ms") is not None:
             validated_duration = _require_non_negative_number(
@@ -1017,15 +1285,53 @@ def build_session_collection(
                 raise AuditumExportError("Invalid relative path")
             if not _SAFE_REL_PATH_RE.fullmatch(rel_path):
                 raise AuditumExportError(f"unsafe relative_path in encounter_entries[{index}]")
+            if audience != "local" and _text_references_protected(
+                rel_path,
+                protected_digests_hex=protected_digests_hex,
+                protected_akousma_ids=protected_akousma_ids,
+                protected_logical_ids=protected_logical_ids,
+            ):
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].relative_path cannot reference a protected encounter"
+                )
+            if is_public:
+                _validate_public_locator(
+                    rel_path,
+                    field=f"encounter_entries[{index}].relative_path",
+                    own_hexes=own_hexes,
+                    own_akousma_id=raw_akousma_id,
+                    is_cas_allowed=False,
+                )
             member["relative_path"] = rel_path
         if "resolver_uri" in raw:
-            member["resolver_uri"] = raw["resolver_uri"]
+            resolver_uri = raw["resolver_uri"]
+            if isinstance(resolver_uri, str):
+                if audience != "local" and _text_references_protected(
+                    resolver_uri,
+                    protected_digests_hex=protected_digests_hex,
+                    protected_akousma_ids=protected_akousma_ids,
+                    protected_logical_ids=protected_logical_ids,
+                ):
+                    raise AuditumExportError(
+                        f"encounter_entries[{index}].resolver_uri cannot reference a protected encounter"
+                    )
+                if is_public:
+                    _validate_public_locator(
+                        resolver_uri,
+                        field=f"encounter_entries[{index}].resolver_uri",
+                        own_hexes=own_hexes,
+                        own_akousma_id=raw_akousma_id,
+                        is_cas_allowed=True,
+                    )
+            member["resolver_uri"] = resolver_uri
         members.append(member)
 
         raw_role = raw.get("role").strip().lower() if isinstance(raw.get("role"), str) else ""
+        move_role = _STAGE_TO_MOVE_ROLE.get(raw_role, "listening")
         move_ts = validated_start or collection_created_at
+        move_ts_key = validated_start_key or collection_created_key
         enc_move: dict[str, Any] = {
-            "role": _STAGE_TO_MOVE_ROLE.get(raw_role, "listening"),
+            "role": move_role,
             "timestamp": move_ts,
             "genesis_id": genesis_id,
         }
@@ -1033,10 +1339,16 @@ def build_session_collection(
         if (
             isinstance(raw_summary, str)
             and raw_summary.strip()
-            and (not is_public or "summary" in effective_disclosed)
+            and _allow_move_summary(
+                is_public=is_public,
+                effective_disclosed=effective_disclosed,
+                target_gid=genesis_id,
+                absent_emitted_genesis=absent_emitted_genesis,
+                role=move_role,
+            )
         ):
             enc_move["summary"] = raw_summary.strip()[:2048]
-        derived_encounter_moves.append((move_ts, index, enc_move))
+        derived_encounter_moves.append((move_ts_key, index, enc_move))
 
     validated_ties: list[dict[str, Any]] = []
     for index, raw_tie in enumerate(ties or []):
@@ -1066,9 +1378,15 @@ def build_session_collection(
                 lid = raw_tie[layer_key]
                 if not isinstance(lid, str) or not _SHA256_REF_RE.fullmatch(lid):
                     raise AuditumExportError(f"ties[{index}].{layer_key} must be sha256:<64-hex>")
-                if endpoint_id not in absent_emitted_genesis and (
-                    not is_public or lid in present_public_layers.get(endpoint_id, set())
+                if endpoint_id in absent_emitted_genesis:
+                    continue
+                if audience != "local" and (
+                    lid in protected_refs or lid.removeprefix("sha256:") in protected_digests_hex
                 ):
+                    raise AuditumExportError(
+                        f"ties[{index}].{layer_key} cannot reference a protected digest"
+                    )
+                if not is_public or lid in present_public_layers.get(endpoint_id, set()):
                     tie_item[layer_key] = lid
         for rng_key, endpoint_id in (
             ("from_time_range_ms", from_id),
@@ -1094,7 +1412,7 @@ def build_session_collection(
             )
         normalized_decisions.append(dec_copy)
 
-    validated_moves: list[dict[str, Any]] = []
+    projected_moves: list[tuple[tuple[datetime, int], int, dict[str, Any], str | None]] = []
     if moves is not None:
         if not isinstance(moves, list):
             raise AuditumExportError("moves must be a list")
@@ -1115,15 +1433,15 @@ def build_session_collection(
             else:
                 raise AuditumExportError(f"moves[{index}] requires role")
 
-            ts = _require_utc_z(raw_move.get("timestamp"), f"moves[{index}].timestamp")
+            ts, ts_key = _parse_utc_ns(raw_move.get("timestamp"), f"moves[{index}].timestamp")
 
+            explicit_mid: str | None = None
             if raw_move.get("move_id") is not None:
                 raw_mid = raw_move["move_id"]
                 if not isinstance(raw_mid, str) or not raw_mid.strip():
                     raise AuditumExportError(f"moves[{index}].move_id must be a non-empty string")
-                move_id = f"move-{index + 1:03d}" if is_public else raw_mid.strip()[:128]
-            else:
-                move_id = f"move-{index + 1:03d}"
+                if not is_public:
+                    explicit_mid = raw_mid.strip()[:128]
 
             target_gid: str | None = None
             if raw_move.get("genesis_id") is not None:
@@ -1137,12 +1455,16 @@ def build_session_collection(
             ):
                 target_gid = akousma_to_genesis[raw_move["akousma_id"].strip()]
 
+            if is_public and target_gid in absent_emitted_genesis:
+                emitted_ts = collection_created_at
+                emitted_ts_key = collection_created_key
+            else:
+                emitted_ts = ts
+                emitted_ts_key = ts_key
+
             move_item: dict[str, Any] = {
-                "move_id": move_id,
                 "role": role,
-                "timestamp": collection_created_at
-                if is_public and target_gid in absent_emitted_genesis
-                else ts,
+                "timestamp": emitted_ts,
             }
             if target_gid is not None:
                 move_item["genesis_id"] = target_gid
@@ -1151,14 +1473,19 @@ def build_session_collection(
                 raw_mlid = raw_move["layer_id"]
                 if not isinstance(raw_mlid, str) or not _SHA256_REF_RE.fullmatch(raw_mlid):
                     raise AuditumExportError(f"moves[{index}].layer_id must be sha256:<64-hex>")
-                if target_gid not in absent_emitted_genesis and (
-                    not is_public
-                    or (
+                if target_gid not in absent_emitted_genesis:
+                    if audience != "local" and (
+                        raw_mlid in protected_refs
+                        or raw_mlid.removeprefix("sha256:") in protected_digests_hex
+                    ):
+                        raise AuditumExportError(
+                            f"moves[{index}].layer_id cannot reference a protected digest"
+                        )
+                    if not is_public or (
                         target_gid is not None
                         and raw_mlid in present_public_layers.get(target_gid, set())
-                    )
-                ):
-                    move_item["layer_id"] = raw_mlid
+                    ):
+                        move_item["layer_id"] = raw_mlid
 
             if raw_move.get("decision_outcome") is not None:
                 raw_out = raw_move["decision_outcome"]
@@ -1176,22 +1503,20 @@ def build_session_collection(
                 raw_sum = raw_move["summary"]
                 if not isinstance(raw_sum, str):
                     raise AuditumExportError(f"moves[{index}].summary must be a string")
-                if raw_sum.strip():
-                    if not is_public:
-                        move_item["summary"] = raw_sum.strip()[:2048]
-                    elif (
-                        "summary" in effective_disclosed
-                        and target_gid is not None
-                        and target_gid not in absent_emitted_genesis
-                        and role not in ("decision", "reasoning")
-                    ):
-                        move_item["summary"] = raw_sum.strip()[:2048]
+                if raw_sum.strip() and _allow_move_summary(
+                    is_public=is_public,
+                    effective_disclosed=effective_disclosed,
+                    target_gid=target_gid,
+                    absent_emitted_genesis=absent_emitted_genesis,
+                    role=role,
+                ):
+                    move_item["summary"] = raw_sum.strip()[:2048]
 
-            validated_moves.append(move_item)
+            projected_moves.append((emitted_ts_key, index, move_item, explicit_mid))
     else:
-        combined_moves: list[tuple[str, int, dict[str, Any], str | None]] = [
-            (ts, seq, item, None) for ts, seq, item in derived_encounter_moves
-        ]
+        projected_moves.extend(
+            (ts_key, seq, item, None) for ts_key, seq, item in derived_encounter_moves
+        )
         base_seq = len(derived_encounter_moves)
         for index, raw_dec in enumerate(normalized_decisions):
             target_gid = None
@@ -1214,11 +1539,11 @@ def build_session_collection(
 
             raw_ts = raw_dec.get("timestamp") or raw_dec.get("at") or raw_dec.get("created_at")
             if raw_ts is not None:
-                dec_ts = _require_utc_z(raw_ts, f"decision_records[{index}].timestamp")
+                dec_ts, dec_ts_key = _parse_utc_ns(raw_ts, f"decision_records[{index}].timestamp")
             else:
-                dec_ts = collection_created_at
+                dec_ts, dec_ts_key = collection_created_at, collection_created_key
             if is_public and target_gid in absent_emitted_genesis:
-                dec_ts = collection_created_at
+                dec_ts, dec_ts_key = collection_created_at, collection_created_key
 
             dec_move: dict[str, Any] = {
                 "role": "decision",
@@ -1229,21 +1554,33 @@ def build_session_collection(
             outcome_token = _decision_outcome_from_record(raw_dec, public=is_public)
             if outcome_token is not None:
                 dec_move["decision_outcome"] = outcome_token
-            if not is_public:
-                reason_text = raw_dec.get("reasoning") or raw_dec.get("summary")
-                if isinstance(reason_text, str) and reason_text.strip():
-                    dec_move["summary"] = reason_text.strip()[:2048]
+            reason_text = raw_dec.get("reasoning") or raw_dec.get("summary")
+            if (
+                isinstance(reason_text, str)
+                and reason_text.strip()
+                and _allow_move_summary(
+                    is_public=is_public,
+                    effective_disclosed=effective_disclosed,
+                    target_gid=target_gid,
+                    absent_emitted_genesis=absent_emitted_genesis,
+                    role="decision",
+                )
+            ):
+                dec_move["summary"] = reason_text.strip()[:2048]
             explicit_mid = (
                 raw_dec["id"].strip()[:128]
                 if not is_public and isinstance(raw_dec.get("id"), str) and raw_dec["id"].strip()
                 else None
             )
-            combined_moves.append((dec_ts, base_seq + index, dec_move, explicit_mid))
+            projected_moves.append((dec_ts_key, base_seq + index, dec_move, explicit_mid))
 
-        combined_moves.sort(key=lambda entry: (_parse_utc(entry[0]), entry[1]))
-        for seq, (_, _, item, explicit_mid) in enumerate(combined_moves, start=1):
-            move_item = {"move_id": explicit_mid or f"move-{seq:03d}", **item}
-            validated_moves.append(move_item)
+    # Stably sort both explicit and derived moves after projection using exact
+    # nanosecond UTC instants with original input index as tiebreaker.
+    projected_moves.sort(key=lambda entry: (entry[0], entry[1]))
+    validated_moves: list[dict[str, Any]] = []
+    for seq, (_, _, item, explicit_mid) in enumerate(projected_moves, start=1):
+        move_id = f"move-{seq:03d}" if is_public else (explicit_mid or f"move-{seq:03d}")
+        validated_moves.append({"move_id": move_id, **item})
 
     profiles = [KHIPU_PROFILE_ID]
     if has_sfl_logical:
@@ -1290,7 +1627,22 @@ def build_session_collection(
         collection["ties"] = validated_ties
     if validated_moves:
         collection["moves"] = validated_moves
-    return validate_collection(collection)
+
+    validated = validate_collection(collection)
+    if audience != "local" and (
+        protected_digests_hex or protected_akousma_ids or protected_logical_ids
+    ):
+        for leaf in _iter_leaf_strings(validated):
+            if _text_references_protected(
+                leaf,
+                protected_digests_hex=protected_digests_hex,
+                protected_akousma_ids=protected_akousma_ids,
+                protected_logical_ids=protected_logical_ids,
+            ):
+                raise AuditumExportError(
+                    "Protected encounter identity cannot appear in exported collection"
+                )
+    return validated
 
 
 __all__ = [
