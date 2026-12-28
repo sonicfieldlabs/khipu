@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import tempfile
 from copy import deepcopy
@@ -35,6 +36,7 @@ from akousma.auditum_bridge import (
     akousma_to_auditum,
     canonical_legacy_sha256,
 )
+from akousmata_app.exports import PROJECTION_FIELDS as PUBLIC_PROJECTION_FIELDS
 
 from .audio_release import AUDIENCES, AudioRelease, AudioReleases
 from .audio_release import CONTRACT as AUDIO_RELEASE_CONTRACT
@@ -55,8 +57,80 @@ from .lineage_attestation import LineageAttestation
 
 EXPORT_CONTRACT = "khipu/auditum-export/v1"
 COLLECTION_SCHEMA = "auditum.collection/1"
+COLLECTION_KIND_SESSION_WEAVE = "session_weave"
+MISSING_MEMBER_POLICIES = ("surface_absence", "fail_closed")
+MEMBER_STATUSES = ("present", "forgotten", "withheld", "unavailable")
+ABSENT_MEMBER_STATUSES = auditum.ABSENT_MEMBER_STATUSES
+MOVE_ROLES = ("listening", "reasoning", "sounding", "decision", "evaluation")
 KHIPU_PROFILE_ID = "org.sonicfieldlabs.khipu/1"
 DECISION_RECORD_CONTRACT = "khipu/decision-record/v1"
+
+_DEFAULT_ABSENCE_REASONS = {
+    "forgotten": "Session member was forgotten and is not available in this export.",
+    "withheld": "Session member is withheld under current disclosure policy.",
+    "unavailable": "Session member is unavailable for this export.",
+}
+_STAGE_TO_MOVE_ROLE = {
+    "listening": "listening",
+    "listen": "listening",
+    "source": "listening",
+    "intake": "listening",
+    "field-window": "listening",
+    "field_window": "listening",
+    "relisten": "listening",
+    "input": "listening",
+    "reasoning": "reasoning",
+    "memory": "reasoning",
+    "retrieval": "reasoning",
+    "probe": "reasoning",
+    "compare": "reasoning",
+    "comparison": "reasoning",
+    "branch": "reasoning",
+    "synthesize": "reasoning",
+    "synthesis": "reasoning",
+    "sounding": "sounding",
+    "generation": "sounding",
+    "generated": "sounding",
+    "render": "sounding",
+    "output": "sounding",
+    "decision": "decision",
+    "checkpoint": "decision",
+    "handoff": "decision",
+    "evaluation": "evaluation",
+    "generation_review": "evaluation",
+    "review": "evaluation",
+    "critique": "evaluation",
+}
+_PUBLIC_SAFE_DECISION_OUTCOMES = frozenset(
+    {
+        "abstain",
+        "approved",
+        "branch",
+        "checkpoint",
+        "compare",
+        "complete",
+        "continue",
+        "contrast",
+        "critique",
+        "declined",
+        "generate",
+        "handoff",
+        "intake",
+        "listen",
+        "near",
+        "next",
+        "other",
+        "probe",
+        "relisten_same",
+        "silence",
+        "stay",
+        "stop",
+        "switch_source",
+        "synthesize",
+        "unheard",
+        "withheld",
+    }
+)
 
 # Attributions placed inside restricted Auditum MediaEntry descriptors must not
 # carry URI-like scheme colons (e.g. "foo:bar"), which auditum/1's locator guard
@@ -624,32 +698,260 @@ def export_encounter_auditum(
         }
 
 
+def _require_utc_z(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise AuditumExportError(f"{field} must be a valid RFC3339 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("missing timezone")
+        return _format_utc_z(parsed)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise AuditumExportError(f"{field} must be a valid zoned RFC3339 timestamp") from exc
+
+
+def _require_non_negative_number(value: Any, field: str) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise AuditumExportError(f"{field} must be a finite number >= 0")
+    return float(value)
+
+
+def _require_time_range_ms(value: Any, field: str) -> list[float]:
+    if not isinstance(value, list) or len(value) != 2:
+        raise AuditumExportError(f"{field} must be a [start_ms, end_ms] pair")
+    start = _require_non_negative_number(value[0], f"{field}[0]")
+    end = _require_non_negative_number(value[1], f"{field}[1]")
+    if start > end:
+        raise AuditumExportError(f"{field} must have start_ms <= end_ms")
+    return [start, end]
+
+
+def _opaque_absent_genesis(session_id: str, index: int, status: str) -> str:
+    digest_hex = hashlib.sha256(
+        f"khipu:absent:{session_id}:{index}:{status}".encode()
+    ).hexdigest()
+    return f"sha256:{digest_hex}"
+
+
+def _decision_outcome_from_record(raw_dec: dict[str, Any], *, public: bool) -> str | None:
+    verb: str | None = None
+    for key in ("decision_outcome", "move"):
+        candidate = raw_dec.get(key)
+        if isinstance(candidate, str) and candidate.strip():
+            verb = candidate.strip()
+            break
+    if verb is None:
+        chosen = raw_dec.get("chosen") or raw_dec.get("chosen_id")
+        offered = raw_dec.get("offered")
+        if isinstance(chosen, str) and isinstance(offered, list):
+            for option in offered:
+                if (
+                    isinstance(option, dict)
+                    and option.get("id") == chosen
+                    and isinstance(option.get("move"), str)
+                    and option["move"].strip()
+                ):
+                    verb = option["move"].strip()
+                    break
+    if public:
+        if verb is not None and verb.lower() in _PUBLIC_SAFE_DECISION_OUTCOMES:
+            return verb.lower()
+        return None
+    if verb is not None:
+        return verb[:128]
+    chosen = raw_dec.get("chosen") or raw_dec.get("chosen_id")
+    if isinstance(chosen, str) and chosen.strip():
+        return chosen.strip()[:128]
+    return None
+
+
 def build_session_collection(
     session_id: str,
     *,
     encounter_entries: list[dict[str, Any]],
     decision_records: list[dict[str, Any]] | None = None,
+    moves: list[dict[str, Any]] | None = None,
     ties: list[dict[str, Any]] | None = None,
     title: str | None = None,
     description: str | None = None,
     created_at: str | None = None,
+    audience: str = "editorial",
+    missing_member_policy: str = "surface_absence",
+    disclosed_fields: set[str] | frozenset[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
-    """Emit a schema-valid ``auditum.collection/1`` manifest for a Khipu session weave."""
+    """Emit a schema- and semantically-valid ``auditum.collection/1`` ``session_weave`` manifest."""
     if not isinstance(session_id, str) or not session_id.strip():
         raise AuditumExportError("session_id must be a non-empty string")
+    if audience not in AUDIENCES:
+        raise AuditumExportError(f"unknown audience: {audience!r}")
+    if missing_member_policy not in MISSING_MEMBER_POLICIES:
+        raise AuditumExportError(f"unsupported missing_member_policy: {missing_member_policy!r}")
     if not isinstance(encounter_entries, list) or not encounter_entries:
         raise AuditumExportError("encounter_entries must contain at least one encounter")
 
+    is_public = audience == "public"
+    if disclosed_fields is None:
+        effective_disclosed: frozenset[str] = frozenset() if is_public else frozenset(PUBLIC_PROJECTION_FIELDS)
+    else:
+        if not isinstance(disclosed_fields, (set, frozenset, list, tuple)) or any(
+            not isinstance(field, str) or not field.strip() for field in disclosed_fields
+        ):
+            raise AuditumExportError("disclosed_fields must contain non-empty strings")
+        effective_disclosed = frozenset(field.strip() for field in disclosed_fields)
+        if is_public and not effective_disclosed <= PUBLIC_PROJECTION_FIELDS:
+            raise AuditumExportError("Public collection disclosed_fields exceed allowed projection fields")
+
+    clean_session_id = session_id.strip()
+    collection_created_at = (
+        _format_utc_z(datetime.now(UTC))
+        if created_at is None
+        else _require_utc_z(created_at, "created_at")
+    )
+
     members: list[dict[str, Any]] = []
     has_sfl_logical = False
+    present_raw_genesis: set[str] = set()
+    absent_raw_genesis: set[str] = set()
+    absent_emitted_genesis: set[str] = set()
+    genesis_remap: dict[str, str] = {}
+    present_public_layers: dict[str, set[str]] = {}
+    akousma_to_genesis: dict[str, str] = {}
+    derived_encounter_moves: list[tuple[str, int, dict[str, Any]]] = []
+
     for index, raw in enumerate(encounter_entries):
         if not isinstance(raw, dict):
             raise AuditumExportError(f"encounter_entries[{index}] must be an object")
+        status = raw.get("status", "present")
+        if not isinstance(status, str) or status not in MEMBER_STATUSES:
+            raise AuditumExportError(f"encounter_entries[{index}].status is invalid: {status!r}")
+
+        raw_akousma_id = (
+            raw["akousma_id"].strip()
+            if isinstance(raw.get("akousma_id"), str) and raw["akousma_id"].strip()
+            else None
+        )
+
+        if status in ABSENT_MEMBER_STATUSES:
+            raw_gid = raw.get("genesis_id")
+            if raw_gid is not None and (
+                not isinstance(raw_gid, str) or not _SHA256_REF_RE.fullmatch(raw_gid)
+            ):
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
+                )
+            raw_reason = raw.get("absence_reason")
+            if raw_reason is not None and (not isinstance(raw_reason, str) or not raw_reason.strip()):
+                raise AuditumExportError(
+                    f"encounter_entries[{index}].absence_reason must be a non-empty string"
+                )
+            # Validate optional numeric/time fields even when stripped in public mode.
+            validated_offset = (
+                _require_non_negative_number(raw["offset_ms"], f"encounter_entries[{index}].offset_ms")
+                if raw.get("offset_ms") is not None
+                else None
+            )
+            validated_start = (
+                _require_utc_z(raw["start_utc"], f"encounter_entries[{index}].start_utc")
+                if raw.get("start_utc") is not None
+                else None
+            )
+            validated_duration = (
+                _require_non_negative_number(
+                    raw["duration_ms"], f"encounter_entries[{index}].duration_ms"
+                )
+                if raw.get("duration_ms") is not None
+                else None
+            )
+
+            shield_identity = (
+                is_public
+                or (status == "withheld" and audience != "local")
+                or raw_gid is None
+            )
+            if shield_identity:
+                if raw_gid is not None and raw_gid in genesis_remap:
+                    member_gid = genesis_remap[raw_gid]
+                else:
+                    member_gid = _opaque_absent_genesis(clean_session_id, index, status)
+                    if raw_gid is not None:
+                        genesis_remap[raw_gid] = member_gid
+            else:
+                member_gid = raw_gid
+
+            if raw_gid is not None:
+                if raw_gid in present_raw_genesis:
+                    raise AuditumExportError(
+                        "Conflicting present and absent status for the same encounter"
+                    )
+                absent_raw_genesis.add(raw_gid)
+            absent_emitted_genesis.add(member_gid)
+            if raw_akousma_id is not None:
+                akousma_to_genesis[raw_akousma_id] = member_gid
+
+            absence_reason = (
+                _DEFAULT_ABSENCE_REASONS[status]
+                if is_public or raw_reason is None
+                else raw_reason.strip()[:1024]
+            )
+            member: dict[str, Any] = {
+                "genesis_id": member_gid,
+                "status": status,
+                "absence_reason": absence_reason,
+            }
+            if not is_public:
+                if isinstance(raw.get("role"), str) and raw["role"].strip():
+                    member["role"] = raw["role"].strip()[:128]
+                if validated_offset is not None:
+                    member["offset_ms"] = validated_offset
+                if validated_start is not None:
+                    member["start_utc"] = validated_start
+                if validated_duration is not None:
+                    member["duration_ms"] = validated_duration
+            members.append(member)
+
+            move_role = (
+                "listening"
+                if is_public
+                else _STAGE_TO_MOVE_ROLE.get(
+                    (raw.get("role") or "").strip().lower()
+                    if isinstance(raw.get("role"), str)
+                    else "",
+                    "listening",
+                )
+            )
+            move_ts = collection_created_at if is_public else (validated_start or collection_created_at)
+            derived_encounter_moves.append(
+                (
+                    move_ts,
+                    index,
+                    {
+                        "role": move_role,
+                        "timestamp": move_ts,
+                        "genesis_id": member_gid,
+                    },
+                )
+            )
+            continue
+
+        # Present member
+        if "absence_reason" in raw and raw["absence_reason"] is not None:
+            raise AuditumExportError(
+                f"encounter_entries[{index}]: present member cannot carry absence_reason"
+            )
         genesis_id = raw.get("genesis_id")
         if not isinstance(genesis_id, str) or not _SHA256_REF_RE.fullmatch(genesis_id):
             raise AuditumExportError(
                 f"encounter_entries[{index}].genesis_id must be sha256:<64-hex>"
             )
+        if genesis_id in absent_raw_genesis:
+            raise AuditumExportError("Conflicting present and absent status for the same encounter")
+        present_raw_genesis.add(genesis_id)
+
         head_ids = raw.get("head_ids")
         if not isinstance(head_ids, list) or not head_ids:
             raise AuditumExportError(
@@ -662,8 +964,13 @@ def build_session_collection(
             if hid not in dedup_heads:
                 dedup_heads.append(hid)
 
-        member: dict[str, Any] = {
+        present_public_layers.setdefault(genesis_id, set()).update([genesis_id, *dedup_heads])
+        if raw_akousma_id is not None:
+            akousma_to_genesis[raw_akousma_id] = genesis_id
+
+        member = {
             "genesis_id": genesis_id,
+            "status": "present",
             "head_ids": dedup_heads,
         }
         logical_ids: list[str] = []
@@ -673,10 +980,12 @@ def build_session_collection(
             if not isinstance(lid, str) or not lid.strip() or lid.strip() in logical_ids:
                 raise AuditumExportError("Invalid or duplicate logical ID")
             logical_ids.append(lid.strip())
-        if isinstance(raw.get("akousma_id"), str) and raw["akousma_id"].strip():
-            urn = f"urn:sfl:akousma:{raw['akousma_id'].strip()}"
+        if raw_akousma_id is not None:
+            urn = f"urn:sfl:akousma:{raw_akousma_id}"
             if urn not in logical_ids:
                 logical_ids.append(urn)
+        if is_public:
+            logical_ids = [lid for lid in logical_ids if lid.startswith("urn:sfl:akousma:")]
         if logical_ids:
             member["logical_ids"] = logical_ids
             if any(lid.startswith("urn:sfl:akousma:") for lid in logical_ids):
@@ -685,17 +994,19 @@ def build_session_collection(
         if isinstance(raw.get("role"), str) and raw["role"].strip():
             member["role"] = raw["role"].strip()[:128]
         if raw.get("offset_ms") is not None:
-            val = raw["offset_ms"]
-            if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
-                raise AuditumExportError(f"encounter_entries[{index}].offset_ms must be >= 0")
-            member["offset_ms"] = float(val)
+            member["offset_ms"] = _require_non_negative_number(
+                raw["offset_ms"], f"encounter_entries[{index}].offset_ms"
+            )
+        validated_start = None
         if raw.get("start_utc") is not None:
-            member["start_utc"] = _normalize_utc_z(raw["start_utc"])
+            validated_start = _require_utc_z(raw["start_utc"], f"encounter_entries[{index}].start_utc")
+            member["start_utc"] = validated_start
         if raw.get("duration_ms") is not None:
-            val = raw["duration_ms"]
-            if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
-                raise AuditumExportError(f"encounter_entries[{index}].duration_ms must be >= 0")
-            member["duration_ms"] = float(val)
+            validated_duration = _require_non_negative_number(
+                raw["duration_ms"], f"encounter_entries[{index}].duration_ms"
+            )
+            if not is_public or "audio_metadata" in effective_disclosed:
+                member["duration_ms"] = validated_duration
         if "relative_path" in raw:
             rel_path = raw["relative_path"]
             if (
@@ -711,25 +1022,63 @@ def build_session_collection(
             member["resolver_uri"] = raw["resolver_uri"]
         members.append(member)
 
+        raw_role = raw.get("role").strip().lower() if isinstance(raw.get("role"), str) else ""
+        move_ts = validated_start or collection_created_at
+        enc_move: dict[str, Any] = {
+            "role": _STAGE_TO_MOVE_ROLE.get(raw_role, "listening"),
+            "timestamp": move_ts,
+            "genesis_id": genesis_id,
+        }
+        raw_summary = raw.get("summary")
+        if (
+            isinstance(raw_summary, str)
+            and raw_summary.strip()
+            and (not is_public or "summary" in effective_disclosed)
+        ):
+            enc_move["summary"] = raw_summary.strip()[:2048]
+        derived_encounter_moves.append((move_ts, index, enc_move))
+
     validated_ties: list[dict[str, Any]] = []
     for index, raw_tie in enumerate(ties or []):
         if not isinstance(raw_tie, dict):
             raise AuditumExportError(f"ties[{index}] must be an object")
-        from_id = raw_tie.get("from_genesis_id")
-        to_id = raw_tie.get("to_genesis_id")
+        from_raw = raw_tie.get("from_genesis_id")
+        to_raw = raw_tie.get("to_genesis_id")
         rel_type = raw_tie.get("relation_type")
-        if not isinstance(from_id, str) or not _SHA256_REF_RE.fullmatch(from_id):
+        if not isinstance(from_raw, str) or not _SHA256_REF_RE.fullmatch(from_raw):
             raise AuditumExportError(f"ties[{index}].from_genesis_id must be sha256:<64-hex>")
-        if not isinstance(to_id, str) or not _SHA256_REF_RE.fullmatch(to_id):
+        if not isinstance(to_raw, str) or not _SHA256_REF_RE.fullmatch(to_raw):
             raise AuditumExportError(f"ties[{index}].to_genesis_id must be sha256:<64-hex>")
         if not isinstance(rel_type, str) or not rel_type.strip():
             raise AuditumExportError(f"ties[{index}].relation_type must be non-empty")
+        from_id = genesis_remap.get(from_raw, from_raw)
+        to_id = genesis_remap.get(to_raw, to_raw)
         tie_item: dict[str, Any] = {
             "from_genesis_id": from_id,
             "to_genesis_id": to_id,
             "relation_type": rel_type.strip()[:128],
         }
-        if isinstance(raw_tie.get("note"), str) and raw_tie["note"].strip():
+        for layer_key, endpoint_id in (
+            ("from_layer_id", from_id),
+            ("to_layer_id", to_id),
+        ):
+            if raw_tie.get(layer_key) is not None:
+                lid = raw_tie[layer_key]
+                if not isinstance(lid, str) or not _SHA256_REF_RE.fullmatch(lid):
+                    raise AuditumExportError(f"ties[{index}].{layer_key} must be sha256:<64-hex>")
+                if endpoint_id not in absent_emitted_genesis and (
+                    not is_public or lid in present_public_layers.get(endpoint_id, set())
+                ):
+                    tie_item[layer_key] = lid
+        for rng_key, endpoint_id in (
+            ("from_time_range_ms", from_id),
+            ("to_time_range_ms", to_id),
+        ):
+            if raw_tie.get(rng_key) is not None:
+                rng = _require_time_range_ms(raw_tie[rng_key], f"ties[{index}].{rng_key}")
+                if not is_public or endpoint_id not in absent_emitted_genesis:
+                    tie_item[rng_key] = rng
+        if not is_public and isinstance(raw_tie.get("note"), str) and raw_tie["note"].strip():
             tie_item["note"] = raw_tie["note"].strip()[:2048]
         validated_ties.append(tie_item)
 
@@ -745,44 +1094,217 @@ def build_session_collection(
             )
         normalized_decisions.append(dec_copy)
 
+    validated_moves: list[dict[str, Any]] = []
+    if moves is not None:
+        if not isinstance(moves, list):
+            raise AuditumExportError("moves must be a list")
+        for index, raw_move in enumerate(moves):
+            if not isinstance(raw_move, dict):
+                raise AuditumExportError(f"moves[{index}] must be an object")
+            if raw_move.get("role") is not None:
+                role = raw_move["role"]
+                if not isinstance(role, str) or role not in MOVE_ROLES:
+                    raise AuditumExportError(f"moves[{index}].role is invalid: {role!r}")
+            elif isinstance(raw_move.get("stage"), str) and raw_move["stage"].strip():
+                mapped_role = _STAGE_TO_MOVE_ROLE.get(raw_move["stage"].strip().lower())
+                if mapped_role is None:
+                    raise AuditumExportError(
+                        f"moves[{index}].stage is invalid: {raw_move['stage']!r}"
+                    )
+                role = mapped_role
+            else:
+                raise AuditumExportError(f"moves[{index}] requires role")
+
+            ts = _require_utc_z(raw_move.get("timestamp"), f"moves[{index}].timestamp")
+
+            if raw_move.get("move_id") is not None:
+                raw_mid = raw_move["move_id"]
+                if not isinstance(raw_mid, str) or not raw_mid.strip():
+                    raise AuditumExportError(f"moves[{index}].move_id must be a non-empty string")
+                move_id = f"move-{index + 1:03d}" if is_public else raw_mid.strip()[:128]
+            else:
+                move_id = f"move-{index + 1:03d}"
+
+            target_gid: str | None = None
+            if raw_move.get("genesis_id") is not None:
+                raw_mgid = raw_move["genesis_id"]
+                if not isinstance(raw_mgid, str) or not _SHA256_REF_RE.fullmatch(raw_mgid):
+                    raise AuditumExportError(f"moves[{index}].genesis_id must be sha256:<64-hex>")
+                target_gid = genesis_remap.get(raw_mgid, raw_mgid)
+            elif (
+                isinstance(raw_move.get("akousma_id"), str)
+                and raw_move["akousma_id"].strip() in akousma_to_genesis
+            ):
+                target_gid = akousma_to_genesis[raw_move["akousma_id"].strip()]
+
+            move_item: dict[str, Any] = {
+                "move_id": move_id,
+                "role": role,
+                "timestamp": collection_created_at
+                if is_public and target_gid in absent_emitted_genesis
+                else ts,
+            }
+            if target_gid is not None:
+                move_item["genesis_id"] = target_gid
+
+            if raw_move.get("layer_id") is not None:
+                raw_mlid = raw_move["layer_id"]
+                if not isinstance(raw_mlid, str) or not _SHA256_REF_RE.fullmatch(raw_mlid):
+                    raise AuditumExportError(f"moves[{index}].layer_id must be sha256:<64-hex>")
+                if target_gid not in absent_emitted_genesis and (
+                    not is_public
+                    or (
+                        target_gid is not None
+                        and raw_mlid in present_public_layers.get(target_gid, set())
+                    )
+                ):
+                    move_item["layer_id"] = raw_mlid
+
+            if raw_move.get("decision_outcome") is not None:
+                raw_out = raw_move["decision_outcome"]
+                if not isinstance(raw_out, str) or not raw_out.strip():
+                    raise AuditumExportError(
+                        f"moves[{index}].decision_outcome must be a non-empty string"
+                    )
+                cleaned_out = raw_out.strip()
+                if not is_public:
+                    move_item["decision_outcome"] = cleaned_out[:128]
+                elif cleaned_out.lower() in _PUBLIC_SAFE_DECISION_OUTCOMES:
+                    move_item["decision_outcome"] = cleaned_out.lower()
+
+            if raw_move.get("summary") is not None:
+                raw_sum = raw_move["summary"]
+                if not isinstance(raw_sum, str):
+                    raise AuditumExportError(f"moves[{index}].summary must be a string")
+                if raw_sum.strip():
+                    if not is_public:
+                        move_item["summary"] = raw_sum.strip()[:2048]
+                    elif (
+                        "summary" in effective_disclosed
+                        and target_gid is not None
+                        and target_gid not in absent_emitted_genesis
+                        and role not in ("decision", "reasoning")
+                    ):
+                        move_item["summary"] = raw_sum.strip()[:2048]
+
+            validated_moves.append(move_item)
+    else:
+        combined_moves: list[tuple[str, int, dict[str, Any], str | None]] = [
+            (ts, seq, item, None) for ts, seq, item in derived_encounter_moves
+        ]
+        base_seq = len(derived_encounter_moves)
+        for index, raw_dec in enumerate(normalized_decisions):
+            target_gid = None
+            if raw_dec.get("genesis_id") is not None:
+                raw_dgid = raw_dec["genesis_id"]
+                if not isinstance(raw_dgid, str) or not _SHA256_REF_RE.fullmatch(raw_dgid):
+                    raise AuditumExportError(
+                        f"decision_records[{index}].genesis_id must be sha256:<64-hex>"
+                    )
+                target_gid = genesis_remap.get(raw_dgid, raw_dgid)
+            else:
+                outcome_obj = raw_dec.get("outcome")
+                rec_ref = (
+                    outcome_obj.get("record")
+                    if isinstance(outcome_obj, dict) and isinstance(outcome_obj.get("record"), str)
+                    else raw_dec.get("record_id")
+                )
+                if isinstance(rec_ref, str) and rec_ref.strip() in akousma_to_genesis:
+                    target_gid = akousma_to_genesis[rec_ref.strip()]
+
+            raw_ts = raw_dec.get("timestamp") or raw_dec.get("at") or raw_dec.get("created_at")
+            if raw_ts is not None:
+                dec_ts = _require_utc_z(raw_ts, f"decision_records[{index}].timestamp")
+            else:
+                dec_ts = collection_created_at
+            if is_public and target_gid in absent_emitted_genesis:
+                dec_ts = collection_created_at
+
+            dec_move: dict[str, Any] = {
+                "role": "decision",
+                "timestamp": dec_ts,
+            }
+            if target_gid is not None:
+                dec_move["genesis_id"] = target_gid
+            outcome_token = _decision_outcome_from_record(raw_dec, public=is_public)
+            if outcome_token is not None:
+                dec_move["decision_outcome"] = outcome_token
+            if not is_public:
+                reason_text = raw_dec.get("reasoning") or raw_dec.get("summary")
+                if isinstance(reason_text, str) and reason_text.strip():
+                    dec_move["summary"] = reason_text.strip()[:2048]
+            explicit_mid = (
+                raw_dec["id"].strip()[:128]
+                if not is_public and isinstance(raw_dec.get("id"), str) and raw_dec["id"].strip()
+                else None
+            )
+            combined_moves.append((dec_ts, base_seq + index, dec_move, explicit_mid))
+
+        combined_moves.sort(key=lambda entry: (_parse_utc(entry[0]), entry[1]))
+        for seq, (_, _, item, explicit_mid) in enumerate(combined_moves, start=1):
+            move_item = {"move_id": explicit_mid or f"move-{seq:03d}", **item}
+            validated_moves.append(move_item)
+
     profiles = [KHIPU_PROFILE_ID]
     if has_sfl_logical:
         profiles.append(AUDITUM_AKOUSMA_PROFILE_ID)
 
+    khipu_ext: dict[str, Any]
+    if is_public:
+        khipu_ext = {
+            "audience": "public",
+            "disclosed_fields": sorted(effective_disclosed),
+            "decision_contract": DECISION_RECORD_CONTRACT,
+            "decision_count": len(normalized_decisions),
+        }
+    else:
+        khipu_ext = {
+            "session_id": clean_session_id,
+            "decision_contract": DECISION_RECORD_CONTRACT,
+            "decision_records": normalized_decisions,
+        }
+
     collection: dict[str, Any] = {
         "schema": COLLECTION_SCHEMA,
-        "collection_id": f"khipu:session:{session_id.strip()}"[:256],
+        "collection_id": f"khipu:session:{clean_session_id}"[:256],
+        "collection_kind": COLLECTION_KIND_SESSION_WEAVE,
+        "missing_member_policy": missing_member_policy,
         "title": (
             title.strip()
             if isinstance(title, str) and title.strip()
-            else f"Khipu session {session_id.strip()}"
+            else f"Khipu session {clean_session_id}"
         )[:512],
-        "created_at": _normalize_utc_z(created_at),
+        "created_at": collection_created_at,
         "profiles": profiles,
-        "logical_ids": [f"urn:sfl:khipu:session:{session_id.strip()}"],
+        "logical_ids": [f"urn:sfl:khipu:session:{clean_session_id}"],
         "members": members,
-        "ext": {
-            KHIPU_PROFILE_ID: {
-                "session_id": session_id.strip(),
-                "decision_contract": DECISION_RECORD_CONTRACT,
-                "decision_records": normalized_decisions,
-            }
-        },
+        "ext": {KHIPU_PROFILE_ID: khipu_ext},
     }
-    if isinstance(description, str) and description.strip():
+    if (
+        isinstance(description, str)
+        and description.strip()
+        and (not is_public or "summary" in effective_disclosed)
+    ):
         collection["description"] = description.strip()[:4096]
     if validated_ties:
         collection["ties"] = validated_ties
+    if validated_moves:
+        collection["moves"] = validated_moves
     return validate_collection(collection)
 
 
 __all__ = [
+    "ABSENT_MEMBER_STATUSES",
     "AUDIO_RELEASE_REFUSAL_ATTRIBUTION",
     "AuditumExportError",
+    "COLLECTION_KIND_SESSION_WEAVE",
     "COLLECTION_SCHEMA",
     "DECISION_RECORD_CONTRACT",
     "EXPORT_CONTRACT",
     "KHIPU_PROFILE_ID",
+    "MEMBER_STATUSES",
+    "MISSING_MEMBER_POLICIES",
+    "MOVE_ROLES",
     "RESEARCH_SAMPLE_ATTRIBUTION",
     "build_session_collection",
     "export_encounter_auditum",

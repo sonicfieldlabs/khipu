@@ -472,11 +472,17 @@ def test_build_session_collection_validates_against_collection_schema(tmp_path):
     )
 
     assert collection["schema"] == COLLECTION_SCHEMA
+    assert collection["collection_kind"] == "session_weave"
+    assert collection["missing_member_policy"] == "surface_absence"
     assert collection["created_at"] == "2026-12-28T06:30:00Z"
     assert len(collection["members"]) == 2
+    assert all(m["status"] == "present" for m in collection["members"])
     assert collection["members"][0]["start_utc"] == "2026-12-28T06:00:00Z"
+    assert [m["role"] for m in collection["moves"]] == ["listening", "listening", "decision"]
+    assert collection["moves"][2]["decision_outcome"] == "relisten_same"
     assert collection["ext"][KHIPU_PROFILE_ID]["decision_records"][0]["move"] == "relisten_same"
 
+    auditum.validate_collection(collection)
     bundled = ROOT / "src" / "khipu" / "collection.schema.json"
     jsonschema.Draft202012Validator(json.loads(bundled.read_bytes())).validate(collection)
     # Compare the shipped runtime schema to its canonical source when available.
@@ -846,19 +852,24 @@ def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
 
 
 def test_auditum_export_uses_only_public_auditum_apis():
-    source_path = ROOT / "src" / "khipu" / "auditum_export.py"
-    source = source_path.read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("auditum"):
-            for alias in node.names:
-                assert not alias.name.startswith("_"), f"Private auditum import: {alias.name}"
-        if isinstance(node, ast.Attribute):
-            assert node.attr != "__wrapped__", (
-                "Must not bypass auditum transactions via __wrapped__"
-            )
-            if isinstance(node.value, ast.Name) and node.value.id == "auditum":
-                assert not node.attr.startswith("_"), f"Private auditum attribute: {node.attr}"
+    for module_name in ("auditum_export.py", "auditum_collection.py", "auditum_station.py"):
+        source_path = ROOT / "src" / "khipu" / module_name
+        source = source_path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("auditum"):
+                for alias in node.names:
+                    assert not alias.name.startswith("_"), (
+                        f"Private auditum import in {module_name}: {alias.name}"
+                    )
+            if isinstance(node, ast.Attribute):
+                assert node.attr != "__wrapped__", (
+                    f"Must not bypass auditum transactions via __wrapped__ in {module_name}"
+                )
+                if isinstance(node.value, ast.Name) and node.value.id == "auditum":
+                    assert not node.attr.startswith("_"), (
+                        f"Private auditum attribute in {module_name}: {node.attr}"
+                    )
 
 
 def _release(station, record, wav_sha, audience="editorial", **extra):
@@ -1376,3 +1387,575 @@ def test_lineage_timestamp_must_match_the_review_and_export_receipt(tmp_path):
                     research_registry=[],
                     disclosure_review=_review(store, rid, attestations=[supplied]),
                 )
+
+
+def test_session_weave_honest_absence_and_fail_closed_policy():
+    g_present = "sha256:" + "1" * 64
+    h_present = "sha256:" + "a" * 64
+    g_withheld = "sha256:" + "9" * 64
+    h_withheld = "sha256:" + "e" * 64
+    g_forgotten = "sha256:" + "8" * 64
+
+    entries = [
+        {
+            "genesis_id": g_present,
+            "head_ids": [h_present],
+            "akousma_id": "akm_01PRESENT000000000000000",
+            "role": "field-window",
+            "start_utc": "2026-12-28T07:00:00Z",
+            "duration_ms": 12000,
+        },
+        {
+            "genesis_id": g_withheld,
+            "head_ids": [h_withheld],
+            "akousma_id": "akm_01WITHHELD_SECRET_ID0000",
+            "logical_ids": ["urn:sfl:akousma:akm_01WITHHELD_SECRET_ID0000"],
+            "relative_path": "encounters/withheld.auditum",
+            "resolver_uri": "https://example.org/encounters/withheld.auditum",
+            "status": "withheld",
+            "absence_reason": "Editorial disclosure withheld",
+            "role": "relisten",
+            "start_utc": "2026-12-28T07:00:15Z",
+        },
+        {
+            "genesis_id": g_forgotten,
+            "head_ids": ["sha256:" + "f" * 64],
+            "akousma_id": "akm_01FORGOTTEN_SECRET_ID000",
+            "status": "forgotten",
+            "absence_reason": "Participant withdrew consent",
+            "start_utc": "2026-12-28T07:00:30Z",
+        },
+        {
+            "status": "unavailable",
+            "start_utc": "2026-12-28T07:00:45Z",
+        },
+    ]
+
+    collection = build_session_collection(
+        "sess-absence-01",
+        created_at="2026-12-28T07:01:00Z",
+        encounter_entries=entries,
+        ties=[
+            {
+                "from_genesis_id": g_present,
+                "to_genesis_id": g_withheld,
+                "from_layer_id": h_present,
+                "to_layer_id": h_withheld,
+                "from_time_range_ms": [1000, 2500],
+                "relation_type": "followed_by",
+            }
+        ],
+    )
+    auditum.validate_collection(collection)
+    assert collection["collection_kind"] == "session_weave"
+    assert collection["missing_member_policy"] == "surface_absence"
+
+    m_present, m_withheld, m_forgotten, m_unavailable = collection["members"]
+    assert m_present["status"] == "present"
+    assert m_present["head_ids"] == [h_present]
+    assert "absence_reason" not in m_present
+
+    assert m_withheld["status"] == "withheld"
+    assert m_withheld["absence_reason"] == "Editorial disclosure withheld"
+    assert m_withheld["genesis_id"] != g_withheld  # withheld digest is shielded in editorial export
+    assert m_forgotten["status"] == "forgotten"
+    assert m_forgotten["absence_reason"] == "Participant withdrew consent"
+    assert m_unavailable["status"] == "unavailable"
+    assert m_unavailable["absence_reason"]
+
+    for absent in (m_withheld, m_forgotten, m_unavailable):
+        for forbidden_key in ("head_ids", "logical_ids", "relative_path", "resolver_uri"):
+            assert forbidden_key not in absent
+
+    # Ties referencing a shielded withheld member remap cleanly and drop absent layer digests.
+    tie = collection["ties"][0]
+    assert tie["from_genesis_id"] == g_present
+    assert tie["to_genesis_id"] == m_withheld["genesis_id"]
+    assert tie["from_layer_id"] == h_present
+    assert "to_layer_id" not in tie
+    assert tie["from_time_range_ms"] == [1000.0, 2500.0]
+
+    serialized = json.dumps(collection)
+    for leaked in (
+        g_withheld,
+        h_withheld,
+        "akm_01WITHHELD_SECRET_ID0000",
+        "akm_01FORGOTTEN_SECRET_ID000",
+        "encounters/withheld.auditum",
+        "https://example.org/encounters/withheld.auditum",
+    ):
+        assert leaked not in serialized
+
+    # fail_closed rejects any non-present member via auditum.validate_collection.
+    with pytest.raises(AuditumExportError):
+        build_session_collection(
+            "sess-absence-01",
+            created_at="2026-12-28T07:01:00Z",
+            encounter_entries=entries,
+            missing_member_policy="fail_closed",
+        )
+
+
+def test_session_weave_ordered_moves_and_semantic_rejections():
+    g1 = "sha256:" + "1" * 64
+    h1 = "sha256:" + "a" * 64
+    g2 = "sha256:" + "2" * 64
+    h2 = "sha256:" + "b" * 64
+    g_undeclared = "sha256:" + "7" * 64
+
+    # 1. Derived moves sort chronologically including fractional seconds (.5Z after Z)
+    derived = build_session_collection(
+        "sess-order-01",
+        created_at="2026-12-28T08:05:00Z",
+        encounter_entries=[
+            {
+                "genesis_id": g1,
+                "head_ids": [h1],
+                "akousma_id": "akm_01STEP1",
+                "role": "field-window",
+                "start_utc": "2026-12-28T08:00:00Z",
+            },
+            {
+                "genesis_id": g2,
+                "head_ids": [h2],
+                "akousma_id": "akm_01STEP2",
+                "role": "generation",
+                "start_utc": "2026-12-28T08:00:01Z",
+            },
+        ],
+        decision_records=[
+            {
+                "contract": "khipu/decision-record/v1",
+                "id": "dec_step_1",
+                "timestamp": "2026-12-28T08:00:00.5Z",
+                "move": "generate",
+                "outcome": {"record": "akm_01STEP2"},
+                "reasoning": "Contrastive sounding after quiet courtyard window",
+            }
+        ],
+    )
+    auditum.validate_collection(derived)
+    assert [(m["role"], m["timestamp"]) for m in derived["moves"]] == [
+        ("listening", "2026-12-28T08:00:00Z"),
+        ("decision", "2026-12-28T08:00:00.5Z"),
+        ("sounding", "2026-12-28T08:00:01Z"),
+    ]
+    assert derived["moves"][1]["move_id"] == "dec_step_1"
+    assert derived["moves"][1]["genesis_id"] == g2
+    assert derived["moves"][1]["decision_outcome"] == "generate"
+
+    # 2. Explicit moves cover all five v1.0-draft2 roles and stage aliases
+    explicit = build_session_collection(
+        "sess-explicit-moves",
+        created_at="2026-12-28T08:10:00Z",
+        encounter_entries=[
+            {"genesis_id": g1, "head_ids": [h1]},
+            {"genesis_id": g2, "head_ids": [h2]},
+        ],
+        moves=[
+            {
+                "move_id": "m-listen",
+                "role": "listening",
+                "timestamp": "2026-12-28T08:00:00Z",
+                "genesis_id": g1,
+                "layer_id": h1,
+                "summary": "Initial listening window",
+            },
+            {
+                "stage": "retrieval",
+                "timestamp": "2026-12-28T08:00:05Z",
+                "genesis_id": g1,
+                "summary": "Retrieved related courtyard archive",
+            },
+            {
+                "role": "decision",
+                "timestamp": "2026-12-28T08:00:10Z",
+                "genesis_id": g1,
+                "decision_outcome": "generate",
+            },
+            {
+                "stage": "generation",
+                "timestamp": "2026-12-28T08:00:20Z",
+                "genesis_id": g2,
+                "layer_id": h2,
+            },
+            {
+                "stage": "generation_review",
+                "timestamp": "2026-12-28T08:00:30Z",
+                "genesis_id": g2,
+                "decision_outcome": "approved",
+            },
+        ],
+    )
+    auditum.validate_collection(explicit)
+    assert [m["role"] for m in explicit["moves"]] == [
+        "listening",
+        "reasoning",
+        "decision",
+        "sounding",
+        "evaluation",
+    ]
+    assert explicit["moves"][0]["move_id"] == "m-listen"
+    assert explicit["moves"][1]["move_id"] == "move-002"
+
+    # 3. Semantic and schema rejections enforced via validate_collection
+    base_entries = [{"genesis_id": g1, "head_ids": [h1]}]
+    for kwargs in (
+        {"encounter_entries": [{"genesis_id": g1, "head_ids": [h1], "absence_reason": "bogus"}]},
+        {"encounter_entries": [{"genesis_id": g1, "status": "forgotten", "absence_reason": "   "}]},
+        {"encounter_entries": [{"genesis_id": g1, "status": "bogus", "head_ids": [h1]}]},
+        {
+            "encounter_entries": [
+                {"genesis_id": g1, "head_ids": [h1]},
+                {"genesis_id": g1, "status": "withheld"},
+            ]
+        },
+        {
+            "encounter_entries": base_entries,
+            "ties": [
+                {"from_genesis_id": g1, "to_genesis_id": g_undeclared, "relation_type": "follows"}
+            ],
+        },
+        {
+            "encounter_entries": base_entries,
+            "ties": [
+                {
+                    "from_genesis_id": g1,
+                    "to_genesis_id": g1,
+                    "relation_type": "echo",
+                    "from_time_range_ms": [2000, 1000],
+                }
+            ],
+        },
+        {
+            "encounter_entries": base_entries,
+            "moves": [
+                {
+                    "role": "listening",
+                    "timestamp": "2026-12-28T08:00:00Z",
+                    "genesis_id": g_undeclared,
+                }
+            ],
+        },
+        {
+            "encounter_entries": base_entries,
+            "moves": [{"role": "invalid_role", "timestamp": "2026-12-28T08:00:00Z"}],
+        },
+        {
+            "encounter_entries": base_entries,
+            "moves": [{"role": "listening", "timestamp": "2026-12-28T08:00:00"}],
+        },
+        {
+            "encounter_entries": base_entries,
+            "missing_member_policy": "unknown",
+        },
+    ):
+        with pytest.raises(AuditumExportError):
+            build_session_collection("sess-bad", created_at="2026-12-28T08:00:00Z", **kwargs)
+
+
+def test_session_weave_public_summary_only_zero_leak():
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+    l_internal = "sha256:" + "c" * 64
+    g_secret = "sha256:" + "9" * 64
+    h_secret = "sha256:" + "d" * 64
+
+    entries = [
+        {
+            "genesis_id": g_pub,
+            "head_ids": [h_pub],
+            "akousma_id": "akm_01PUBLIC0000000000000000",
+            "logical_ids": [
+                "urn:sfl:akousma:akm_01PUBLIC0000000000000000",
+                "urn:internal:asset:UNGRANTED-ASSET-ID",
+            ],
+            "role": "field-window",
+            "summary": "Rain on a tin roof",
+            "start_utc": "2026-12-28T09:00:00Z",
+            "duration_ms": 15000,
+        },
+        {
+            "genesis_id": g_secret,
+            "head_ids": [h_secret],
+            "akousma_id": "akm_01WITHHELD_PRIVATE_ID000",
+            "logical_ids": ["urn:sfl:akousma:akm_01WITHHELD_PRIVATE_ID000"],
+            "relative_path": "encounters/private-yard.auditum",
+            "status": "withheld",
+            "absence_reason": "Withheld UNGRANTED-ASSET-ID at private-yard",
+            "role": "private-yard-window",
+            "start_utc": "2026-12-28T09:00:20Z",
+            "duration_ms": 9999,
+        },
+    ]
+    decisions = [
+        {
+            "contract": "khipu/decision-record/v1",
+            "id": "dec_PRIVATE_DECISION_ID",
+            "timestamp": "2026-12-28T09:00:10Z",
+            "context": {
+                "digest": "sha256:" + "e" * 64,
+                "source_key": "folder:PRIVATE-FOLDER-KEY",
+            },
+            "offered": [
+                {
+                    "id": "near_0",
+                    "move": "switch_source",
+                    "label": "PRIVATE-AUDIO-FILENAME.wav",
+                }
+            ],
+            "chosen": "near_0",
+            "decider": {"kind": "router", "provider": "PRIVATE-PROVIDER"},
+            "reasoning": "PRIVATE-REASONING-TEXT about UNGRANTED-ASSET-ID",
+            "outcome": {
+                "record": "akm_01WITHHELD_PRIVATE_ID000",
+                "account_sha256": "f" * 64,
+            },
+        }
+    ]
+    ties = [
+        {
+            "from_genesis_id": g_pub,
+            "to_genesis_id": g_secret,
+            "from_layer_id": l_internal,
+            "to_layer_id": h_secret,
+            "from_time_range_ms": [0, 5000],
+            "to_time_range_ms": [0, 3000],
+            "relation_type": "follows",
+            "note": "PRIVATE-TIE-NOTE mentioning UNGRANTED-ASSET-ID",
+        }
+    ]
+
+    # 1. Derived moves in summary-only public export
+    public_col = build_session_collection(
+        "sess-public-01",
+        title="Public Courtyard Session",
+        description="Public summary of a courtyard weave.",
+        created_at="2026-12-28T09:05:00Z",
+        encounter_entries=entries,
+        decision_records=decisions,
+        ties=ties,
+        audience="public",
+        disclosed_fields=["summary"],
+    )
+    auditum.validate_collection(public_col)
+    assert public_col["collection_kind"] == "session_weave"
+    assert public_col["missing_member_policy"] == "surface_absence"
+    assert public_col["description"] == "Public summary of a courtyard weave."
+    assert public_col["members"][0]["logical_ids"] == [
+        "urn:sfl:akousma:akm_01PUBLIC0000000000000000"
+    ]
+    assert "duration_ms" not in public_col["members"][0]  # audio_metadata not granted
+    assert public_col["members"][1]["status"] == "withheld"
+    assert set(public_col["members"][1].keys()) == {"genesis_id", "status", "absence_reason"}
+    assert public_col["moves"][0]["summary"] == "Rain on a tin roof"
+    assert any(
+        m["role"] == "decision" and m.get("decision_outcome") == "switch_source"
+        for m in public_col["moves"]
+    )
+    assert "decision_records" not in public_col["ext"][KHIPU_PROFILE_ID]
+    assert public_col["ext"][KHIPU_PROFILE_ID]["decision_count"] == 1
+
+    # 2. Explicit moves in summary-only public export also scrub private/ungranted fields
+    public_explicit = build_session_collection(
+        "sess-public-01",
+        created_at="2026-12-28T09:05:00Z",
+        encounter_entries=entries,
+        decision_records=decisions,
+        ties=ties,
+        moves=[
+            {
+                "move_id": "dec_PRIVATE_MOVE_ID_1",
+                "role": "listening",
+                "timestamp": "2026-12-28T09:00:00Z",
+                "genesis_id": g_pub,
+                "layer_id": l_internal,
+                "summary": "Rain on a tin roof",
+                "private_note": "PRIVATE-EXTRA-FIELD",
+            },
+            {
+                "move_id": "dec_PRIVATE_MOVE_ID_2",
+                "role": "reasoning",
+                "timestamp": "2026-12-28T09:00:05Z",
+                "genesis_id": g_pub,
+                "summary": "PRIVATE-REASONING-SUMMARY",
+            },
+            {
+                "move_id": "dec_PRIVATE_MOVE_ID_3",
+                "role": "decision",
+                "timestamp": "2026-12-28T09:00:10Z",
+                "genesis_id": g_secret,
+                "layer_id": h_secret,
+                "decision_outcome": "PRIVATE-CANDIDATE-FILENAME.wav",
+                "summary": "PRIVATE-DECISION-SUMMARY",
+            },
+        ],
+        audience="public",
+        disclosed_fields=["summary"],
+    )
+    auditum.validate_collection(public_explicit)
+    assert [m["move_id"] for m in public_explicit["moves"]] == [
+        "move-001",
+        "move-002",
+        "move-003",
+    ]
+    assert public_explicit["moves"][0]["summary"] == "Rain on a tin roof"
+    assert "layer_id" not in public_explicit["moves"][0]
+    assert "summary" not in public_explicit["moves"][1]
+    assert "summary" not in public_explicit["moves"][2]
+    assert "decision_outcome" not in public_explicit["moves"][2]
+    assert "layer_id" not in public_explicit["moves"][2]
+
+    secrets = (
+        g_secret,
+        h_secret,
+        l_internal,
+        "UNGRANTED-ASSET-ID",
+        "akm_01WITHHELD_PRIVATE_ID000",
+        "private-yard",
+        "dec_PRIVATE_DECISION_ID",
+        "dec_PRIVATE_MOVE_ID",
+        "PRIVATE-FOLDER-KEY",
+        "PRIVATE-AUDIO-FILENAME.wav",
+        "PRIVATE-PROVIDER",
+        "PRIVATE-REASONING-TEXT",
+        "PRIVATE-REASONING-SUMMARY",
+        "PRIVATE-DECISION-SUMMARY",
+        "PRIVATE-CANDIDATE-FILENAME.wav",
+        "PRIVATE-EXTRA-FIELD",
+        "PRIVATE-TIE-NOTE",
+        "e" * 64,
+        "f" * 64,
+        "2026-12-28T09:00:20Z",
+        "9999",
+    )
+    for doc in (public_col, public_explicit):
+        dumped = json.dumps(doc)
+        for secret in secrets:
+            assert secret not in dumped, f"Leaked {secret!r} into public session_weave"
+
+    # 3. Default public call (no disclosed_fields) omits summary & description fail-closed
+    minimal_public = build_session_collection(
+        "sess-public-min",
+        description="Should not leak without summary grant",
+        created_at="2026-12-28T09:05:00Z",
+        encounter_entries=entries,
+        audience="public",
+    )
+    auditum.validate_collection(minimal_public)
+    assert "description" not in minimal_public
+    assert all("summary" not in m for m in minimal_public["moves"])
+
+    # 4. Ungranted projection field names fail closed in public mode
+    with pytest.raises(AuditumExportError, match="disclosed_fields"):
+        build_session_collection(
+            "sess-public-bad",
+            created_at="2026-12-28T09:05:00Z",
+            encounter_entries=entries,
+            audience="public",
+            disclosed_fields=["asset_id"],
+        )
+
+
+def test_draft2_model_native_embedding_export_and_review_boundary(tmp_path):
+    from akousmata_app import publication
+
+    space = {
+        "model": "laion/larger_clap_general",
+        "revision": "ada0c23a36c4e8582805bb38fec3905903f18b41",
+        "preprocessing_sha256": "45c177e763967b5846c3335cde454610919ebe36de26740800d7541502ca4058",
+        "dimensions": 4,
+        "pooling": "projected L2",
+        "metric": "cosine",
+    }
+    store = AkousmataStore(tmp_path / "akousmata")
+    record = new_akousma(
+        audio={"asset_id": "seg_embed_001"},
+        originating_app="oida",
+        source_type="recorded",
+        origin="live-input",
+        summary="Courtyard rain with float32 embedding",
+        tags=["rain"],
+        listening={
+            "clap": {
+                "summary": "Steady rain broadband noise",
+                "payload": {
+                    "listening_mode": "signal-inspection",
+                    "context_policy": "independent",
+                    "embedding": {"space": space, "vector": [0.5, 0.5, 0.5, 0.5]},
+                },
+            }
+        },
+    )
+    record["provenance"]["consent_status"] = "owned"
+    rid = store.put(record)
+    _grant(store, record)
+    publication.grant(store, rid, ["summary"])
+
+    local_out = tmp_path / "embed-local.auditum"
+    editorial_unapproved = tmp_path / "embed-editorial-stripped.auditum"
+    editorial_approved = tmp_path / "embed-editorial-approved.auditum"
+    pub_out = tmp_path / "embed-public.auditum"
+    with store:
+        local_res = export_encounter_auditum(
+            store,
+            rid,
+            output_path=local_out,
+            target_projection="full",
+            audience="local",
+            trusted_local=True,
+            disclosure_review=_local_review(store, rid),
+            research_registry=[],
+            include_audio=False,
+        )
+        assert local_res["verified"] is True
+        extracted = auditum.extract_embeddings(local_out)
+        assert len(extracted) == 1
+        assert extracted[0].space_id == auditum.embedding_space_id(space)
+        emb_sha = extracted[0].feature_ref["sha256"]
+
+        # Editorial redacted export without approved_feature strips unapproved float32 embeddings
+        ed_stripped = export_encounter_auditum(
+            store,
+            rid,
+            output_path=editorial_unapproved,
+            target_projection="redacted",
+            audience="editorial",
+            disclosure_review=_review(store, rid),
+            research_registry=[],
+            include_audio=False,
+        )
+        assert ed_stripped["verified"] is True
+        assert auditum.extract_embeddings(editorial_unapproved) == []
+
+        # Explicit approved_feature review retains the verified float32 embedding on editorial export
+        approved_review = {**_review(store, rid), "approved_feature": [emb_sha]}
+        ed_approved = export_encounter_auditum(
+            store,
+            rid,
+            output_path=editorial_approved,
+            target_projection="redacted",
+            audience="editorial",
+            disclosure_review=approved_review,
+            research_registry=[],
+            include_audio=False,
+        )
+        assert ed_approved["verified"] is True
+        ed_extracted = auditum.extract_embeddings(editorial_approved)
+        assert len(ed_extracted) == 1
+        assert ed_extracted[0].space_id == auditum.embedding_space_id(space)
+
+        # Public summary-only export contains zero float32 embedding features
+        pub_review = {**_review(store, rid, audience="public"), "fields": ["summary"]}
+        pub_res = export_encounter_auditum(
+            store,
+            rid,
+            output_path=pub_out,
+            target_projection="redacted",
+            audience="public",
+            disclosure_review=pub_review,
+            research_registry=[],
+            include_audio=False,
+        )
+        assert pub_res["verified"] is True
+        assert auditum.extract_embeddings(pub_out) == []

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import auditum
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from .auditum_policy import AuditumExportError, reject_local_uri
@@ -61,6 +62,7 @@ def validate_collection(collection):
     try:
         reject_local_uri(collection)  # JSON serialization also rejects nonfinite values.
         _VALIDATOR.validate(collection)
-    except (ValueError, TypeError, ValidationError) as exc:
+        auditum.validate_collection(collection)
+    except (ValueError, TypeError, ValidationError, auditum.AuditumError) as exc:
         raise AuditumExportError("Invalid Auditum collection") from exc
     return collection

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:auditum-record:schema:v1:collection",
-  "title": "Auditum Record Composable Collection (auditum.collection/1 — Draft)",
-  "description": "Draft Tier 2 schema composing multiple bounded Auditum Record encounters into a timeline, session weave, or campaign corpus without collapsing them into one monolithic archive.",
+  "title": "Auditum Record Composable Collection (auditum.collection/1)",
+  "description": "Tier 2 schema composing multiple bounded Auditum Record encounters into a corpus, curated constellation, multi-role session weave, or time-based listening score with coded silence.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,6 +20,22 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 256
+    },
+    "collection_kind": {
+      "type": "string",
+      "enum": [
+        "corpus",
+        "constellation",
+        "session_weave",
+        "listening_score"
+      ]
+    },
+    "missing_member_policy": {
+      "type": "string",
+      "enum": [
+        "surface_absence",
+        "fail_closed"
+      ]
     },
     "title": {
       "type": "string",
@@ -56,12 +72,25 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "genesis_id",
-          "head_ids"
+          "genesis_id"
         ],
         "properties": {
           "genesis_id": {
             "$ref": "#/$defs/sha256Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "present",
+              "forgotten",
+              "withheld",
+              "unavailable"
+            ]
+          },
+          "absence_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
           },
           "head_ids": {
             "type": "array",
@@ -106,7 +135,35 @@
             "pattern": "^(?![A-Za-z]:)(?!(?:[\\s\\S]*/)?\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
             "maxLength": 1024
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "forgotten",
+                    "withheld",
+                    "unavailable"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "absence_reason"
+              ]
+            },
+            "else": {
+              "required": [
+                "head_ids"
+              ]
+            }
+          }
+        ]
       }
     },
     "ties": {
@@ -126,6 +183,30 @@
           "to_genesis_id": {
             "$ref": "#/$defs/sha256Ref"
           },
+          "from_layer_id": {
+            "$ref": "#/$defs/sha256Ref"
+          },
+          "to_layer_id": {
+            "$ref": "#/$defs/sha256Ref"
+          },
+          "from_time_range_ms": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "to_time_range_ms": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
           "relation_type": {
             "type": "string",
             "minLength": 1,
@@ -134,6 +215,211 @@
           "note": {
             "type": "string",
             "maxLength": 2048
+          }
+        }
+      }
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "timestamp"
+        ],
+        "properties": {
+          "move_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "listening",
+              "reasoning",
+              "sounding",
+              "decision",
+              "evaluation"
+            ]
+          },
+          "timestamp": {
+            "$ref": "#/$defs/rfc3339"
+          },
+          "genesis_id": {
+            "$ref": "#/$defs/sha256Ref"
+          },
+          "layer_id": {
+            "$ref": "#/$defs/sha256Ref"
+          },
+          "decision_outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        }
+      }
+    },
+    "score_tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_id",
+          "kind",
+          "cues"
+        ],
+        "properties": {
+          "track_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sound",
+              "listening",
+              "text",
+              "coded_silence"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "mute": {
+            "type": "boolean"
+          },
+          "solo": {
+            "type": "boolean"
+          },
+          "gain_db": {
+            "type": "number",
+            "minimum": -96,
+            "maximum": 24
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "cues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cue_id",
+                "start_ms",
+                "end_ms"
+              ],
+              "properties": {
+                "cue_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "start_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "end_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "member_genesis_id": {
+                  "$ref": "#/$defs/sha256Ref"
+                },
+                "layer_id": {
+                  "$ref": "#/$defs/sha256Ref"
+                },
+                "media_id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+                },
+                "source_start_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "source_end_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "fade_in_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "fade_out_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "overrides_sound": {
+                  "type": "boolean"
+                },
+                "absence_reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "automation": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "parameter",
+                      "points"
+                    ],
+                    "properties": {
+                      "parameter": {
+                        "type": "string",
+                        "enum": [
+                          "gain_db",
+                          "pan"
+                        ]
+                      },
+                      "points": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "at_ms",
+                            "value"
+                          ],
+                          "properties": {
+                            "at_ms": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "value": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "dependentRequired": {
+                "source_end_ms": [
+                  "source_start_ms"
+                ]
+              }
+            }
           }
         }
       }
