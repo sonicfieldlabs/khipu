@@ -2155,7 +2155,10 @@ def test_session_weave_rejects_contradictory_raw_absent_members_before_projectio
                     "sess-conflict",
                     created_at="2026-12-28T10:00:00Z",
                     audience=audience,
-                    encounter_entries=[{"genesis_id": g_pub, "head_ids": [h_pub]}, *conflicting_pair],
+                    encounter_entries=[
+                        {"genesis_id": g_pub, "head_ids": [h_pub]},
+                        *conflicting_pair,
+                    ],
                 )
 
     # Consistent duplicate visits with identical status and absence_reason remain valid and share one placeholder

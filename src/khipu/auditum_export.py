@@ -925,9 +925,7 @@ def _text_references_protected(
             akm_low = akm.lower()
             if akm_low.startswith("akm_") and akm_low in lower:
                 return True
-            if re.search(
-                rf"(?<![A-Za-z0-9_-]){re.escape(akm)}(?![A-Za-z0-9_-])", candidate, re.I
-            ):
+            if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(akm)}(?![A-Za-z0-9_-])", candidate, re.I):
                 return True
     return False
 
@@ -1057,7 +1055,9 @@ def build_session_collection(
             raise AuditumExportError(f"encounter_entries[{index}].status is invalid: {status!r}")
 
         raw_akm_val = raw.get("akousma_id")
-        if raw_akm_val is not None and (not isinstance(raw_akm_val, str) or not raw_akm_val.strip()):
+        if raw_akm_val is not None and (
+            not isinstance(raw_akm_val, str) or not raw_akm_val.strip()
+        ):
             raise AuditumExportError(f"encounter_entries[{index}].akousma_id must be non-empty")
         raw_akousma_id = raw_akm_val.strip() if isinstance(raw_akm_val, str) else None
 
@@ -1097,7 +1097,10 @@ def build_session_collection(
             raw_member_state[raw_gid] = state
         if raw_akousma_id is not None:
             akm_state = (status, raw_gid, clean_reason)
-            if raw_akousma_id in raw_akousma_state and raw_akousma_state[raw_akousma_id] != akm_state:
+            if (
+                raw_akousma_id in raw_akousma_state
+                and raw_akousma_state[raw_akousma_id] != akm_state
+            ):
                 raise AuditumExportError(
                     "Conflicting encounter identity, status, or absence_reason for akousma_id"
                 )
@@ -1352,7 +1355,9 @@ def build_session_collection(
             raw_logical_ids.append(lid.strip())
         if is_public:
             # Public logical_ids derive strictly from each present member's own akousma_id.
-            logical_ids = [f"urn:sfl:akousma:{raw_akousma_id}"] if raw_akousma_id is not None else []
+            logical_ids = (
+                [f"urn:sfl:akousma:{raw_akousma_id}"] if raw_akousma_id is not None else []
+            )
         else:
             logical_ids = list(raw_logical_ids)
             if raw_akousma_id is not None:
@@ -1527,9 +1532,7 @@ def build_session_collection(
 
     declared_member_gids = {member["genesis_id"] for member in members}
     normalized_decisions: list[dict[str, Any]] = []
-    validated_decisions: list[
-        tuple[dict[str, Any], str | None, str, tuple[datetime, int]]
-    ] = []
+    validated_decisions: list[tuple[dict[str, Any], str | None, str, tuple[datetime, int]]] = []
     for index, raw_dec in enumerate(decision_records or []):
         if not isinstance(raw_dec, dict):
             raise AuditumExportError(f"decision_records[{index}] must be an object")
@@ -1596,9 +1599,7 @@ def build_session_collection(
                 f"decision_records[{index}] has conflicting genesis_id and record reference"
             )
         dec_target_gid = (
-            dec_gid_from_genesis
-            if dec_gid_from_genesis is not None
-            else dec_gid_from_akousma
+            dec_gid_from_genesis if dec_gid_from_genesis is not None else dec_gid_from_akousma
         )
 
         raw_ts = dec_copy.get("timestamp") or dec_copy.get("at") or dec_copy.get("created_at")
