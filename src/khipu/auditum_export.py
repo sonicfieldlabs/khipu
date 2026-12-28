@@ -769,17 +769,21 @@ def _require_time_range_ms(value: Any, field: str) -> list[float]:
 
 
 def _opaque_absent_genesis(session_id: str, index: int, status: str) -> str:
-    digest_hex = hashlib.sha256(
-        f"khipu:absent:{session_id}:{index}:{status}".encode()
-    ).hexdigest()
-    return f"sha256:{digest_hex}"
+    preimage = json.dumps(
+        ["khipu-absent-v1", "index", session_id, index, status],
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    return f"sha256:{hashlib.sha256(preimage).hexdigest()}"
 
 
 def _opaque_absent_genesis_for_akousma(session_id: str, akousma_id: str, status: str) -> str:
-    digest_hex = hashlib.sha256(
-        f"khipu:absent-akm:{session_id}:{akousma_id}:{status}".encode()
-    ).hexdigest()
-    return f"sha256:{digest_hex}"
+    preimage = json.dumps(
+        ["khipu-absent-v1", "akousma", session_id, akousma_id, status],
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    return f"sha256:{hashlib.sha256(preimage).hexdigest()}"
 
 
 def _normalize_relative_path(path: str) -> str:
@@ -1036,6 +1040,7 @@ def build_session_collection(
     # absent/withheld identities before any remapping or public projection.
     raw_member_state: dict[str, tuple[str, str | None]] = {}
     raw_akousma_state: dict[str, tuple[str, str | None, str | None]] = {}
+    raw_gid_to_akousma: dict[str, str] = {}
     protected_digests_hex: set[str] = set()
     protected_refs: set[str] = set()
     protected_akousma_ids: set[str] = set()
@@ -1097,6 +1102,10 @@ def build_session_collection(
                     "Conflicting encounter identity, status, or absence_reason for akousma_id"
                 )
             raw_akousma_state[raw_akousma_id] = akm_state
+        if raw_gid is not None and raw_akousma_id is not None:
+            if raw_gid in raw_gid_to_akousma and raw_gid_to_akousma[raw_gid] != raw_akousma_id:
+                raise AuditumExportError("Conflicting akousma_id for the same encounter genesis_id")
+            raw_gid_to_akousma[raw_gid] = raw_akousma_id
 
         shield_identity = status in ABSENT_MEMBER_STATUSES and (
             is_public or (status == "withheld" and audience != "local") or raw_gid is None
@@ -1559,17 +1568,38 @@ def build_session_collection(
                 if not is_public:
                     explicit_mid = raw_mid.strip()[:128]
 
-            target_gid: str | None = None
+            gid_from_genesis: str | None = None
             if raw_move.get("genesis_id") is not None:
                 raw_mgid = raw_move["genesis_id"]
                 if not isinstance(raw_mgid, str) or not _SHA256_REF_RE.fullmatch(raw_mgid):
                     raise AuditumExportError(f"moves[{index}].genesis_id must be sha256:<64-hex>")
-                target_gid = genesis_remap.get(raw_mgid, raw_mgid)
-            elif (
-                isinstance(raw_move.get("akousma_id"), str)
-                and raw_move["akousma_id"].strip() in akousma_to_genesis
+                gid_from_genesis = genesis_remap.get(raw_mgid, raw_mgid)
+
+            gid_from_akousma: str | None = None
+            if raw_move.get("akousma_id") is not None:
+                raw_makm = raw_move["akousma_id"]
+                if not isinstance(raw_makm, str) or not raw_makm.strip():
+                    raise AuditumExportError(
+                        f"moves[{index}].akousma_id must be a non-empty string"
+                    )
+                clean_makm = raw_makm.strip()
+                gid_from_akousma = akousma_to_genesis.get(clean_makm)
+                if gid_from_akousma is None:
+                    raise AuditumExportError(
+                        f"moves[{index}].akousma_id does not match a declared encounter"
+                    )
+
+            if (
+                gid_from_genesis is not None
+                and gid_from_akousma is not None
+                and gid_from_genesis != gid_from_akousma
             ):
-                target_gid = akousma_to_genesis[raw_move["akousma_id"].strip()]
+                raise AuditumExportError(
+                    f"moves[{index}] has conflicting genesis_id and akousma_id"
+                )
+            target_gid: str | None = (
+                gid_from_genesis if gid_from_genesis is not None else gid_from_akousma
+            )
 
             if is_public and target_gid in absent_emitted_genesis:
                 emitted_ts = collection_created_at
@@ -1635,23 +1665,55 @@ def build_session_collection(
         )
         base_seq = len(derived_encounter_moves)
         for index, raw_dec in enumerate(normalized_decisions):
-            target_gid = None
+            dec_gid_from_genesis: str | None = None
             if raw_dec.get("genesis_id") is not None:
                 raw_dgid = raw_dec["genesis_id"]
                 if not isinstance(raw_dgid, str) or not _SHA256_REF_RE.fullmatch(raw_dgid):
                     raise AuditumExportError(
                         f"decision_records[{index}].genesis_id must be sha256:<64-hex>"
                     )
-                target_gid = genesis_remap.get(raw_dgid, raw_dgid)
-            else:
-                outcome_obj = raw_dec.get("outcome")
-                rec_ref = (
-                    outcome_obj.get("record")
-                    if isinstance(outcome_obj, dict) and isinstance(outcome_obj.get("record"), str)
-                    else raw_dec.get("record_id")
+                dec_gid_from_genesis = genesis_remap.get(raw_dgid, raw_dgid)
+
+            outcome_obj = raw_dec.get("outcome")
+            rec_refs: list[str] = []
+            if (
+                isinstance(outcome_obj, dict)
+                and isinstance(outcome_obj.get("record"), str)
+                and outcome_obj["record"].strip()
+            ):
+                rec_refs.append(outcome_obj["record"].strip())
+            if isinstance(raw_dec.get("record_id"), str) and raw_dec["record_id"].strip():
+                rec_refs.append(raw_dec["record_id"].strip())
+            if isinstance(raw_dec.get("akousma_id"), str) and raw_dec["akousma_id"].strip():
+                rec_refs.append(raw_dec["akousma_id"].strip())
+
+            dec_gid_from_akousma: str | None = None
+            for rec_ref in rec_refs:
+                mapped = akousma_to_genesis.get(rec_ref)
+                if mapped is not None:
+                    if dec_gid_from_akousma is not None and dec_gid_from_akousma != mapped:
+                        raise AuditumExportError(
+                            f"decision_records[{index}] references conflicting encounters"
+                        )
+                    dec_gid_from_akousma = mapped
+                elif rec_ref in protected_akousma_ids:
+                    raise AuditumExportError(
+                        f"decision_records[{index}] references conflicting protected encounter"
+                    )
+
+            if (
+                dec_gid_from_genesis is not None
+                and dec_gid_from_akousma is not None
+                and dec_gid_from_genesis != dec_gid_from_akousma
+            ):
+                raise AuditumExportError(
+                    f"decision_records[{index}] has conflicting genesis_id and record reference"
                 )
-                if isinstance(rec_ref, str) and rec_ref.strip() in akousma_to_genesis:
-                    target_gid = akousma_to_genesis[rec_ref.strip()]
+            target_gid = (
+                dec_gid_from_genesis
+                if dec_gid_from_genesis is not None
+                else dec_gid_from_akousma
+            )
 
             raw_ts = raw_dec.get("timestamp") or raw_dec.get("at") or raw_dec.get("created_at")
             if raw_ts is not None:

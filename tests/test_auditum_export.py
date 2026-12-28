@@ -2443,3 +2443,160 @@ def test_session_weave_deduplicates_identical_absent_entries_by_akousma_id_witho
                     bad_second,
                 ],
             )
+
+
+def test_session_weave_unambiguous_absent_placeholders_and_contradictory_move_rejection():
+    g_pub = "sha256:" + "1" * 64
+    h_pub = "sha256:" + "a" * 64
+    g_pub_2 = "sha256:" + "2" * 64
+    h_pub_2 = "sha256:" + "b" * 64
+    g_withheld = "sha256:" + "9" * 64
+    akm_pub = "akm_01PUB_MOVE000000000000"
+    akm_pub_2 = "akm_01PUB_MOVE200000000000"
+    akm_withheld = "akm_01WITHHELD_MOVE0000000"
+    akm_forgotten = "akm_01FORGOTTEN_MOVE000000"
+
+    # 1. Distinct (session_id, akousma_id) pairs with colons must NEVER produce identical placeholders
+    col_a = build_session_collection(
+        "a:b",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[{"akousma_id": "c", "status": "withheld"}],
+    )
+    col_b = build_session_collection(
+        "a",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[{"akousma_id": "b:c", "status": "withheld"}],
+    )
+    auditum.validate_collection(col_a)
+    auditum.validate_collection(col_b)
+    assert col_a["members"][0]["genesis_id"] != col_b["members"][0]["genesis_id"]
+
+    # Index-based placeholder with colon-bearing session_id also cannot collide with akousma placeholder
+    col_idx = build_session_collection(
+        "sess",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[{"status": "withheld"}],
+    )
+    col_akm_zero = build_session_collection(
+        "sess",
+        created_at="2026-12-28T12:00:00Z",
+        audience="public",
+        encounter_entries=[{"akousma_id": "0", "status": "withheld"}],
+    )
+    assert col_idx["members"][0]["genesis_id"] != col_akm_zero["members"][0]["genesis_id"]
+
+    # 2. Contradictory move pairing present genesis_id with absent/withheld/forgotten/other akousma_id fails closed
+    entries = [
+        {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": akm_pub},
+        {"genesis_id": g_pub_2, "head_ids": [h_pub_2], "akousma_id": akm_pub_2},
+        {"genesis_id": g_withheld, "status": "withheld", "akousma_id": akm_withheld},
+        {"status": "forgotten", "akousma_id": akm_forgotten},
+    ]
+    for bad_move in (
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_pub,
+            "akousma_id": akm_withheld,
+            "summary": "MUST-NOT-SURVIVE-ON-CONTRADICTORY-MOVE",
+        },
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_pub,
+            "akousma_id": akm_forgotten,
+            "summary": "MUST-NOT-SURVIVE-ON-CONTRADICTORY-MOVE",
+        },
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_withheld,
+            "akousma_id": akm_pub,
+            "summary": "MUST-NOT-SURVIVE-ON-CONTRADICTORY-MOVE",
+        },
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_pub,
+            "akousma_id": akm_pub_2,
+            "summary": "Conflicting present member pair",
+        },
+        {
+            "role": "listening",
+            "timestamp": "2026-12-28T12:00:00Z",
+            "genesis_id": g_pub,
+            "akousma_id": "akm_01UNDECLARED000000000",
+            "summary": "Undeclared akousma_id on present move",
+        },
+    ):
+        for audience in ("public", "editorial"):
+            with pytest.raises(AuditumExportError, match="conflicting|does not match"):
+                build_session_collection(
+                    "sess-contradictory-move",
+                    created_at="2026-12-28T12:05:00Z",
+                    audience=audience,
+                    disclosed_fields=["summary"],
+                    encounter_entries=entries,
+                    moves=[bad_move],
+                )
+
+    # Consistent move specifying BOTH matching genesis_id and akousma_id succeeds (and suppresses summary if absent)
+    ok = build_session_collection(
+        "sess-consistent-move",
+        created_at="2026-12-28T12:05:00Z",
+        audience="public",
+        disclosed_fields=["summary"],
+        encounter_entries=entries,
+        moves=[
+            {
+                "role": "listening",
+                "timestamp": "2026-12-28T12:00:00Z",
+                "genesis_id": g_pub,
+                "akousma_id": akm_pub,
+                "summary": "Valid present summary",
+            },
+            {
+                "role": "listening",
+                "timestamp": "2026-12-28T12:00:05Z",
+                "genesis_id": g_withheld,
+                "akousma_id": akm_withheld,
+                "summary": "PRIVATE-WITHHELD-MOVE-SUMMARY",
+            },
+        ],
+    )
+    auditum.validate_collection(ok)
+    assert ok["moves"][0]["summary"] == "Valid present summary"
+    assert "summary" not in ok["moves"][1]
+    assert "PRIVATE-WITHHELD-MOVE-SUMMARY" not in json.dumps(ok)
+
+    # Contradictory decision_record pairing present genesis_id with withheld record also fails closed
+    with pytest.raises(AuditumExportError, match="conflicting"):
+        build_session_collection(
+            "sess-contradictory-decision",
+            created_at="2026-12-28T12:05:00Z",
+            audience="public",
+            encounter_entries=entries,
+            decision_records=[
+                {
+                    "contract": "khipu/decision-record/v1",
+                    "move": "continue",
+                    "genesis_id": g_pub,
+                    "outcome": {"record": akm_withheld},
+                }
+            ],
+        )
+
+    # Conflicting akousma_ids on the same encounter genesis_id also fails closed
+    with pytest.raises(AuditumExportError, match="Conflicting"):
+        build_session_collection(
+            "sess-conflicting-gid-akm",
+            created_at="2026-12-28T12:05:00Z",
+            audience="public",
+            encounter_entries=[
+                {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": akm_pub},
+                {"genesis_id": g_pub, "head_ids": [h_pub], "akousma_id": akm_pub_2},
+            ],
+        )
