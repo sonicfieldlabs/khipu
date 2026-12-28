@@ -2,15 +2,15 @@
 
 Bridges Khipu's workspace authorizations and post-hoc receipts into vendor-agnostic
 ``auditum/1`` containers without altering canonical owner records (Rule 7) or
-existing ``telar/station-package/v1`` / ``telar/station-publication/v1`` formats:
+existing station package / station publication formats:
 
-- Maps verified ``AudioRelease`` (`centaur/audio-release/v2`) records into Core
+- Maps verified ``AudioRelease`` records into Core
   ``governance`` ``media_release`` layers; non-local exports without a valid
   matching release refuse embedded audio fail-closed.
 - Marks ``research_sample`` audio unconditionally as ``ephemeral_local``
   (``absence_kind="not_retained"``) so temporary radio research audio is never
   packed into a portable archive even if an audio release exists.
-- Appends post-hoc ``centaur/lineage-attestation/v1`` receipts as additive
+- Appends post-hoc ``LineageAttestation`` receipts as additive
   ``annotation`` layers carrying ``supersedes_owner_record: false`` while
   keeping the canonical encounter ``genesis_id`` unchanged.
 - Composes multi-encounter sessions and ``khipu/decision-record/v1`` moves into
@@ -35,7 +35,6 @@ from akousma.auditum_bridge import (
     AUDITUM_AKOUSMA_PROFILE_ID,
     akousma_to_auditum,
 )
-from auditum.dag import _sync_bundle_metadata
 
 from .audio_release import AUDIENCES, AudioRelease, AudioReleases
 from .audio_release import CONTRACT as AUDIO_RELEASE_CONTRACT
@@ -66,16 +65,24 @@ class AuditumExportError(ValueError):
     """Raised when an encounter or session cannot be validly exported as Auditum."""
 
 
-def _normalize_utc_z(value: str | None) -> str:
+def _parse_utc(value: str | None) -> datetime:
     if not isinstance(value, str) or not value.strip():
-        return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return datetime.now(UTC)
     parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
-    utc_dt = parsed.astimezone(UTC)
+    return parsed.astimezone(UTC)
+
+
+def _format_utc_z(dt: datetime) -> str:
+    utc_dt = dt.astimezone(UTC)
     if utc_dt.microsecond:
         return utc_dt.strftime("%Y-%m-%dT%H:%M:%S.%f").rstrip("0") + "Z"
     return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _normalize_utc_z(value: str | None) -> str:
+    return _format_utc_z(_parse_utc(value))
 
 
 def _clean_sha256_hex(value: Any) -> str | None:
@@ -167,15 +174,6 @@ def _check_release(
     return False, last_reason, None
 
 
-def _ensure_khipu_profile(work_dir: Path, manifest: dict[str, Any]) -> dict[str, Any]:
-    profiles = list(manifest.get("profiles") or [])
-    if KHIPU_PROFILE_ID not in profiles:
-        profiles.append(KHIPU_PROFILE_ID)
-        manifest["profiles"] = profiles
-        manifest = _sync_bundle_metadata(work_dir, manifest, include_markdown=False)
-    return manifest
-
-
 def export_encounter_auditum(
     store,
     akousma_id: str,
@@ -245,6 +243,7 @@ def export_encounter_auditum(
 
     matched_release: AudioRelease | None = None
     audio_refusal_reason: str | None = None
+    refusal_policy_authority: str | None = None
     effective_include_audio = False
     effective_media_status: str | None = None
     base_authority = authority.strip()
@@ -253,8 +252,9 @@ def export_encounter_auditum(
         effective_include_audio = False
         effective_media_status = "ephemeral_local"
         base_authority = RESEARCH_SAMPLE_ATTRIBUTION
+        refusal_policy_authority = RESEARCH_SAMPLE_ATTRIBUTION
         audio_refusal_reason = (
-            "research sample: local only, marked ephemeral_local and refused from packed audio"
+            "research sample is local only, marked ephemeral_local and refused from packed audio"
         )
     elif audio is not None:
         non_local = target_projection != "full" or audience != "local"
@@ -297,6 +297,7 @@ def export_encounter_auditum(
                 effective_include_audio = False
                 effective_media_status = "withheld"
                 base_authority = AUDIO_RELEASE_REFUSAL_ATTRIBUTION
+                refusal_policy_authority = AUDIO_RELEASE_REFUSAL_ATTRIBUTION
                 audio_refusal_reason = reason
             else:
                 # Full local owner export may carry local store bytes without a third-party release.
@@ -317,6 +318,7 @@ def export_encounter_auditum(
             store=store,
             output_path=work_dir,
             target_projection=initial_projection,
+            strip_audiences=["owner_local"] if target_projection == "thin" else None,
             include_audio=effective_include_audio,
             media_status=effective_media_status,
             authority=base_authority,
@@ -328,14 +330,12 @@ def export_encounter_auditum(
         manifest = json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))
         genesis_id = manifest["genesis_id"]
 
-        if matched_release is not None or matched_attestations:
-            manifest = _ensure_khipu_profile(work_dir, manifest)
-
         # 1. Attach decoupled Core governance media_release layer when audio was released & embedded
         embedded_entry = next(
             (m for m in manifest.get("media") or [] if m.get("status") == "embedded"),
             None,
         )
+        release_layer_id: str | None = None
         if matched_release is not None and embedded_entry is not None:
             rel_auth = matched_release.authorized_by.strip()[:512]
             media_release_item: dict[str, Any] = {
@@ -369,11 +369,35 @@ def export_encounter_auditum(
                 "media_releases": [media_release_item],
                 "ext": {KHIPU_PROFILE_ID: khipu_release_ext},
             }
-            _, manifest = auditum.append_layer(
+            release_layer_id, manifest = auditum.append_layer(
                 work_dir,
                 rel_layer,
                 parent_ids=sorted(manifest["head_ids"]),
                 created_at=_normalize_utc_z(matched_release.authorized_at),
+                include_markdown=True,
+            )
+        elif refusal_policy_authority is not None and audio_refusal_reason is not None:
+            khipu_refusal_ext: dict[str, Any] = {
+                "policy": refusal_policy_authority,
+                "media_status": effective_media_status,
+            }
+            if asset_id:
+                khipu_refusal_ext["asset_id"] = asset_id
+            refusal_layer: dict[str, Any] = {
+                "kind": "governance",
+                "subtype": "refusal",
+                "authority": refusal_policy_authority,
+                "absence_kind": "refused",
+                "attributed_to": refusal_policy_authority,
+                "reason": audio_refusal_reason[:2048],
+                "content_included": False,
+                "ext": {KHIPU_PROFILE_ID: khipu_refusal_ext},
+            }
+            _, manifest = auditum.append_layer(
+                work_dir,
+                refusal_layer,
+                parent_ids=sorted(manifest["head_ids"]),
+                created_at=_normalize_utc_z(None),
                 include_markdown=True,
             )
 
@@ -416,49 +440,53 @@ def export_encounter_auditum(
                 include_markdown=True,
             )
 
-        # 3. Apply redacted / absent projection receipt cleanly while preserving ancestor hashes
+        # 3. Apply redacted / absent projection through public auditum.project(),
+        #    stripping owner_local disclosures with transactional rollback safety and
+        #    fail-closed export authorization while preserving ancestor layer hashes
         if target_projection in ("redacted", "absent"):
-            stripped_disc_ids: list[str] = []
-            disc_dir = work_dir / "disclosures" / "sha256"
-            if disc_dir.is_dir():
-                for dfile in sorted(disc_dir.glob("*.json")):
-                    dobj = json.loads(dfile.read_text(encoding="utf-8"))
-                    if target_projection == "absent" or dobj.get("audience") == "owner_local":
-                        stripped_disc_ids.append(f"sha256:{dfile.stem}")
-                        dfile.unlink()
-                if not any(disc_dir.iterdir()):
-                    disc_dir.rmdir()
-                    if (work_dir / "disclosures").is_dir() and not any(
-                        (work_dir / "disclosures").iterdir()
-                    ):
-                        (work_dir / "disclosures").rmdir()
-
-            absences = [
+            projected_dir = Path(tmp_str) / "projected.auditum.d"
+            eval_dt = datetime.now(UTC)
+            if matched_release is not None and matched_release.authorized_at:
+                auth_dt = _parse_utc(matched_release.authorized_at)
+                if auth_dt > eval_dt:
+                    eval_dt = auth_dt
+            eval_time = _format_utc_z(eval_dt)
+            approved_features = sorted(
                 {
-                    "absence_kind": "unavailable",
-                    "subject": f"disclosure:{did}",
-                    "attributed_to": authority.strip()[:512],
+                    entry["sha256"]
+                    for entry in (manifest.get("entries") or {}).values()
+                    if isinstance(entry, dict)
+                    and entry.get("role") == "feature"
+                    and isinstance(entry.get("sha256"), str)
                 }
-                for did in sorted(stripped_disc_ids)
-            ]
-            manifest["projection"] = target_projection
-            manifest = _sync_bundle_metadata(work_dir, manifest, include_markdown=False)
-            receipt_layer: dict[str, Any] = {
-                "kind": "governance",
-                "subtype": "projection_receipt",
-                "authority": authority.strip()[:512],
-                "target_projection": target_projection,
-                "stripped_disclosure_ids": sorted(stripped_disc_ids),
-                "stripped_media_sha256": [],
-                "absences": absences,
-            }
-            _, manifest = auditum.append_layer.__wrapped__(
-                work_dir,
-                receipt_layer,
-                parent_ids=sorted(manifest["head_ids"]),
-                created_at=_normalize_utc_z(None),
-                include_markdown=True,
             )
+            reviewed_profiles = sorted(
+                set(manifest.get("profiles") or []) - {"auditum.core/1", "auditum.governance/1"}
+            )
+            export_context: dict[str, Any] = {
+                "destination_audience": audience,
+                "evaluation_time": eval_time,
+                "approved_receipts": [release_layer_id] if release_layer_id is not None else [],
+                "approved_feature": approved_features,
+                "reviewed_profiles": reviewed_profiles,
+                "public_fields_reviewed": True,
+            }
+            try:
+                _, manifest, _ = auditum.project(
+                    work_dir,
+                    projected_dir,
+                    target_projection=target_projection,
+                    authority=authority.strip()[:512],
+                    strip_audiences=["owner_local"],
+                    strip_media=(target_projection == "absent"),
+                    context=export_context,
+                    created_at=eval_time,
+                    include_markdown=True,
+                    overwrite=True,
+                )
+            except auditum.AuditumError as exc:
+                raise AuditumExportError(str(exc)) from exc
+            work_dir = projected_dir
 
         # 4. Verify unpacked bundle, pack deterministically, and re-verify packed archive
         pre_report = auditum.verify(work_dir, verify_signatures=False)

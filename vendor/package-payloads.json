@@ -338,7 +338,7 @@
         "akousma-0.12.0.dist-info/METADATA": "df5f80c9588f6f0c79950fad2f905692b53240e1d8ec5631065cfb50694e1031",
         "akousma-0.12.0.dist-info/WHEEL": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c",
         "akousma-0.12.0.dist-info/licenses/LICENSE": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
-        "akousma/__init__.py": "be78959d8ca4de08b2de7eab9e9026568f4309925d7fda5f2647c6da06974a67",
+        "akousma/__init__.py": "1a7e80400f38480c90455f0150d075e389217e0e270e5163409c7f833a2da9e7",
         "akousma/agent_sectors.py": "3d8f4f522337a070767733f1a4adfe66e169cf9035fce2d44a0273a3ce17ac00",
         "akousma/akousma-1.7.schema.json": "d3b90730e4909b49702b00e77c5f61c8ec4c812182f47d0b2967f8939301723e",
         "akousma/akousma-1.8.schema.json": "38313dfe80c39d9bb313d15a5ab7aed9aa9303ea9b5565e385b474820b05cec5",
@@ -347,7 +347,7 @@
         "akousma/analysis-evidence.schema.json": "5f5dd04b14738607430587e9d2e9ebe12437ea8a8f72bbb53a98574158cb6d1f",
         "akousma/auditum-akousma-profile.schema.json": "ada43bcbbbf022dad6d14b388f8efdbb81dc7467c7af4a40dcd6bef21802a778",
         "akousma/auditum-view.schema.json": "97251fc5c5e792ab5aadde5d7918404583fc980a3bd4c9215650ef86d61e4cca",
-        "akousma/auditum_bridge.py": "8ce4c9116983ed1f643e3bd146e96de6f502e705780f3c45c686d455e5198356",
+        "akousma/auditum_bridge.py": "7f12974216b889182ebf6bfcdd4b9dea12bb3796a8852ce38ea8403f4fd27eeb",
         "akousma/auditum_view.py": "d40fc23102c5284ee2c4239b7094d35ac3dd75abc23d6eb11cb3b55ac324df5e",
         "akousma/bundle-manifest.schema.json": "33243dc5f2667f5f1f57ac0b064dac897dc88ba566a7eac3b8a0a8a05b1ce6ad",
         "akousma/bundles.py": "1231e203e0b950deec3e7ed6367b11bb5820969cd2dbfac87daa5a4f64746d6f",
@@ -388,7 +388,7 @@
         "akousma/transposition_recipes.py": "6bcfae2e3ab989a0aa2b8d25683e0a702610bf955a8d86a4ee81bfad6a577f12"
       },
       "version": "0.12.0",
-      "wheel_sha256": "da3531e8e0a07ff838387b1ce382e41d6c981801ad6139d6c4e53e3a3c01e078"
+      "wheel_sha256": "848df088c3246de24b27984ecc97fb9a3d26ed806348b6f68b1c9372b7393c26"
     },
     {
       "distribution": "akousmata",

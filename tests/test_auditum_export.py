@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import io
 import json
 import struct
 import sys
 import wave
+import zipfile
 from pathlib import Path
 
 import auditum
@@ -20,6 +22,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from khipu.audio_release import CONTRACT as AUDIO_RELEASE_CONTRACT  # noqa: E402
 from khipu.audio_release import AudioReleases, record_release  # noqa: E402
 from khipu.auditum_export import (  # noqa: E402
     AUDIO_RELEASE_REFUSAL_ATTRIBUTION,
@@ -32,6 +35,7 @@ from khipu.auditum_export import (  # noqa: E402
     export_encounter_auditum,
 )
 from khipu.export_safety import digest  # noqa: E402
+from khipu.lineage_attestation import CONTRACT as LINEAGE_CONTRACT  # noqa: E402
 from khipu.lineage_attestation import attest_generated_descendant  # noqa: E402
 from khipu.server import create_app  # noqa: E402
 from khipu.station_settings import CONTRACT as SETTINGS_CONTRACT  # noqa: E402
@@ -166,7 +170,7 @@ def test_authorized_audio_release_exports_verified_aligned_auditum(tmp_path):
     assert rel_layer["media_releases"][0]["genesis_id"] == result["genesis_id"]
     assert rel_layer["media_releases"][0]["audience"] == "editorial"
     assert rel_layer["media_releases"][0]["expires_at"] == "2099-01-01T00:00:00Z"
-    assert rel_layer["ext"][KHIPU_PROFILE_ID]["contract"] == "centaur/audio-release/v2"
+    assert rel_layer["ext"][KHIPU_PROFILE_ID]["contract"] == AUDIO_RELEASE_CONTRACT
     assert rel_layer["ext"][KHIPU_PROFILE_ID]["source_terms"] == "Credit field recordist"
 
 
@@ -204,11 +208,24 @@ def test_missing_audio_release_on_non_local_projection_fails_closed(tmp_path):
     assert result["audio_refusal_reason"] and "no audio release" in result["audio_refusal_reason"]
     assert result["media"][0]["status"] == "withheld"
     assert result["media"][0]["absence_kind"] == "refused"
-    assert result["media"][0]["attributed_to"] == AUDIO_RELEASE_REFUSAL_ATTRIBUTION
+    assert result["media"][0]["attributed_to"] == "oida"
 
     report = auditum.verify(out_path, verify_signatures=False)
     assert report.ok, report.errors
     assert not any(p.startswith("media/") for p in report.manifest["entries"])
+
+    layers = _layers_from_archive(out_path)
+    refusal_layers = [
+        layer
+        for layer in layers.values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusal_layers) == 1
+    assert refusal_layers[0]["authority"] == AUDIO_RELEASE_REFUSAL_ATTRIBUTION
+    assert refusal_layers[0]["attributed_to"] == AUDIO_RELEASE_REFUSAL_ATTRIBUTION
+    assert refusal_layers[0]["absence_kind"] == "refused"
+    assert refusal_layers[0]["content_included"] is False
+    assert "no audio release" in refusal_layers[0]["reason"]
 
 
 def test_research_sample_is_unconditionally_ephemeral_local_fail_closed(tmp_path):
@@ -252,11 +269,24 @@ def test_research_sample_is_unconditionally_ephemeral_local_fail_closed(tmp_path
     assert result["audio_included"] is False
     assert result["media"][0]["status"] == "ephemeral_local"
     assert result["media"][0]["absence_kind"] == "not_retained"
-    assert result["media"][0]["attributed_to"] == RESEARCH_SAMPLE_ATTRIBUTION
+    assert result["media"][0]["attributed_to"] == "oida"
 
     report = auditum.verify(out_path, verify_signatures=False)
     assert report.ok, report.errors
     assert not any(p.startswith("media/") for p in report.manifest["entries"])
+
+    layers = _layers_from_archive(out_path)
+    refusal_layers = [
+        layer
+        for layer in layers.values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusal_layers) == 1
+    assert refusal_layers[0]["authority"] == RESEARCH_SAMPLE_ATTRIBUTION
+    assert refusal_layers[0]["attributed_to"] == RESEARCH_SAMPLE_ATTRIBUTION
+    assert refusal_layers[0]["absence_kind"] == "refused"
+    assert refusal_layers[0]["content_included"] is False
+    assert refusal_layers[0]["ext"][KHIPU_PROFILE_ID]["media_status"] == "ephemeral_local"
 
 
 def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis(tmp_path):
@@ -321,7 +351,7 @@ def test_lineage_attestation_appends_additive_layer_preserving_canonical_genesis
         == "urn:sfl:akousma:akm_01PARENT000000000000000000"
     )
     ext = att_layer["ext"][KHIPU_PROFILE_ID]
-    assert ext["contract"] == "centaur/lineage-attestation/v1"
+    assert ext["contract"] == LINEAGE_CONTRACT
     assert ext["supersedes_owner_record"] is False
     assert ext["basis"]["run_id"] == "run-khipu-42"
 
@@ -477,3 +507,141 @@ def test_station_api_opt_in_auditum_export_routes(tmp_path, monkeypatch, station
         ).status_code
         == 404
     )
+
+
+def test_curation_overlay_gps_and_private_fields_redacted_zero_leak(tmp_path):
+    """Patched GPS and private fields in curation overlays must never leak on redacted/absent exports."""
+    sentinels = (
+        "PATCHED-GPS-SENTINEL",
+        "6.25",
+        "-75.59",
+        "PRIVATE-OVERLAY-SENTINEL",
+    )
+    store = AkousmataStore(tmp_path / "akousmata")
+    base = new_akousma(
+        audio={"asset_id": "seg_overlay_privacy_001"},
+        originating_app="akousmata",
+        source_type="recorded",
+        origin="live-input",
+        summary="Base encounter with no GPS on genesis",
+        tags=["courtyard"],
+    )
+    base["provenance"]["consent_status"] = "owned"
+    akm_id = store.put(base)
+
+    store.append_overlay(
+        akm_id,
+        kind="annotation",
+        payload={
+            "location_set": {"lat": 6.25, "lon": -75.59, "label": "PATCHED-GPS-SENTINEL"},
+            "_private_answers": {"secret": "PRIVATE-OVERLAY-SENTINEL"},
+            "public_flag": "kept-public-direct",
+        },
+        actor="akousmata",
+        created_at="2026-12-28T03:00:00Z",
+    )
+    store.append_overlay(
+        akm_id,
+        kind="annotation",
+        payload={
+            "akousmata_curation": {
+                "summary_set": "Curated display summary",
+                "location_set": {"lat": 6.25, "lon": -75.59, "label": "PATCHED-GPS-SENTINEL"},
+                "annotations_patch": {
+                    "_private_answers": {"note": "PRIVATE-OVERLAY-SENTINEL"},
+                    "public_note": "kept-curation-note",
+                },
+            }
+        },
+        actor="akousmata",
+        created_at="2026-12-28T03:01:00Z",
+    )
+
+    full_path = tmp_path / "overlay-full.auditum"
+    red_path = tmp_path / "overlay-redacted.auditum"
+    abs_path = tmp_path / "overlay-absent.auditum"
+    try:
+        full_res = export_encounter_auditum(
+            store,
+            akm_id,
+            output_path=full_path,
+            target_projection="full",
+            audience="local",
+            include_audio=False,
+        )
+        red_res = export_encounter_auditum(
+            store,
+            akm_id,
+            output_path=red_path,
+            target_projection="redacted",
+            audience="editorial",
+            include_audio=False,
+        )
+        abs_res = export_encounter_auditum(
+            store,
+            akm_id,
+            output_path=abs_path,
+            target_projection="absent",
+            audience="editorial",
+            include_audio=False,
+        )
+    finally:
+        store.close()
+
+    assert full_res["genesis_id"] == red_res["genesis_id"] == abs_res["genesis_id"]
+
+    full_report = auditum.verify(full_path, verify_signatures=False)
+    assert full_report.ok, full_report.errors
+    assert full_report.disclosure_count >= 2
+    full_container = load_container(full_path)
+    for rel, raw in full_container.payloads.items():
+        if not rel.startswith("disclosures/"):
+            text = raw.decode("utf-8", errors="ignore")
+            for sentinel in sentinels:
+                assert sentinel not in text, f"Sentinel {sentinel!r} leaked into {rel} on full"
+
+    for label, archive_path in (("redacted", red_path), ("absent", abs_path)):
+        report = auditum.verify(archive_path, verify_signatures=False)
+        assert report.ok, f"{label}: {report.errors}"
+        assert report.disclosure_count == 0
+
+        raw_archive_text = archive_path.read_bytes().decode("latin-1")
+        for sentinel in sentinels:
+            assert sentinel not in raw_archive_text, f"{sentinel!r} leaked in raw {label} bytes"
+
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            for member_name in zf.namelist():
+                member_text = zf.read(member_name).decode("utf-8", errors="ignore")
+                for sentinel in sentinels:
+                    assert sentinel not in member_text, (
+                        f"{sentinel!r} leaked into {member_name} on {label}"
+                    )
+
+        layers = _layers_from_archive(archive_path)
+        receipts = [
+            layer
+            for layer in layers.values()
+            if layer.get("kind") == "governance" and layer.get("subtype") == "projection_receipt"
+        ]
+        assert len(receipts) == 1
+        assert receipts[0]["target_projection"] == label
+        assert len(receipts[0]["stripped_disclosure_ids"]) >= 2
+
+        all_layers_text = json.dumps(layers)
+        assert "kept-public-direct" in all_layers_text
+        assert "kept-curation-note" in all_layers_text
+        assert "Curated display summary" in all_layers_text
+
+
+def test_auditum_export_uses_only_public_auditum_apis():
+    source_path = ROOT / "src" / "khipu" / "auditum_export.py"
+    source = source_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("auditum"):
+            for alias in node.names:
+                assert not alias.name.startswith("_"), f"Private auditum import: {alias.name}"
+        if isinstance(node, ast.Attribute):
+            assert node.attr != "__wrapped__", "Must not bypass auditum transactions via __wrapped__"
+            if isinstance(node.value, ast.Name) and node.value.id == "auditum":
+                assert not node.attr.startswith("_"), f"Private auditum attribute: {node.attr}"
