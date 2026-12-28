@@ -153,11 +153,17 @@
               ]
             },
             "then": {
+              "properties": {
+                "absence_reason": true
+              },
               "required": [
                 "absence_reason"
               ]
             },
             "else": {
+              "properties": {
+                "head_ids": true
+              },
               "required": [
                 "head_ids"
               ]
