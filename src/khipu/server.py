@@ -545,6 +545,7 @@ def create_app(
             request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
             or (operation is not None and operation.admission)
             or request.url.path == "/api/owner/monitoring/events"
+            or request.url.path.startswith("/api/owner/station/auditum/")
         ):
             try:
                 expected_id, expected_generation = workspace_header_values(request.headers)

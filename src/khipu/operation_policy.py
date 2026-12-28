@@ -296,6 +296,9 @@ OPERATIONS = (
     """,
     ),
     Operation("HEAD", "/api/owner/station/packages/{name}/{file:path}", "read"),
+    *group("HEAD", "read", "station/auditum/{name}", local_only=True),
+    *group("GET", "read", "station/auditum/{name}", local_only=True),
+    *group("POST", "work", "station/auditum/export", local_only=True),
     *group(
         "POST",
         "cancel",

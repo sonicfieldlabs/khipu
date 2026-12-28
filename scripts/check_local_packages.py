@@ -132,11 +132,11 @@ uv sync --locked --group build --no-install-project
 uv run --no-sync python scripts/check_toolchain.py
 npm ci
 npm run build
-uv sync --locked --group build --reinstall-package akousma --reinstall-package akousmata --reinstall-package akouo-contract
+uv sync --locked --group build --reinstall-package auditum --reinstall-package akousma --reinstall-package akousmata --reinstall-package akouo-contract
 uv run --no-sync python -c 'from khipu.package_identity import snapshot; import json; print(json.dumps(snapshot(), indent=2))'
 ```
 
-All three package statuses must be `verified`. Reinstall explicitly after a
+All four package statuses must be `verified`. Reinstall explicitly after a
 wheel changes; a matching version alone does not establish matching bytes.
 `/runtime.json` reports the same dependency check, captured at app construction.
 It checks the declared files on disk, not loaded code or undeclared extra files.

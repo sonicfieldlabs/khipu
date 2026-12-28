@@ -6,7 +6,7 @@ no copied wavetable implementation in the current frontend.
  The bundled Natural Earth 1:110m land outline is public
 domain; source and terms are recorded in `docs/public-delivery.md`.
 
-The current cohort is akousma 0.11.4, Akousmata 0.10.7 and AKOÚŌ contract 0.13.2.
+The current cohort is auditum 0.2.0, akousma 0.12.0, Akousmata 0.11.0 and AKOÚŌ contract 0.13.2.
 `compatibility.json` and `SHA256SUMS` pin the active bytes; the generated
-`package-payloads.json` supports installed-file checks. The earlier active
-cohort is preserved in a private rollback package set.
+`package-payloads.json` supports installed-file checks. Earlier active
+cohorts remain retained in `vendor/` and `SHA256SUMS`.

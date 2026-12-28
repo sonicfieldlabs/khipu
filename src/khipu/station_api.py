@@ -1165,6 +1165,107 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
                 rows.append({"name": directory.name, "state": "invalid", "reason": str(exc)[:200]})
         return {"publications": rows}
 
+    def auditum_owner(request):
+        from .operation_policy import agent_of, require_local
+
+        require_local(request)
+        if not _same_origin(request) or agent_of(request) is not None:
+            raise HTTPException(403, "Local owner and same origin required")
+        svc = service()
+        if workspace_context is not None and (
+            workspace_context.paths["akousmata"] != svc.workspace / "akousmata"
+            or workspace_context.paths["station"] != svc.workspace / "station"
+        ):
+            raise HTTPException(409, "Active workspace mismatch")
+        return svc
+
+    @router.post("/api/owner/station/auditum/export")
+    async def owner_auditum_export(request: Request):
+        from fastapi.responses import Response
+
+        from .auditum_station import create_export
+        from .station_package import slug
+
+        svc = auditum_owner(request)
+        options = await body(request, limit=256 * 1024)
+        response_format = options.pop("format", "metadata")
+        if response_format not in ("metadata", "binary"):
+            raise HTTPException(400, "Expected metadata or binary")
+        result, export_name = await asyncio.to_thread(
+            create_export, svc, options, persist=response_format == "metadata"
+        )
+        akousma_id = result["akousma_id"]
+        if response_format == "binary":
+            payload = result["bytes"] or b""
+            filename = f"{slug(akousma_id)}.auditum"
+            return Response(
+                content=payload,
+                media_type="application/vnd.auditum+zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Auditum-Genesis-Id": result["genesis_id"],
+                    "X-Auditum-Archive-Sha256": result["archive_sha256"],
+                },
+            )
+        return {
+            "contract": result["contract"],
+            "name": export_name,
+            "akousma_id": result["akousma_id"],
+            "genesis_id": result["genesis_id"],
+            "head_ids": result["head_ids"],
+            "profiles": result["profiles"],
+            "projection": result["projection"],
+            "audience": result["audience"],
+            "audio_included": result["audio_included"],
+            "media": result["media"],
+            "audio_refusal_reason": result["audio_refusal_reason"],
+            "research_sample": result["research_sample"],
+            "lineage_attestation_count": result["lineage_attestation_count"],
+            "archive_sha256": result["archive_sha256"],
+            "archive_bytes": result["archive_bytes"],
+            "verified": result["verified"],
+            "download_url": f"/api/owner/station/auditum/{export_name}",
+        }
+
+    @router.api_route("/api/owner/station/auditum/{name}", methods=["GET", "HEAD"])
+    def owner_auditum_file(request: Request, name: str):
+        from contextlib import ExitStack
+
+        from fastapi.responses import Response, StreamingResponse
+        from starlette.background import BackgroundTask
+
+        from .auditum_station import admitted_download
+
+        with ExitStack() as stack:
+            handle, size = stack.enter_context(admitted_download(auditum_owner(request), name))
+            headers = {
+                "Content-Length": str(size),
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            }
+            if request.method == "HEAD":
+                return Response(media_type="application/vnd.auditum+zip", headers=headers)
+
+            def chunks():
+                try:
+                    remaining = size
+                    while remaining and (chunk := handle.read(min(1024 * 1024, remaining))):
+                        remaining -= len(chunk)
+                        yield chunk
+                finally:
+                    opened.close()
+
+            opened = stack.pop_all()
+            return StreamingResponse(
+                chunks(),
+                media_type="application/vnd.auditum+zip",
+                headers=headers,
+                background=BackgroundTask(opened.close),
+            )
+
     @router.post("/api/owner/station/journal/reset")
     async def reset(request: Request):
         value = await body(request)
