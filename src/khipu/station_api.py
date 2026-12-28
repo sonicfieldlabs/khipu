@@ -1165,6 +1165,157 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
                 rows.append({"name": directory.name, "state": "invalid", "reason": str(exc)[:200]})
         return {"publications": rows}
 
+    @router.post("/api/owner/station/auditum/export")
+    async def owner_auditum_export(request: Request):
+        """Opt-in Auditum Record (`.auditum`) export for one workspace encounter."""
+        import os
+        from datetime import datetime
+        from uuid import uuid4
+
+        from akousma import AkousmataStore
+        from fastapi.responses import Response
+
+        from .audio_release import AudioReleaseError, AudioReleases
+        from .auditum_export import AuditumExportError, export_encounter_auditum
+        from .station_package import slug
+
+        value = await body(request, limit=256 * 1024)
+        akousma_id = value.get("akousma_id")
+        if not isinstance(akousma_id, str) or not akousma_id.strip() or len(akousma_id) > 200:
+            raise HTTPException(400, "Name a record with akousma_id")
+        projection = value.get("projection", "redacted")
+        audience = value.get("audience", "editorial")
+        include_audio = value.get("include_audio", True)
+        require_audio_release = value.get("require_audio_release", False)
+        response_format = value.get("format", "metadata")
+        if type(include_audio) is not bool or type(require_audio_release) is not bool:
+            raise HTTPException(400, "include_audio and require_audio_release must be booleans")
+        if response_format not in {"metadata", "binary"}:
+            raise HTTPException(400, "format must be metadata or binary")
+        lineage_attestations = value.get("lineage_attestations")
+        if lineage_attestations is not None and not isinstance(lineage_attestations, list):
+            raise HTTPException(400, "lineage_attestations must be a list")
+        research_sample_ids = value.get("research_sample_ids")
+        if research_sample_ids is not None and not isinstance(research_sample_ids, list):
+            raise HTTPException(400, "research_sample_ids must be a list")
+
+        svc = service()
+        store_dir = svc.workspace / "akousmata"
+        if not store_dir.is_dir():
+            env_store = os.environ.get("AKOUSMATA_PATH")
+            if env_store and Path(env_store).is_dir():
+                store_dir = Path(env_store)
+            else:
+                raise HTTPException(503, "No local Akousmata store is available for this workspace")
+
+        def _run_export():
+            try:
+                releases = AudioReleases.load(svc.workspace / "station")
+            except AudioReleaseError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            store = AkousmataStore(store_dir)
+            try:
+                out_file: Path | None = None
+                export_name: str | None = None
+                if response_format == "metadata":
+                    auditums_root = svc.root / "auditums"
+                    auditums_root.mkdir(parents=True, exist_ok=True)
+                    export_name = f"{slug(akousma_id)}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{uuid4().hex[:12]}.auditum"
+                    out_file = auditums_root / export_name
+                result = export_encounter_auditum(
+                    store,
+                    akousma_id.strip(),
+                    output_path=out_file,
+                    target_projection=projection,
+                    audio_releases=releases,
+                    lineage_attestations=lineage_attestations,
+                    research_sample_ids=research_sample_ids,
+                    audience=audience,
+                    include_audio=include_audio,
+                    require_audio_release=require_audio_release,
+                )
+                return result, export_name
+            except AuditumExportError as exc:
+                msg = str(exc)
+                status_code = 404 if msg.startswith("record not found:") else 409
+                raise HTTPException(status_code, msg) from exc
+            finally:
+                store.close()
+
+        result, export_name = await asyncio.to_thread(_run_export)
+        if response_format == "binary":
+            payload = result["bytes"] or b""
+            filename = f"{slug(akousma_id)}.auditum"
+            return Response(
+                content=payload,
+                media_type="application/vnd.auditum+zip",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Auditum-Genesis-Id": result["genesis_id"],
+                    "X-Auditum-Archive-Sha256": result["archive_sha256"],
+                },
+            )
+        return {
+            "contract": result["contract"],
+            "name": export_name,
+            "akousma_id": result["akousma_id"],
+            "genesis_id": result["genesis_id"],
+            "head_ids": result["head_ids"],
+            "profiles": result["profiles"],
+            "projection": result["projection"],
+            "audience": result["audience"],
+            "audio_included": result["audio_included"],
+            "media": result["media"],
+            "audio_refusal_reason": result["audio_refusal_reason"],
+            "research_sample": result["research_sample"],
+            "lineage_attestation_count": result["lineage_attestation_count"],
+            "archive_sha256": result["archive_sha256"],
+            "archive_bytes": result["archive_bytes"],
+            "verified": result["verified"],
+            "download_url": f"/api/owner/station/auditum/{export_name}",
+        }
+
+    @router.api_route("/api/owner/station/auditum/{name}", methods=["GET", "HEAD"])
+    def owner_auditum_file(request: Request, name: str):
+        """Serve one verified `.auditum` export written under Khipu's Station state. Read only."""
+        from fastapi.responses import Response, StreamingResponse
+
+        from .export_safety import checked_directory, open_regular
+
+        if not _same_origin(request):
+            raise HTTPException(403, "Auditum exports answer Khipu's own pages only")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,180}\.auditum", name):
+            raise HTTPException(404, "No such Auditum export")
+        root = service().root / "auditums"
+        try:
+            checked_directory(root)
+            target = root / name
+            with open_regular(target) as probe:
+                size = probe.seek(0, 2)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(404, "No such Auditum export") from exc
+        headers = {
+            "Content-Length": str(size),
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        }
+        if request.method == "HEAD":
+            return Response(status_code=200, media_type="application/vnd.auditum+zip", headers=headers)
+
+        def chunks():
+            with open_regular(target) as handle:
+                sent = 0
+                while sent < size and (chunk := handle.read(min(1024 * 1024, size - sent))):
+                    sent += len(chunk)
+                    yield chunk
+
+        return StreamingResponse(
+            chunks(), media_type="application/vnd.auditum+zip", headers=headers
+        )
+
     @router.post("/api/owner/station/journal/reset")
     async def reset(request: Request):
         value = await body(request)

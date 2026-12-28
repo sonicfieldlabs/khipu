@@ -10,8 +10,9 @@ software qualification, not provider, physical audio, or deployment evidence.
 | Distribution | Version | Wheel SHA-256 |
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
-| akousma | 0.11.4 | `0075d502a35b164e9b3356888887d588ff72fdc327fc26fa6fefd1d8576f0791` |
-| akousmata | 0.10.7 | `2dcaf13b6e1e4b739a5e937a01e66a687f0cbce5f1910807cce67f5790dc7fdb` |
+| auditum | 0.1.0 | `d8129a29fe0565a571bd6142521ddcb14c0d61ecbf5aa4ee672f24c42f79977b` |
+| akousma | 0.12.0 | `da3531e8e0a07ff838387b1ce382e41d6c981801ad6139d6c4e53e3a3c01e078` |
+| akousmata | 0.11.0 | `60e188e6001d9b35e3906e7f4f6a5a3475ee4601de32b4b31215db9d707c7e2f` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,
 payload inventory and this guide before installing:
@@ -22,11 +23,11 @@ uv sync --locked --group build --no-install-project
 uv run --no-sync python scripts/check_toolchain.py
 npm ci
 npm run build
-uv sync --locked --group build --reinstall-package akousma --reinstall-package akousmata --reinstall-package akouo-contract
+uv sync --locked --group build --reinstall-package auditum --reinstall-package akousma --reinstall-package akousmata --reinstall-package akouo-contract
 uv run --no-sync python -c 'from khipu.package_identity import snapshot; import json; print(json.dumps(snapshot(), indent=2))'
 ```
 
-All three package statuses must be `verified`. Reinstall explicitly after a
+All four package statuses must be `verified`. Reinstall explicitly after a
 wheel changes; a matching version alone does not establish matching bytes.
 `/runtime.json` reports the same dependency check, captured at app construction.
 It checks the declared files on disk, not loaded code or undeclared extra files.
@@ -40,8 +41,9 @@ uv venv --python 3.13 /tmp/khipu-cohort-venv
 uv pip install --python /tmp/khipu-cohort-venv/bin/python \
   /path/to/sonicfield_khipu-0.15.1-py3-none-any.whl \
   vendor/akouo_contract-0.13.2-py3-none-any.whl \
-  vendor/akousma-0.11.4-py3-none-any.whl \
-  vendor/akousmata-0.10.7-py3-none-any.whl
+  vendor/auditum-0.1.0-py3-none-any.whl \
+  vendor/akousma-0.12.0-py3-none-any.whl \
+  vendor/akousmata-0.11.0-py3-none-any.whl
 uv pip check --python /tmp/khipu-cohort-venv/bin/python
 ```
 

@@ -296,6 +296,7 @@ OPERATIONS = (
     """,
     ),
     Operation("HEAD", "/api/owner/station/packages/{name}/{file:path}", "read"),
+    Operation("HEAD", "/api/owner/station/auditum/{name}", "read"),
     *group(
         "POST",
         "cancel",
@@ -430,6 +431,7 @@ OPERATIONS = (
         sources/mic/{identity}/chunks/{sequence}
         sources/registered
         sources/system-output
+        station/auditum/{name}
         station/packages
         station/packages/{name}/{file:path}
         station/preview
@@ -477,6 +479,7 @@ OPERATIONS = (
         sources/mic/start
         sources/system-output/start
         sources/upload
+        station/auditum/export
         station/packages
         station/publications
         station/publications/prepare

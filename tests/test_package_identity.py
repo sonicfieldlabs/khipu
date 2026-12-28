@@ -80,7 +80,7 @@ def test_cohort_check_rejects_same_version_wheel_replacement(tmp_path):
     for name in ("pyproject.toml", "uv.lock"):
         shutil.copy2(root / name, tmp_path / name)
     payload, _ = module.generated(tmp_path)
-    assert len(payload["packages"]) == 3
+    assert len(payload["packages"]) == 4
     manifest = json.loads((tmp_path / "vendor/compatibility.json").read_text())
     wheel = tmp_path / manifest["packages"][0]["wheel"]
     wheel.write_bytes(wheel.read_bytes() + b"same version substituted bytes")
