@@ -25,9 +25,9 @@
       "distribution": "akousma",
       "version": "0.12.0",
       "wheel": "vendor/akousma-0.12.0-py3-none-any.whl",
-      "sha256": "44209abb6cc622f1b1c28df1697bbdf19fbd48fb2258b11b998f41ff1ec5bf9e",
+      "sha256": "5a3b09080f9add62174257a386b5a05c84ac12e02384a69695a47af91acb62b9",
       "source_repository": "earworm",
-      "base_commit": "3d7b0f1c4601960115fbe0480d23e7cf9f437cb2",
+      "base_commit": "c6321f724a0dac0938d8dad3ef43a479a5aaf57d",
       "build_state": "Built from committed earworm feat/auditum-profile at base_commit (clean worktree) with SOURCE_DATE_EPOCH=1796947200. Unpublished.",
       "published": false
     },
@@ -37,7 +37,7 @@
       "wheel": "vendor/akousmata-0.11.0-py3-none-any.whl",
       "sha256": "ca9f6477301cc8513fb043313b27f09f5390073c2ba908e19a04722f3dc8d844",
       "source_repository": "akousmata",
-      "base_commit": "0867b1ff000d07d3faf950599de4b73476b49cd8",
+      "base_commit": "7693abd4f35862a7606f8280af8f8a5c3704d947",
       "build_state": "Built from committed akousmata feat/auditum-integration at base_commit (clean worktree) with SOURCE_DATE_EPOCH=1796947200. Unpublished.",
       "published": false
     }

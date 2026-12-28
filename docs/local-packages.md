@@ -11,7 +11,7 @@ software qualification, not provider, physical audio, or deployment evidence.
 | --- | --- | --- |
 | akouo-contract | 0.13.2 | `b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872` |
 | auditum | 0.2.0 | `92622f94a75f5d8b639e2a7984240ecb7439c1f20af52548dad3e423754714b0` |
-| akousma | 0.12.0 | `44209abb6cc622f1b1c28df1697bbdf19fbd48fb2258b11b998f41ff1ec5bf9e` |
+| akousma | 0.12.0 | `5a3b09080f9add62174257a386b5a05c84ac12e02384a69695a47af91acb62b9` |
 | akousmata | 0.11.0 | `ca9f6477301cc8513fb043313b27f09f5390073c2ba908e19a04722f3dc8d844` |
 
 From the repository root, verify the manifest, wheel metadata, lock hashes,
