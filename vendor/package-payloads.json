@@ -349,7 +349,7 @@
         "akousma/analysis-evidence.schema.json": "5f5dd04b14738607430587e9d2e9ebe12437ea8a8f72bbb53a98574158cb6d1f",
         "akousma/auditum-akousma-profile.schema.json": "994edbc7289a4eabfdd53c79ef623d84d7fbe800a74f2bcbc0832b57959794c3",
         "akousma/auditum-view.schema.json": "97251fc5c5e792ab5aadde5d7918404583fc980a3bd4c9215650ef86d61e4cca",
-        "akousma/auditum_bridge.py": "258b272acd824c0223db4d2bd16edaff0840409e628b72dfdac60372326f78ba",
+        "akousma/auditum_bridge.py": "23a61c52864af28e1fec383bd0ae4b4b41d823d16e5bada22a7a73155c790c5b",
         "akousma/auditum_store.py": "005cec6bb4ea65c568ac931f12ed5a9e59e655a53e54ec0ebc14ae695963304f",
         "akousma/auditum_view.py": "d40fc23102c5284ee2c4239b7094d35ac3dd75abc23d6eb11cb3b55ac324df5e",
         "akousma/bundle-manifest.schema.json": "33243dc5f2667f5f1f57ac0b064dac897dc88ba566a7eac3b8a0a8a05b1ce6ad",
@@ -391,7 +391,7 @@
         "akousma/transposition_recipes.py": "6bcfae2e3ab989a0aa2b8d25683e0a702610bf955a8d86a4ee81bfad6a577f12"
       },
       "version": "0.12.0",
-      "wheel_sha256": "9d55bc2e232ca98f28126a6d732302518af1ddc3b00e47a9a7603320981c8e11"
+      "wheel_sha256": "512e9b3f3b049cc8ac093e42456e993e4ea1a74c98b33bea01bf368c76ced726"
     },
     {
       "distribution": "akousmata",
