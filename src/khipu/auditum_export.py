@@ -185,6 +185,40 @@ def _clean_sha256_hex(value: Any) -> str | None:
     return cleaned if _SHA256_HEX_RE.fullmatch(cleaned) else None
 
 
+def _public_encounter_subject(
+    public: dict[str, Any],
+    *,
+    asset_id: str | None = None,
+    record_sha256: str | None = None,
+    media_sha256: str | None = None,
+) -> str:
+    """Return a sanitized disclosed summary/title for a public encounter, or a neutral label."""
+    for key in ("summary", "subject"):
+        value = public.get(key)
+        if not isinstance(value, str):
+            continue
+        cleaned = "".join(ch if (ch.isprintable() and ch not in "\r\n\t") else " " for ch in value)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if not cleaned:
+            continue
+        candidate = cleaned[:2048]
+        if re.search(r"(?<![a-z0-9+.-])file:", candidate, re.I):
+            continue
+        lower = candidate.lower()
+        if any(token and token.lower() in lower for token in (record_sha256, media_sha256)):
+            continue
+        if asset_id and asset_id.strip():
+            aid = asset_id.strip()
+            if (
+                (len(aid) >= 6 or any(ch in aid for ch in "_-0123456789")) and aid.lower() in lower
+            ) or re.search(
+                rf"(?<![A-Za-z0-9_-]){re.escape(aid)}(?![A-Za-z0-9_-])", candidate, re.I
+            ):
+                continue
+        return candidate
+    return "Public encounter"
+
+
 def _is_research_sample(
     record: dict[str, Any],
     *,
@@ -466,7 +500,12 @@ def export_encounter_auditum(
                 )
             auditum.init_bundle(
                 work_dir,
-                subject="Public encounter",
+                subject=_public_encounter_subject(
+                    public,
+                    asset_id=asset_id,
+                    record_sha256=digest(record),
+                    media_sha256=actual_sha,
+                ),
                 profiles=[KHIPU_PROFILE_ID],
                 logical_ids=[f"urn:sfl:akousma:{akousma_id}"],
                 created_at=_normalize_utc_z(record["created_at"]),

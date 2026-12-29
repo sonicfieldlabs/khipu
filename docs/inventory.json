@@ -1,6 +1,6 @@
 {
   "contract": "centaur/inventory/v1",
-  "generated_at": "2026-12-28T11:33:28.688187+00:00",
+  "generated_at": "2026-12-29T01:05:38.887012+00:00",
   "generated_by": "scripts/generate_inventory.py",
   "note": "Regenerated from the app's own route registration, not from a previous count. An HTTP route, a listening route and an argumentative stage in the paper are three different things and are never summed together.",
   "http": {
@@ -142,15 +142,15 @@
           "oida": "http://127.0.0.1:8865"
         }
       },
-      "total_path_method_pairs": 422,
+      "total_path_method_pairs": 425,
       "by_method": {
         "DELETE": 6,
-        "GET": 225,
+        "GET": 226,
         "PATCH": 1,
-        "POST": 171,
+        "POST": 173,
         "PUT": 19
       },
-      "distinct_paths": 388,
+      "distinct_paths": 391,
       "routes": [
         {
           "path": "/",
@@ -1482,6 +1482,18 @@
         },
         {
           "path": "/api/owner/station/auditum/export",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/auditum/germ-handoff",
+          "method": "POST"
+        },
+        {
+          "path": "/api/owner/station/auditum/records/{akousma_id}",
+          "method": "GET"
+        },
+        {
+          "path": "/api/owner/station/auditum/session-weave",
           "method": "POST"
         },
         {
