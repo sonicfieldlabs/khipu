@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import auditum
-from akousma import AkousmataStore
+from akousma import AkousmataStore, fold_overlays
 from akousmata_app import exports as akousmata_exports
 from fastapi import HTTPException
 
@@ -25,6 +25,7 @@ from .auditum_export import (
     EXPORT_CONTRACT,
     MISSING_MEMBER_POLICIES,
     build_session_collection,
+    contains_protected_public_token,
     export_encounter_auditum,
 )
 from .auditum_policy import (
@@ -33,8 +34,9 @@ from .auditum_policy import (
     publish,
     validate_run_for_weave,
 )
-from .export_safety import checked_directory, open_directory, open_regular
+from .export_safety import checked_directory, digest, open_directory, open_regular
 from .station_feed import load_receipts
+from .station_package import slug
 from .station_publication import RecordStore
 
 _LOOPBACK_NETLOC_RE = re.compile(r"^(?:\[::1\]|127\.0\.0\.1|localhost):([0-9]{1,5})$")
@@ -43,6 +45,7 @@ _SESSION_OR_RUN_ID_RE = re.compile(r"^[a-zA-Z0-9._:-]{1,128}$")
 _MAX_WEAVE_MEMBERS = 128
 _GERM_HANDOFF_TIMEOUT_SECONDS = 5
 _GERM_RESPONSE_LIMIT = 64 * 1024
+_GERM_MODES = ("prompt", "sound", "both")
 
 
 class WorkspaceSnapshot(RecordStore, AkousmataStore):
@@ -368,6 +371,8 @@ def create_session_weave(svc, options):
 
             encounter_entries: list[dict] = []
             common_public_fields: set[str] | None = None
+            protected_asset_ids: list[str] = []
+            protected_digests_hex: list[str] = []
             for member_id in ordered_ids:
                 status = member_status[member_id]
                 if status != "present":
@@ -376,6 +381,21 @@ def create_session_weave(svc, options):
                 record = store.get(member_id)
                 if record is None or record.get("akousma_id") != member_id:
                     raise AuditumExportError("Record identity mismatch")
+                if audience == "public":
+                    effective = fold_overlays(record, store.list_overlays(member_id))
+                    for src in (record, effective):
+                        audio_src = src.get("audio") if isinstance(src.get("audio"), dict) else {}
+                        aid = audio_src.get("asset_id")
+                        if isinstance(aid, str) and aid.strip() and aid not in protected_asset_ids:
+                            protected_asset_ids.append(aid.strip())
+                        chash = audio_src.get("content_hash")
+                        if isinstance(chash, str) and chash.strip():
+                            cleaned_hash = chash.removeprefix("sha256:").strip().lower()
+                            if cleaned_hash and cleaned_hash not in protected_digests_hex:
+                                protected_digests_hex.append(cleaned_hash)
+                    rec_sha = digest(record)
+                    if rec_sha not in protected_digests_hex:
+                        protected_digests_hex.append(rec_sha)
                 review = _json_file(
                     station / "auditum-reviews" / f"{member_id}.{audience}.{projection}.json"
                 )
@@ -460,19 +480,71 @@ def create_session_weave(svc, options):
             disclosed_fields = (
                 sorted(common_public_fields or set()) if audience == "public" else None
             )
+            title = options.get("title")
+            description = options.get("description")
+            if audience == "public":
+                aid_tuple = tuple(protected_asset_ids)
+                dig_tuple = tuple(protected_digests_hex)
+                for entry in encounter_entries:
+                    if isinstance(entry.get("summary"), str) and contains_protected_public_token(
+                        entry["summary"], asset_ids=aid_tuple, digests_hex=dig_tuple
+                    ):
+                        del entry["summary"]
+                if isinstance(title, str) and contains_protected_public_token(
+                    title, asset_ids=aid_tuple, digests_hex=dig_tuple
+                ):
+                    title = None
+                if isinstance(description, str) and contains_protected_public_token(
+                    description, asset_ids=aid_tuple, digests_hex=dig_tuple
+                ):
+                    description = None
+                sanitized_moves = None
+                if options.get("moves") is not None:
+                    sanitized_moves = []
+                    for move in options["moves"]:
+                        if isinstance(move, dict):
+                            copy_move = dict(move)
+                            if isinstance(
+                                copy_move.get("summary"), str
+                            ) and contains_protected_public_token(
+                                copy_move["summary"], asset_ids=aid_tuple, digests_hex=dig_tuple
+                            ):
+                                del copy_move["summary"]
+                            sanitized_moves.append(copy_move)
+                        else:
+                            sanitized_moves.append(move)
+            else:
+                sanitized_moves = options.get("moves")
+
             collection = build_session_collection(
                 session_id,
                 encounter_entries=encounter_entries,
                 decision_records=options.get("decision_records"),
-                moves=options.get("moves"),
+                moves=sanitized_moves,
                 ties=options.get("ties"),
-                title=options.get("title"),
-                description=options.get("description"),
+                title=title,
+                description=description,
                 created_at=options.get("created_at") or receipt_time,
                 audience=audience,
                 missing_member_policy=missing_policy,
                 disclosed_fields=disclosed_fields,
             )
+            if audience == "public":
+                aid_tuple = tuple(protected_asset_ids)
+                dig_tuple = tuple(protected_digests_hex)
+                stack = [collection]
+                while stack:
+                    node = stack.pop()
+                    if isinstance(node, dict):
+                        stack.extend(node.values())
+                    elif isinstance(node, list):
+                        stack.extend(node)
+                    elif isinstance(node, str) and contains_protected_public_token(
+                        node, asset_ids=aid_tuple, digests_hex=dig_tuple
+                    ):
+                        raise AuditumExportError(
+                            "Public session weave cannot contain ungranted identifiers"
+                        )
             # Re-verify directly via auditum.validate_collection as an explicit final check.
             auditum.validate_collection(collection)
             return {
@@ -552,6 +624,56 @@ def checked_germ_url(raw) -> tuple[str, str, int, str, str]:
     return normalized_url, parts.netloc, port, path, resolved_ip
 
 
+def _clean_bearer_token(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise HTTPException(400, "germ_token must be a string")
+    token = raw.strip()
+    if not token:
+        return None
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    if (
+        not token
+        or len(token) > 2048
+        or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in token)
+    ):
+        raise HTTPException(400, "Invalid GERM authorization token")
+    return token
+
+
+def _encode_multipart_form(
+    *,
+    fields: dict[str, str],
+    file_field: str,
+    filename: str,
+    file_content_type: str,
+    file_bytes: bytes,
+) -> tuple[bytes, str]:
+    boundary = f"khipu-auditum-{uuid4().hex}"
+    safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:180] or "export.auditum"
+    parts: list[bytes] = []
+    for name, value in fields.items():
+        parts.append(
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+            ).encode()
+        )
+    parts.append(
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_filename}"\r\n'
+            f"Content-Type: {file_content_type}\r\n"
+            "\r\n"
+        ).encode()
+        + file_bytes
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
 def _post_loopback_germ(
     *,
     resolved_ip: str,
@@ -581,11 +703,19 @@ def _post_loopback_germ(
         conn.close()
 
 
-def send_to_germ(svc, options) -> dict:
-    """Authorize an .auditum encounter or session weave and POST it to a local loopback GERM URL."""
+def send_to_germ(
+    svc,
+    options,
+    *,
+    germ_token: str | None = None,
+    workspace_headers: dict[str, str] | None = None,
+) -> dict:
+    """Authorize an .auditum encounter or session weave and POST multipart/form-data to loopback GERM."""
     allowed = {
         "germ_url",
         "kind",
+        "mode",
+        "germ_token",
         "akousma_id",
         "akousma_ids",
         "run_ids",
@@ -607,6 +737,15 @@ def send_to_germ(svc, options) -> dict:
         kind = "encounter" if options.get("akousma_id") is not None else "session_weave"
     if kind not in ("encounter", "session_weave"):
         raise HTTPException(400, "kind must be encounter or session_weave")
+    mode = options.get("mode", "prompt")
+    if not isinstance(mode, str) or mode not in _GERM_MODES:
+        raise HTTPException(400, "mode must be one of prompt, sound, or both")
+    if kind == "session_weave" and mode != "prompt":
+        raise HTTPException(
+            400,
+            "Session weave collections carry no embedded audio; use mode=prompt",
+        )
+    token = _clean_bearer_token(germ_token if germ_token is not None else options.get("germ_token"))
 
     audience = options.get("audience", "editorial")
     projection = options.get("projection", "redacted")
@@ -625,10 +764,11 @@ def send_to_germ(svc, options) -> dict:
             )
         }
         result, _ = create_export(svc, export_opts, persist=False)
-        payload = result["bytes"] or b""
+        file_bytes = result["bytes"] or b""
         archive_sha256 = result["archive_sha256"]
+        filename = f"{slug(result['akousma_id'])}.auditum"
+        file_content_type = "application/vnd.auditum+zip"
         send_headers = {
-            "Content-Type": "application/vnd.auditum+zip",
             "X-Auditum-Format": "auditum/1",
             "X-Auditum-Genesis-Id": result["genesis_id"],
             "X-Auditum-Archive-Sha256": archive_sha256,
@@ -656,12 +796,13 @@ def send_to_germ(svc, options) -> dict:
             )
         }
         weave = create_session_weave(svc, weave_opts)
-        payload = json.dumps(
+        file_bytes = json.dumps(
             weave["collection"], sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")
-        archive_sha256 = hashlib.sha256(payload).hexdigest()
+        archive_sha256 = hashlib.sha256(file_bytes).hexdigest()
+        filename = f"{slug(weave['session_id'])}.auditum.collection.json"
+        file_content_type = "application/json"
         send_headers = {
-            "Content-Type": "application/json",
             "X-Auditum-Format": "auditum.collection/1",
             "X-Auditum-Collection-Id": weave["session_id"],
             "X-Auditum-Archive-Sha256": archive_sha256,
@@ -673,13 +814,32 @@ def send_to_germ(svc, options) -> dict:
             "member_count": weave["member_count"],
         }
 
+    multipart_body, content_type = _encode_multipart_form(
+        fields={"mode": mode},
+        file_field="file",
+        filename=filename,
+        file_content_type=file_content_type,
+        file_bytes=file_bytes,
+    )
+    send_headers["Content-Type"] = content_type
+    if token is not None:
+        send_headers["Authorization"] = f"Bearer {token}"
+    for header_name in ("X-Khipu-Workspace", "X-Khipu-Generation", "X-Khipu-Binding"):
+        header_val = (workspace_headers or {}).get(header_name)
+        if (
+            isinstance(header_val, str)
+            and header_val.strip()
+            and not any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in header_val)
+        ):
+            send_headers[header_name] = header_val.strip()
+
     try:
         status_code, _ = _post_loopback_germ(
             resolved_ip=resolved_ip,
             host_header=netloc,
             port=port,
             path=path,
-            payload=payload,
+            payload=multipart_body,
             headers=send_headers,
         )
     except (OSError, TimeoutError, http.client.HTTPException) as exc:
@@ -695,11 +855,12 @@ def send_to_germ(svc, options) -> dict:
         "contract": EXPORT_CONTRACT,
         "ok": True,
         "kind": kind,
+        "mode": mode,
         "target_url": normalized_url,
         "status_code": status_code,
         "audience": audience,
         "projection": projection,
         "archive_sha256": archive_sha256,
-        "bytes": len(payload),
+        "bytes": len(file_bytes),
         **extra,
     }

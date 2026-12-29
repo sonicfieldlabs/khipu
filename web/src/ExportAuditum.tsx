@@ -7,9 +7,11 @@ import { usePrivateAction, usePrivateRead } from "./usePrivateRead";
 type Row = { akousma_id: string; summary: string };
 type AuditumAudience = "editorial" | "public" | "local";
 type AuditumProjection = "redacted" | "thin" | "absent" | "full";
+type GermImportMode = "prompt" | "sound" | "both";
 type GermHandoffResponse = {
   ok: boolean;
   kind: "encounter" | "session_weave";
+  mode: GermImportMode;
   target_url: string;
   status_code: number;
   archive_sha256: string;
@@ -109,6 +111,8 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
   const [audience, setAudience] = useState<AuditumAudience>("editorial");
   const [projection, setProjection] = useState<AuditumProjection>("redacted");
   const [germUrl, setGermUrl] = useState("");
+  const [germMode, setGermMode] = useState<GermImportMode>("prompt");
+  const [germToken, setGermToken] = useState("");
   const [localError, setLocalError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -152,6 +156,7 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
   }, [listing.value]);
   function close() {
     action.cancel();
+    setGermToken("");
     dialog.current?.close();
     setOpen(false);
     trigger.current?.focus();
@@ -242,6 +247,8 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
     }
     setLocalError("");
     const isEncounter = selected.length === 1;
+    const effectiveMode: GermImportMode = isEncounter ? germMode : "prompt";
+    const trimmedToken = germToken.trim();
     await action.run(async (signal) => {
       const receipt = await request<GermHandoffResponse>(
         "/api/owner/station/auditum/germ-handoff",
@@ -250,6 +257,8 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
           body: {
             germ_url: check.url,
             kind: isEncounter ? "encounter" : "session_weave",
+            mode: effectiveMode,
+            ...(trimmedToken ? { germ_token: trimmedToken } : {}),
             ...(isEncounter
               ? { akousma_id: selected[0] }
               : { akousma_ids: selected }),
@@ -266,7 +275,7 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
       const label =
         receipt.kind === "encounter" ? ".auditum encounter" : "session weave";
       setNotice(
-        `Sent ${label} to GERM (${receipt.target_url}, HTTP ${receipt.status_code}).`,
+        `Sent ${label} to GERM (${receipt.target_url}, mode ${receipt.mode}, HTTP ${receipt.status_code}).`,
       );
     });
   }
@@ -283,6 +292,8 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
           setPage(0);
           setQuery("");
           setSelected([]);
+          setGermToken("");
+          setGermMode("prompt");
           setLocalError("");
           setNotice("");
           setOpen(true);
@@ -456,20 +467,48 @@ export function ExportAuditum({ connected }: { connected: boolean }) {
             </button>
           </div>
           <label htmlFor={`${fieldId}-germ-url`}>
-            Local GERM URL (http://127.0.0.1:port/path)
+            Local GERM URL (http://127.0.0.1:port/akousma/auditum/import)
             <input
               id={`${fieldId}-germ-url`}
               type="url"
               value={germUrl}
               disabled={busy}
               spellCheck={false}
-              placeholder="http://127.0.0.1:5320/auditum/ingest"
+              placeholder="http://127.0.0.1:5320/akousma/auditum/import"
               onChange={(e) => {
                 setGermUrl(e.target.value);
                 if (localError) setLocalError("");
               }}
             />
           </label>
+          <div className="control-actions">
+            <label htmlFor={`${fieldId}-germ-mode`}>
+              GERM import mode
+              <select
+                id={`${fieldId}-germ-mode`}
+                value={selected.length === 1 ? germMode : "prompt"}
+                disabled={busy || selected.length !== 1}
+                onChange={(e) => setGermMode(e.target.value as GermImportMode)}
+              >
+                <option value="prompt">prompt</option>
+                <option value="sound">sound</option>
+                <option value="both">both</option>
+              </select>
+            </label>
+            <label htmlFor={`${fieldId}-germ-token`}>
+              GERM bearer token (optional, memory only)
+              <input
+                id={`${fieldId}-germ-token`}
+                type="password"
+                value={germToken}
+                disabled={busy}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Never stored"
+                onChange={(e) => setGermToken(e.target.value)}
+              />
+            </label>
+          </div>
           <button
             disabled={
               busy ||

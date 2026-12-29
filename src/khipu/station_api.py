@@ -1322,7 +1322,24 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
 
         svc = auditum_owner(request)
         options = await body(request, limit=1024 * 1024)
-        return await asyncio.to_thread(send_to_germ, svc, options)
+        body_token = options.pop("germ_token", None)
+        header_token = request.headers.get("x-germ-authorization")
+        germ_token = header_token if header_token is not None else body_token
+        forwarded_workspace: dict[str, str] = {}
+        for header_name in ("X-Khipu-Workspace", "X-Khipu-Generation", "X-Khipu-Binding"):
+            value = request.headers.get(header_name.lower())
+            if value is not None:
+                forwarded_workspace[header_name] = value
+        if workspace_context is not None:
+            forwarded_workspace.setdefault("X-Khipu-Workspace", workspace_context.id)
+            forwarded_workspace.setdefault("X-Khipu-Generation", workspace_context.generation)
+        return await asyncio.to_thread(
+            send_to_germ,
+            svc,
+            options,
+            germ_token=germ_token,
+            workspace_headers=forwarded_workspace,
+        )
 
     @router.api_route("/api/owner/station/auditum/{name}", methods=["GET", "HEAD"])
     def owner_auditum_file(request: Request, name: str):

@@ -2816,14 +2816,16 @@ def test_public_encounter_subject_uses_granted_sanitized_summary_or_fallback(tmp
     archive3.write_bytes(res3["bytes"])
     assert _layers_from_archive(archive3)[res3["genesis_id"]]["subject"] == "Public encounter"
 
-    # 4. Summary containing ungranted asset ID or record digest falls back to "Public encounter".
+    # 4. Summary containing ungranted asset ID or record digest falls back to "Public encounter"
+    # and the ungranted asset ID must not survive anywhere in the exported archive.
     store4, record4, _, _ = _seed_store(tmp_path / "s4", asset_id="secret_asset_leak_99")
     record4["summary"] = "Captured with secret_asset_leak_99 in studio"
+    record4["tags"] = ["courtyard", "secret_asset_leak_99"]
     with store4:
         store4.put(record4)
         rid4 = record4["akousma_id"]
-        publication.grant(store4, rid4, ["summary"])
-        review4 = {**_review(store4, rid4, audience="public"), "fields": ["summary"]}
+        publication.grant(store4, rid4, ["summary", "tags"])
+        review4 = {**_review(store4, rid4, audience="public"), "fields": ["summary", "tags"]}
         res4 = export_encounter_auditum(
             store4,
             rid4,
@@ -2834,6 +2836,11 @@ def test_public_encounter_subject_uses_granted_sanitized_summary_or_fallback(tmp
     archive4 = tmp_path / "public-guarded.auditum"
     archive4.write_bytes(res4["bytes"])
     assert _layers_from_archive(archive4)[res4["genesis_id"]]["subject"] == "Public encounter"
+    with zipfile.ZipFile(archive4) as zf4:
+        raw_archive4 = b"".join(zf4.read(name) for name in zf4.namelist())
+    assert b"secret_asset_leak_99" not in raw_archive4
+    assert digest(record4).encode() not in raw_archive4
+    assert b"courtyard" in raw_archive4
 
     # 5. Granted subject field is used when summary is not granted.
     store5 = AkousmataStore(tmp_path / "s5")
@@ -2993,17 +3000,19 @@ def test_session_weave_endpoint_valid_and_fail_closed(tmp_path, monkeypatch, aud
 
     rec_a = make_rec("Morning river sound", "asset_a_001")
     rec_b = make_rec("Evening wind in trees", "asset_b_002")
+    rec_leak = make_rec("Recorded via secret_weave_asset_88 in yard", "secret_weave_asset_88")
     rec_forgotten = make_rec("Forgotten capture", "asset_f_003")
     rec_unreviewed = make_rec("Unreviewed capture", "asset_u_004")
-    id_a, id_b, id_f, id_u = (
+    id_a, id_b, id_leak, id_f, id_u = (
         rec_a["akousma_id"],
         rec_b["akousma_id"],
+        rec_leak["akousma_id"],
         rec_forgotten["akousma_id"],
         rec_unreviewed["akousma_id"],
     )
     reviews = station / "auditum-reviews"
     reviews.mkdir()
-    for rid in (id_a, id_b):
+    for rid in (id_a, id_b, id_leak):
         (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
         publication.grant(store, rid, ["summary"])
         (reviews / f"{rid}.public.redacted.json").write_text(
@@ -3082,12 +3091,15 @@ def test_session_weave_endpoint_valid_and_fail_closed(tmp_path, monkeypatch, aud
     assert dl.headers["x-auditum-collection-schema"] == "auditum.collection/1"
     auditum.validate_collection(dl.json())
 
-    # 3. Public weave strips private fields and shields absent identity under surface_absence.
+    # 3. Public weave strips private fields, scrubs ungranted asset IDs across summaries/titles/
+    # descriptions, and shields absent identity under surface_absence.
     pub = client.post(
         url,
         json={
             "session_id": "sess-weave-pub",
-            "akousma_ids": [id_a, id_f],
+            "title": "Walk with secret_weave_asset_88",
+            "description": "Contains secret_weave_asset_88",
+            "akousma_ids": [id_a, id_leak, id_f],
             "audience": "public",
             "missing_member_policy": "surface_absence",
         },
@@ -3096,9 +3108,31 @@ def test_session_weave_endpoint_valid_and_fail_closed(tmp_path, monkeypatch, aud
     pub_col = pub.json()["collection"]
     auditum.validate_collection(pub_col)
     pub_text = json.dumps(pub_col)
-    for forbidden in (id_f, "private-yard-loc", "asset_a_001", "asset_b_002", "asset_f_003"):
+    for forbidden in (
+        id_f,
+        "private-yard-loc",
+        "asset_a_001",
+        "asset_b_002",
+        "asset_f_003",
+        "secret_weave_asset_88",
+        digest(rec_a),
+        digest(rec_leak),
+    ):
         assert forbidden not in pub_text
     assert any(m["status"] == "forgotten" for m in pub_col["members"])
+
+    # Session ID embedding an ungranted asset ID fails closed on public audience.
+    assert (
+        client.post(
+            url,
+            json={
+                "session_id": "sess-secret_weave_asset_88",
+                "akousma_ids": [id_leak],
+                "audience": "public",
+            },
+        ).status_code
+        == 409
+    )
 
     # 4. Default fail_closed rejects forgotten or missing members.
     assert client.post(url, json={"akousma_ids": [id_a, id_f]}).status_code == 409
@@ -3144,9 +3178,105 @@ def test_session_weave_endpoint_valid_and_fail_closed(tmp_path, monkeypatch, aud
         )
 
 
+def test_audio_only_refusal_emits_media_scoped_gate_and_control_ids(tmp_path):
+    import re
+
+    media_gates = {
+        "media",
+        "media_release",
+        "media_export",
+        "audio",
+        "audio_release",
+        "audio_export",
+    }
+    media_ctrl_re = re.compile(
+        r"^(?:media|audio)(?:[._:-](?:release|export|withheld|embed|bytes|stream))?(?:[._:-][a-z0-9._-]+)?$"
+    )
+
+    # 1. Missing audio release produces a media-only refusal layer.
+    store, record, _, _ = _seed_store(tmp_path / "r1")
+    rid = record["akousma_id"]
+    with store:
+        res = export_encounter_auditum(
+            store,
+            rid,
+            audience="editorial",
+            target_projection="redacted",
+            disclosure_review=_review(store, rid),
+            research_registry=[],
+            include_audio=True,
+            require_audio_release=False,
+        )
+    out1 = tmp_path / "audio-refusal.auditum"
+    out1.write_bytes(res["bytes"])
+    assert auditum.verify(out1, verify_signatures=False).ok
+    refusals = [
+        layer
+        for layer in _layers_from_archive(out1).values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusals) == 1
+    assert refusals[0]["gate"] in media_gates
+    assert refusals[0]["gate"] == "media_release"
+    assert refusals[0]["control_ids"] == ["media.release.withheld"]
+    assert all(media_ctrl_re.fullmatch(cid) for cid in refusals[0]["control_ids"])
+
+    # 2. Research sample refusal also carries explicit media-scoped refusal metadata.
+    store2, record2, _, sha2 = _seed_store(tmp_path / "r2", asset_id="rs_audio_002")
+    rid2 = record2["akousma_id"]
+    with store2:
+        res2 = export_encounter_auditum(
+            store2,
+            rid2,
+            audience="editorial",
+            target_projection="redacted",
+            disclosure_review=_review(store2, rid2),
+            research_registry=[
+                {
+                    "id": "rs_" + "a" * 24,
+                    "contract": "oida/research-sample/v1",
+                    "audience": "local",
+                    "exportable": False,
+                    "sha256": sha2,
+                    "record_id": rid2,
+                }
+            ],
+            include_audio=True,
+        )
+    out2 = tmp_path / "research-refusal.auditum"
+    out2.write_bytes(res2["bytes"])
+    assert auditum.verify(out2, verify_signatures=False).ok
+    refusals2 = [
+        layer
+        for layer in _layers_from_archive(out2).values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusals2) == 1
+    assert refusals2[0]["gate"] == "media_release"
+    assert refusals2[0]["control_ids"] == ["media.export.ephemeral_local"]
+    assert all(media_ctrl_re.fullmatch(cid) for cid in refusals2[0]["control_ids"])
+
+
 def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station):
     import threading
+    from email import policy as email_policy
+    from email.parser import BytesParser
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    def parse_multipart(content_type: str, body: bytes) -> dict[str, dict]:
+        raw_msg = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode() + body
+        msg = BytesParser(policy=email_policy.default).parsebytes(raw_msg)
+        assert msg.is_multipart(), content_type
+        parts: dict[str, dict] = {}
+        for part in msg.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            assert isinstance(name, str)
+            parts[name] = {
+                "filename": part.get_filename(),
+                "content_type": part.get_content_type(),
+                "payload": part.get_payload(decode=True) or b"",
+            }
+        return parts
 
     station, client = auditum_station
     workspace = station.parent
@@ -3191,8 +3321,15 @@ def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station
     thread.start()
     try:
         handoff = "/api/owner/station/auditum/germ-handoff"
+        germ_endpoint = f"http://127.0.0.1:{port}/akousma/auditum/import"
+        ws_headers = {
+            "X-Khipu-Workspace": "ws_testing",
+            "X-Khipu-Generation": "gen_1",
+            "X-Khipu-Binding": "bind_abc123",
+        }
+        secret_token = "germ-secret-fixture-token"
 
-        # 1. Strict SSRF/loopback URL rejection before any contact.
+        # 1. Strict SSRF/loopback URL and mode rejection before any contact.
         for bad_url in (
             f"https://127.0.0.1:{port}/auditum",
             f"http://example.com:{port}/auditum",
@@ -3210,58 +3347,114 @@ def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station
         ):
             r = client.post(handoff, json={"germ_url": bad_url, "akousma_id": rid})
             assert r.status_code == 400, (bad_url, r.text)
+        assert (
+            client.post(
+                handoff, json={"germ_url": germ_endpoint, "akousma_id": rid, "mode": "invalid"}
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                handoff,
+                json={
+                    "germ_url": germ_endpoint,
+                    "kind": "session_weave",
+                    "akousma_ids": [rid],
+                    "mode": "sound",
+                },
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                handoff,
+                json={
+                    "germ_url": germ_endpoint,
+                    "akousma_id": rid,
+                    "germ_token": "bad\r\ntoken",
+                },
+            ).status_code
+            == 400
+        )
         assert received == []
 
         # 2. Unreviewed export fails closed before contacting GERM.
         r_unrev = client.post(
             handoff,
-            json={
-                "germ_url": f"http://127.0.0.1:{port}/auditum/ingest",
-                "akousma_id": "akm_MISSING",
-            },
+            json={"germ_url": germ_endpoint, "akousma_id": "akm_MISSING"},
         )
         assert r_unrev.status_code == 404
         assert received == []
 
-        # 3. Valid encounter .auditum handoff.
+        # 3. Valid encounter .auditum handoff uses GERM-compatible multipart/form-data,
+        # forwards Bearer auth and X-Khipu-* workspace headers, and never echoes the token.
         ok = client.post(
             handoff,
-            json={"germ_url": f"http://127.0.0.1:{port}/auditum/ingest", "akousma_id": rid},
+            headers=ws_headers,
+            json={
+                "germ_url": germ_endpoint,
+                "akousma_id": rid,
+                "mode": "both",
+                "germ_token": secret_token,
+            },
         )
         assert ok.status_code == 200, ok.text
+        assert secret_token not in ok.text
         ok_body = ok.json()
         assert ok_body["ok"] is True
         assert ok_body["kind"] == "encounter"
+        assert ok_body["mode"] == "both"
         assert len(received) == 1
-        sent_path, sent_headers, sent_bytes = received[0]
-        assert sent_path == "/auditum/ingest"
-        assert sent_headers["Content-Type"] == "application/vnd.auditum+zip"
+        sent_path, sent_headers, sent_body = received[0]
+        assert sent_path == "/akousma/auditum/import"
+        assert sent_headers["Content-Type"].startswith("multipart/form-data; boundary=")
+        assert sent_headers["Authorization"] == f"Bearer {secret_token}"
+        for k, v in ws_headers.items():
+            assert sent_headers[k] == v
+        parts = parse_multipart(sent_headers["Content-Type"], sent_body)
+        assert set(parts) == {"mode", "file"}
+        assert parts["mode"]["payload"] == b"both"
+        assert parts["file"]["filename"].endswith(".auditum")
+        assert parts["file"]["content_type"] == "application/vnd.auditum+zip"
+        sent_bytes = parts["file"]["payload"]
         assert hashlib.sha256(sent_bytes).hexdigest() == ok_body["archive_sha256"]
         sent_file = tmp_path / "germ-received.auditum"
         sent_file.write_bytes(sent_bytes)
         assert auditum.verify(sent_file, verify_signatures=False).ok
 
-        # 4. Valid session_weave handoff.
+        # 4. Valid session_weave handoff sends mode=prompt, *.auditum.collection.json, and header token.
         ok_w = client.post(
             handoff,
+            headers={**ws_headers, "X-Germ-Authorization": f"Bearer {secret_token}"},
             json={
-                "germ_url": f"http://127.0.0.1:{port}/auditum/weave",
+                "germ_url": germ_endpoint,
                 "kind": "session_weave",
                 "akousma_ids": [rid],
                 "include_audio": False,
             },
         )
         assert ok_w.status_code == 200, ok_w.text
+        assert secret_token not in ok_w.text
         assert ok_w.json()["kind"] == "session_weave"
+        assert ok_w.json()["mode"] == "prompt"
         assert len(received) == 2
-        auditum.validate_collection(json.loads(received[1][2].decode("utf-8")))
+        w_headers, w_body = received[1][1], received[1][2]
+        assert w_headers["Authorization"] == f"Bearer {secret_token}"
+        for k, v in ws_headers.items():
+            assert w_headers[k] == v
+        w_parts = parse_multipart(w_headers["Content-Type"], w_body)
+        assert set(w_parts) == {"mode", "file"}
+        assert w_parts["mode"]["payload"] == b"prompt"
+        assert w_parts["file"]["filename"].endswith(".auditum.collection.json")
+        assert w_parts["file"]["content_type"] == "application/json"
+        auditum.validate_collection(json.loads(w_parts["file"]["payload"].decode("utf-8")))
 
         # 5. Redirect response from loopback receiver is refused (no SSRF bounce).
         response_mode["status"] = 302
         response_mode["location"] = "http://example.com/exfil"
         redir = client.post(
             handoff,
-            json={"germ_url": f"http://127.0.0.1:{port}/auditum/ingest", "akousma_id": rid},
+            json={"germ_url": germ_endpoint, "akousma_id": rid},
         )
         assert redir.status_code == 502
 
@@ -3270,7 +3463,7 @@ def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station
         response_mode["location"] = ""
         err = client.post(
             handoff,
-            json={"germ_url": f"http://127.0.0.1:{port}/auditum/ingest", "akousma_id": rid},
+            json={"germ_url": germ_endpoint, "akousma_id": rid},
         )
         assert err.status_code == 502
     finally:
@@ -3281,7 +3474,7 @@ def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station
     # 7. Closed loopback port returns clean 503 with helpful message.
     down = client.post(
         "/api/owner/station/auditum/germ-handoff",
-        json={"germ_url": f"http://127.0.0.1:{port}/auditum/ingest", "akousma_id": rid},
+        json={"germ_url": f"http://127.0.0.1:{port}/akousma/auditum/import", "akousma_id": rid},
     )
     assert down.status_code == 503
     assert "not reachable" in down.json()["detail"].lower()

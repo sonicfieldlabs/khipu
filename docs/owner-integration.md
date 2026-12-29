@@ -91,11 +91,19 @@ chronology, attestation, and consent checks:
   audiences shield absent identities and strip private fields. Set `format` to
   `collection` to download the raw JSON manifest.
 * `POST /api/owner/station/auditum/germ-handoff` authorizes one encounter
-  (`.auditum`) or a session weave (`auditum.collection/1`) before posting it to
-  an explicit loopback HTTP `germ_url` (`127.0.0.1`, `localhost`, or `[::1]`
-  with an explicit port and path, no credentials, query, fragment, proxy use,
-  or redirect following). Unreachable local GERM instances return HTTP 503 with
-  a clear retry or download message.
+  (`.auditum`) or a session weave (`auditum.collection/1`) before posting it as
+  `multipart/form-data` (`file` part plus `mode` field: `prompt`, `sound`, or
+  `both`; session weaves require `mode: "prompt"`) to an explicit loopback
+  HTTP `germ_url` (`127.0.0.1`, `localhost`, or `[::1]` with an explicit port
+  and path, no credentials, query, fragment, proxy use, or redirect following).
+  An optional owner-supplied bearer token (`X-Germ-Authorization` header or
+  `germ_token` field, held in memory only and never stored or logged) is
+  forwarded as `Authorization: Bearer <token>`, alongside active
+  `X-Khipu-Workspace`, `X-Khipu-Generation`, and `X-Khipu-Binding` headers.
+  Audio-only refusal layers carry `gate: "media_release"` and media-scoped
+  `control_ids` (`media.release.withheld` or `media.export.ephemeral_local`).
+  Unreachable local GERM instances return HTTP 503 with a clear retry or
+  download message.
 
 The Export Auditum dialog exposes **Download `.auditum`**, **Download session
 weave**, and **Send to GERM** alongside the existing legacy ZIP button.

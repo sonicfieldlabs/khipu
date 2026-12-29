@@ -136,7 +136,8 @@ test("ExportAuditum supports .auditum download, session weave, and loopback GERM
         JSON.stringify({
           ok: true,
           kind: "encounter",
-          target_url: "http://127.0.0.1:5320/auditum/ingest",
+          mode: "both",
+          target_url: "http://127.0.0.1:5320/akousma/auditum/import",
           status_code: 200,
           archive_sha256: "a".repeat(64),
         }),
@@ -199,13 +200,46 @@ test("ExportAuditum supports .auditum download, session weave, and loopback GERM
       /loopback/i,
     );
 
-    // Valid loopback URL succeeds with clear status confirmation.
-    await setGermInput("http://127.0.0.1:5320/auditum/ingest");
+    // Valid loopback URL sends mode + optional in-memory bearer token without persisting it.
+    await setGermInput("http://127.0.0.1:5320/akousma/auditum/import");
+    const modeSelect = [...dom.window.document.querySelectorAll("select")].find(
+      (s) => s.id.endsWith("-germ-mode"),
+    )!;
+    await act(async () => {
+      modeSelect.value = "both";
+      modeSelect.dispatchEvent(
+        new dom.window.Event("change", { bubbles: true }),
+      );
+      await settle();
+    });
+    const tokenInput = dom.window.document.querySelector(
+      'input[type="password"]',
+    ) as HTMLInputElement;
+    const tokenSetter = Object.getOwnPropertyDescriptor(
+      dom.window.HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    await act(async () => {
+      tokenSetter.call(tokenInput, "ephemeral-germ-token");
+      tokenInput.dispatchEvent(
+        new dom.window.Event("input", { bubbles: true }),
+      );
+      await settle();
+    });
     await click("Send to GERM");
-    assert.match(
-      dom.window.document.querySelector('[role="status"]')?.textContent ?? "",
-      /Sent \.auditum encounter to GERM/,
-    );
+    const handoffCall = calls.find((c) =>
+      c.url.endsWith("/api/owner/station/auditum/germ-handoff"),
+    )!;
+    const handoffBody = JSON.parse(String(handoffCall.options.body));
+    assert.equal(handoffBody.mode, "both");
+    assert.equal(handoffBody.germ_token, "ephemeral-germ-token");
+    assert.equal(dom.window.localStorage.length, 0);
+    assert.equal(dom.window.sessionStorage.length, 0);
+    const statusText =
+      dom.window.document.querySelector('[role="status"]')?.textContent ?? "";
+    assert.match(statusText, /Sent \.auditum encounter to GERM/);
+    assert.match(statusText, /mode both/);
+    assert.doesNotMatch(statusText, /ephemeral-germ-token/);
 
     // Unreachable GERM shows clean alert feedback.
     germStatus = 503;
@@ -214,6 +248,14 @@ test("ExportAuditum supports .auditum download, session weave, and loopback GERM
       dom.window.document.querySelector('[role="alert"]')?.textContent ?? "",
       /not reachable/i,
     );
+
+    // Closing dialog clears the in-memory token.
+    await click("Close");
+    await click("Export Auditum records");
+    const reopenedToken = dom.window.document.querySelector(
+      'input[type="password"]',
+    ) as HTMLInputElement;
+    assert.equal(reopenedToken.value, "");
   } finally {
     await act(async () => {
       root.unmount();
