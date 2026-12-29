@@ -1179,10 +1179,35 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
             raise HTTPException(409, "Active workspace mismatch")
         return svc
 
+    def _auditum_stream(payload: bytes, *, media_type: str, headers: dict[str, str]):
+        from fastapi.responses import StreamingResponse
+
+        def chunks():
+            chunk_size = 1024 * 1024
+            for offset in range(0, len(payload), chunk_size):
+                yield payload[offset : offset + chunk_size]
+
+        return StreamingResponse(
+            chunks(),
+            media_type=media_type,
+            headers={"Content-Length": str(len(payload)), **headers},
+        )
+
+    def _auditum_binary_headers(result: dict, filename: str) -> dict[str, str]:
+        return {
+            "Content-Length": str(result["archive_bytes"]),
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Auditum-Genesis-Id": result["genesis_id"],
+            "X-Auditum-Archive-Sha256": result["archive_sha256"],
+            "X-Auditum-Audience": result["audience"],
+            "X-Auditum-Projection": result["projection"],
+            "X-Auditum-Verified": "true" if result["verified"] else "false",
+        }
+
     @router.post("/api/owner/station/auditum/export")
     async def owner_auditum_export(request: Request):
-        from fastapi.responses import Response
-
         from .auditum_station import create_export
         from .station_package import slug
 
@@ -1198,16 +1223,10 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
         if response_format == "binary":
             payload = result["bytes"] or b""
             filename = f"{slug(akousma_id)}.auditum"
-            return Response(
-                content=payload,
+            return _auditum_stream(
+                payload,
                 media_type="application/vnd.auditum+zip",
-                headers={
-                    "Content-Disposition": f'attachment; filename="{filename}"',
-                    "Cache-Control": "no-store",
-                    "X-Content-Type-Options": "nosniff",
-                    "X-Auditum-Genesis-Id": result["genesis_id"],
-                    "X-Auditum-Archive-Sha256": result["archive_sha256"],
-                },
+                headers=_auditum_binary_headers(result, filename),
             )
         return {
             "contract": result["contract"],
@@ -1228,6 +1247,111 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
             "verified": result["verified"],
             "download_url": f"/api/owner/station/auditum/{export_name}",
         }
+
+    @router.api_route(
+        "/api/owner/station/auditum/records/{akousma_id}",
+        methods=["GET", "HEAD"],
+    )
+    async def owner_auditum_record_fast_path(
+        request: Request,
+        akousma_id: str,
+        audience: str = "editorial",
+        projection: str = "redacted",
+        include_audio: bool = True,
+        require_audio_release: bool = False,
+    ):
+        from fastapi.responses import Response
+
+        from .auditum_station import create_export
+        from .station_package import slug
+
+        svc = auditum_owner(request)
+        options = {
+            "akousma_id": akousma_id,
+            "audience": audience,
+            "projection": projection,
+            "include_audio": include_audio,
+            "require_audio_release": require_audio_release,
+        }
+        result, _ = await asyncio.to_thread(create_export, svc, options, persist=False)
+        headers = _auditum_binary_headers(result, f"{slug(result['akousma_id'])}.auditum")
+        if request.method == "HEAD":
+            return Response(media_type="application/vnd.auditum+zip", headers=headers)
+        return _auditum_stream(
+            result["bytes"] or b"",
+            media_type="application/vnd.auditum+zip",
+            headers=headers,
+        )
+
+    @router.post("/api/owner/station/auditum/session-weave")
+    async def owner_auditum_session_weave(request: Request):
+        from .auditum_station import create_session_weave
+        from .station_package import slug
+
+        svc = auditum_owner(request)
+        options = await body(request, limit=1024 * 1024)
+        response_format = options.pop("format", "metadata")
+        if response_format not in ("metadata", "collection"):
+            raise HTTPException(400, "Expected metadata or collection")
+        result = await asyncio.to_thread(create_session_weave, svc, options)
+        if response_format == "collection":
+            payload = json.dumps(
+                result["collection"],
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+            filename = f"{slug(result['session_id'])}.auditum-collection.json"
+            return _auditum_stream(
+                payload,
+                media_type="application/json",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Auditum-Collection-Schema": "auditum.collection/1",
+                    "X-Auditum-Audience": result["audience"],
+                    "X-Auditum-Projection": result["projection"],
+                },
+            )
+        return result
+
+    @router.post("/api/owner/station/auditum/germ-handoff")
+    async def owner_auditum_germ_handoff(request: Request):
+        from .auditum_station import send_to_germ
+        from .compatibility import workspace_headers
+        from .owner_binding import germ_binding
+
+        svc = auditum_owner(request)
+        options = await body(request, limit=1024 * 1024)
+        body_token = options.pop("germ_token", None)
+        header_token = request.headers.get("x-germ-authorization")
+        germ_token = header_token if header_token is not None else body_token
+        if workspace_context is not None:
+            forwarded_workspace = workspace_headers(
+                workspace_context.id,
+                workspace_context.generation,
+                germ_binding(workspace_context),
+                include_legacy=False,
+            )
+            for name, expected in forwarded_workspace.items():
+                for prefix in ("X-Khipu-", "X-Telar-", "X-Centaur-"):
+                    values = request.headers.getlist(prefix + name.removeprefix("X-Khipu-"))
+                    if any(value != expected for value in values):
+                        raise HTTPException(409, "GERM workspace binding mismatch")
+        else:
+            forwarded_workspace = {
+                name: request.headers[name]
+                for name in ("X-Khipu-Workspace", "X-Khipu-Generation", "X-Khipu-Binding")
+                if name in request.headers
+            }
+        return await asyncio.to_thread(
+            send_to_germ,
+            svc,
+            options,
+            germ_token=germ_token,
+            workspace_headers=forwarded_workspace,
+        )
 
     @router.api_route("/api/owner/station/auditum/{name}", methods=["GET", "HEAD"])
     def owner_auditum_file(request: Request, name: str):

@@ -80,9 +80,13 @@ uv run --no-sync khipu --store /absolute/path/to/akousmata-store
 Open http://127.0.0.1:5188. Khipu binds to loopback. Owner services are shown as unavailable
 until they are configured: to enable execution, give it explicit loopback owner origins and
 `--owner-controls` ([owner integration](docs/owner-integration.md)). This command installs and
-starts no model or owner service. The three local dependency wheels are pinned in `vendor/`; the
+starts no model or owner service. The four active local dependency wheels (`auditum 0.3.0`,
+`akousma 0.13.0`, `akousmata 0.12.0`, and `akouo-contract 0.13.2`) are pinned in `vendor/`; the
 [package guide](docs/local-packages.md) verifies and installs them, and
 `python3 scripts/check_local_packages.py` reports stale metadata before installing.
+Owner-approved portable `.auditum` (`v1.0-draft3`) encounter exports,
+`session_weave` collections, and loopback-only `Khipu -> GERM` handoffs are
+documented in [owner integration](docs/owner-integration.md).
 
 For several workspaces, supervised owners and verified switching, use the supervised launcher in
 [workspaces](docs/workspaces.md) (it serves on 5288 and runs Oída as a stub and GERM as a mock by

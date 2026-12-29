@@ -58,6 +58,7 @@ def _seed_store(
     store_dir: Path,
     *,
     asset_id: str = "seg_khipu_001",
+    summary: str = "Rain on a tin roof in a courtyard",
     tags: list[str] | None = None,
     location: dict | None = None,
     extra_extensions: dict | None = None,
@@ -78,7 +79,7 @@ def _seed_store(
         originating_app="oida",
         source_type="recorded",
         origin="live-input",
-        summary="Rain on a tin roof in a courtyard",
+        summary=summary,
         tags=tags or ["rain", "courtyard"],
         location=location
         or {"lat": 6.2442, "lon": -75.5812, "label": "private-yard", "source": "gps"},
@@ -2717,3 +2718,875 @@ def test_session_weave_validates_contradictory_decision_records_with_explicit_mo
             ],
         )
         auditum.validate_collection(ok)
+
+
+def test_draft3_cohort_versions_and_collection_schema_parity():
+    from importlib.metadata import version
+
+    from auditum._schemas import SCHEMAS
+
+    assert version("auditum") == "0.3.0"
+    assert version("akousma") == "0.13.0"
+    assert version("akousmata") == "0.12.0"
+    pinned = json.loads((ROOT / "src/khipu/collection.schema.json").read_text(encoding="utf-8"))
+    assert pinned == SCHEMAS["collection"]
+
+
+def test_public_encounter_subject_uses_granted_sanitized_summary_or_fallback(tmp_path):
+    from akousmata_app import publication
+
+    # 1. Granted summary becomes encounter.subject without leaking private fields.
+    store, record, _, sha = _seed_store(
+        tmp_path / "s1",
+        asset_id="private_asset_777",
+        location={"lat": 6.2442, "lon": -75.5812, "label": "secret-rooftop", "source": "gps"},
+    )
+    rid = record["akousma_id"]
+    station = tmp_path / "st1"
+    with store:
+        publication.grant(store, rid, ["summary", "tags"])
+        record_release(
+            station,
+            asset_id="private_asset_777",
+            record_id=rid,
+            audience="public",
+            authorized_by="private-op",
+            basis="Consent for public summary test",
+            source_terms="private-terms",
+            content_sha256=sha,
+            record_sha256=digest(record),
+            expires_at="2099-01-01T00:00:00Z",
+        )
+        review = {**_review(store, rid, audience="public"), "fields": ["summary"]}
+        res = export_encounter_auditum(
+            store,
+            rid,
+            audience="public",
+            disclosure_review=review,
+            research_registry=[],
+            audio_releases=station,
+        )
+    archive_path = tmp_path / "public-summary.auditum"
+    archive_path.write_bytes(res["bytes"])
+    assert auditum.verify(archive_path, verify_signatures=False).ok
+    layers = _layers_from_archive(archive_path)
+    assert layers[res["genesis_id"]]["subject"] == "Rain on a tin roof in a courtyard"
+    raw_all = json.dumps(layers)
+    for forbidden in (
+        "private_asset_777",
+        "secret-rooftop",
+        digest(record),
+        "private-op",
+        "private-terms",
+    ):
+        assert forbidden not in raw_all
+
+    # 2. Ungranted summary (tags-only grant) falls back to "Public encounter".
+    store2, record2, _, _ = _seed_store(tmp_path / "s2", asset_id="asset_tags_only")
+    rid2 = record2["akousma_id"]
+    with store2:
+        publication.grant(store2, rid2, ["tags"])
+        review2 = {**_review(store2, rid2, audience="public"), "fields": ["tags"]}
+        res2 = export_encounter_auditum(
+            store2,
+            rid2,
+            audience="public",
+            disclosure_review=review2,
+            research_registry=[],
+        )
+    archive2 = tmp_path / "public-tags-only.auditum"
+    archive2.write_bytes(res2["bytes"])
+    assert _layers_from_archive(archive2)[res2["genesis_id"]]["subject"] == "Public encounter"
+
+    # 3. Empty/whitespace summary falls back to "Public encounter".
+    store3, record3, _, _ = _seed_store(tmp_path / "s3")
+    record3["summary"] = "   \n\t  "
+    with store3:
+        store3.put(record3)
+        rid3 = record3["akousma_id"]
+        publication.grant(store3, rid3, ["summary"])
+        review3 = {**_review(store3, rid3, audience="public"), "fields": ["summary"]}
+        res3 = export_encounter_auditum(
+            store3,
+            rid3,
+            audience="public",
+            disclosure_review=review3,
+            research_registry=[],
+        )
+    archive3 = tmp_path / "public-empty.auditum"
+    archive3.write_bytes(res3["bytes"])
+    assert _layers_from_archive(archive3)[res3["genesis_id"]]["subject"] == "Public encounter"
+
+    # 4. Summary containing ungranted asset ID or record digest falls back to "Public encounter"
+    # and the ungranted asset ID must not survive anywhere in the exported archive.
+    store4, record4, _, _ = _seed_store(tmp_path / "s4", asset_id="secret_asset_leak_99")
+    record4["summary"] = "Captured with secret_asset_leak_99 in studio"
+    record4["tags"] = ["courtyard", "secret_asset_leak_99"]
+    with store4:
+        store4.put(record4)
+        rid4 = record4["akousma_id"]
+        publication.grant(store4, rid4, ["summary", "tags"])
+        review4 = {**_review(store4, rid4, audience="public"), "fields": ["summary", "tags"]}
+        res4 = export_encounter_auditum(
+            store4,
+            rid4,
+            audience="public",
+            disclosure_review=review4,
+            research_registry=[],
+        )
+    archive4 = tmp_path / "public-guarded.auditum"
+    archive4.write_bytes(res4["bytes"])
+    assert _layers_from_archive(archive4)[res4["genesis_id"]]["subject"] == "Public encounter"
+    with zipfile.ZipFile(archive4) as zf4:
+        raw_archive4 = b"".join(zf4.read(name) for name in zf4.namelist())
+    assert b"secret_asset_leak_99" not in raw_archive4
+    assert digest(record4).encode() not in raw_archive4
+    assert b"courtyard" in raw_archive4
+
+    # 5. Granted subject field is used when summary is not granted.
+    store5 = AkousmataStore(tmp_path / "s5")
+    wav5 = _wav_bytes()
+    sha5 = hashlib.sha256(wav5).hexdigest()
+    uri5 = store5.put_audio(wav5, ext="wav")
+    record5 = new_akousma(
+        audio={
+            "asset_id": "asset_subj_005",
+            "uri": uri5,
+            "content_hash": sha5,
+            "duration_seconds": 0.15,
+            "sample_rate": 16000,
+            "channels": 1,
+        },
+        originating_app="oida",
+        source_type="recorded",
+        origin="live-input",
+        summary="Ungranted summary text",
+        tags=["bells"],
+    )
+    record5["subject"] = "Morning bells over the plaza"
+    record5["provenance"]["consent_status"] = "owned"
+    with store5:
+        store5.put(record5)
+        rid5 = record5["akousma_id"]
+        publication.grant(store5, rid5, ["subject"])
+        review5 = {**_review(store5, rid5, audience="public"), "fields": ["subject"]}
+        res5 = export_encounter_auditum(
+            store5,
+            rid5,
+            audience="public",
+            disclosure_review=review5,
+            research_registry=[],
+        )
+    archive5 = tmp_path / "public-subject-field.auditum"
+    archive5.write_bytes(res5["bytes"])
+    assert (
+        _layers_from_archive(archive5)[res5["genesis_id"]]["subject"]
+        == "Morning bells over the plaza"
+    )
+
+
+def test_loopback_fast_path_streams_auditum_and_enforces_all_gates(
+    tmp_path, monkeypatch, auditum_station
+):
+    from akousmata_app import publication
+
+    from khipu.station_feed import OwnerReads
+
+    station, client = auditum_station
+    workspace = station.parent
+    store, record, _, wav_sha = _seed_store(workspace / "akousmata")
+    rid = record["akousma_id"]
+    reviews = station / "auditum-reviews"
+    reviews.mkdir()
+    (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
+    store.close()
+    record_release(
+        station,
+        asset_id="seg_khipu_001",
+        record_id=rid,
+        audience="editorial",
+        authorized_by="eme",
+        basis="fast path release",
+        content_sha256=wav_sha,
+        record_sha256=digest(record),
+        expires_at="2099-01-01T00:00:00Z",
+    )
+
+    fast_url = f"/api/owner/station/auditum/records/{rid}"
+    head = client.head(fast_url)
+    assert head.status_code == 200, head.text
+    assert head.headers["content-type"] == "application/vnd.auditum+zip"
+    assert head.headers["x-auditum-verified"] == "true"
+    assert head.headers["x-auditum-audience"] == "editorial"
+
+    resp = client.get(fast_url)
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/vnd.auditum+zip"
+    assert hashlib.sha256(resp.content).hexdigest() == resp.headers["x-auditum-archive-sha256"]
+    assert int(resp.headers["content-length"]) == len(resp.content)
+    # Fast-path must NOT persist a copy or legacy ZIP.
+    assert not (station / "feed" / "auditums").exists()
+    out = tmp_path / "fast-path.auditum"
+    out.write_bytes(resp.content)
+    assert auditum.verify(out, verify_signatures=False).ok
+
+    # Same gates as POST /export:
+    assert (
+        client.get(fast_url, params={"audience": "local", "projection": "full"}).status_code == 409
+    )
+    assert client.get(fast_url, params={"audience": "public"}).status_code == 409
+    assert client.get(fast_url, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert client.get(fast_url, headers={"X-Khipu-Agent": "assistant"}).status_code == 403
+    assert client.get("/api/owner/station/auditum/records/bad!id").status_code == 400
+    assert client.get("/api/owner/station/auditum/records/akm_MISSING").status_code == 404
+
+    with monkeypatch.context() as mp:
+        mp.setattr(OwnerReads, "visibility", lambda self, ids: dict.fromkeys(ids, "withheld"))
+        assert client.get(fast_url).status_code == 409
+
+    # Public fast-path uses granted sanitized summary.
+    with AkousmataStore(workspace / "akousmata") as reopened:
+        publication.grant(reopened, rid, ["summary"])
+        pub_review = {**_review(reopened, rid, audience="public"), "fields": ["summary"]}
+        (reviews / f"{rid}.public.redacted.json").write_text(json.dumps(pub_review))
+    pub_resp = client.get(fast_url, params={"audience": "public", "include_audio": "false"})
+    assert pub_resp.status_code == 200, pub_resp.text
+    pub_out = tmp_path / "fast-path-public.auditum"
+    pub_out.write_bytes(pub_resp.content)
+    pub_layers = _layers_from_archive(pub_out)
+    assert (
+        pub_layers[pub_resp.headers["x-auditum-genesis-id"]]["subject"]
+        == "Rain on a tin roof in a courtyard"
+    )
+
+    # Removing review immediately blocks fast-path.
+    (reviews / f"{rid}.editorial.redacted.json").unlink()
+    assert client.get(fast_url).status_code == 409
+
+
+def test_session_weave_endpoint_valid_and_fail_closed(tmp_path, monkeypatch, auditum_station):
+    from akousmata_app import publication
+
+    from khipu import control
+    from khipu.station_feed import OwnerReads
+
+    station, client = auditum_station
+    workspace = station.parent
+    store = AkousmataStore(workspace / "akousmata")
+    wav = _wav_bytes()
+    wav_sha = hashlib.sha256(wav).hexdigest()
+    uri = store.put_audio(wav, ext="wav")
+
+    def make_rec(summary: str, asset: str):
+        rec = new_akousma(
+            audio={
+                "asset_id": asset,
+                "uri": uri,
+                "content_hash": wav_sha,
+                "duration_seconds": 0.15,
+                "sample_rate": 16000,
+                "channels": 1,
+            },
+            originating_app="oida",
+            source_type="recorded",
+            origin="live-input",
+            summary=summary,
+            tags=["field"],
+            location={"lat": 6.2, "lon": -75.5, "label": "private-yard-loc", "source": "gps"},
+        )
+        rec["provenance"]["consent_status"] = "owned"
+        store.put(rec)
+        _grant(store, rec)
+        return rec
+
+    rec_a = make_rec("Morning river sound", "asset_a_001")
+    rec_b = make_rec("Evening wind in trees", "asset_b_002")
+    rec_leak = make_rec("Recorded via secret_weave_asset_88 in yard", "secret_weave_asset_88")
+    rec_forgotten = make_rec("Forgotten capture", "asset_f_003")
+    rec_unreviewed = make_rec("Unreviewed capture", "asset_u_004")
+    id_a, id_b, id_leak, id_f, id_u = (
+        rec_a["akousma_id"],
+        rec_b["akousma_id"],
+        rec_leak["akousma_id"],
+        rec_forgotten["akousma_id"],
+        rec_unreviewed["akousma_id"],
+    )
+    reviews = station / "auditum-reviews"
+    reviews.mkdir()
+    for rid in (id_a, id_b, id_leak):
+        (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
+        publication.grant(store, rid, ["summary"])
+        (reviews / f"{rid}.public.redacted.json").write_text(
+            json.dumps({**_review(store, rid, audience="public"), "fields": ["summary"]})
+        )
+    store.forget(id_f)
+    store.close()
+
+    run_svc = control.RunService(station / "control", {}, lambda *a, **kw: {})
+    run_ok = {
+        "id": "run_ok_01",
+        "status": "complete",
+        "stage": "complete",
+        "created_at": "2026-03-01T10:00:00Z",
+        "stage_started_at": "2026-03-01T10:01:00Z",
+        "updated_at": "2026-03-01T10:02:00Z",
+        "steps": [{"stage": "listening", "at": "2026-03-01T10:01:30Z"}],
+        "results": {"record_id": id_b},
+    }
+    run_interrupted = {
+        "id": "run_int_02",
+        "status": "needs_review",
+        "stage": "generation_review",
+        "created_at": "2026-03-01T11:00:00Z",
+        "stage_started_at": "2026-03-01T11:01:00Z",
+        "steps": [],
+        "results": {"record_id": id_a, "generation_review": {"status": "complete"}},
+    }
+    run_bad_chrono = {
+        "id": "run_bad_03",
+        "status": "complete",
+        "stage": "complete",
+        "created_at": "2026-03-01T12:00:00Z",
+        "stage_started_at": "2026-03-01T11:59:00Z",
+        "steps": [],
+        "results": {"record_id": id_a},
+    }
+    run_conflict = {
+        "id": "run_conf_04",
+        "status": "complete",
+        "stage": "complete",
+        "created_at": "2026-03-01T13:00:00Z",
+        "stage_started_at": "2026-03-01T13:01:00Z",
+        "steps": [],
+        "results": {"record_id": id_a, "akousma_id": id_b},
+    }
+    for run in (run_ok, run_interrupted, run_bad_chrono, run_conflict):
+        run_svc.save(run)
+
+    url = "/api/owner/station/auditum/session-weave"
+
+    # 1. Valid editorial weave combining akousma_ids + completed run_id.
+    resp = client.post(
+        url,
+        json={"session_id": "sess-weave-1", "akousma_ids": [id_a], "run_ids": ["run_ok_01"]},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["verified"] is True
+    assert data["member_count"] == 2
+    col = data["collection"]
+    assert col["schema"] == "auditum.collection/1"
+    assert col["collection_kind"] == "session_weave"
+    auditum.validate_collection(col)
+
+    # 2. format="collection" returns raw canonical JSON attachment.
+    dl = client.post(
+        url,
+        json={
+            "session_id": "sess-weave-dl",
+            "akousma_ids": [id_a, id_b],
+            "format": "collection",
+        },
+    )
+    assert dl.status_code == 200, dl.text
+    assert dl.headers["x-auditum-collection-schema"] == "auditum.collection/1"
+    auditum.validate_collection(dl.json())
+
+    # 3. Public weave strips private fields, scrubs ungranted asset IDs across summaries/titles/
+    # descriptions, and shields absent identity under surface_absence.
+    pub = client.post(
+        url,
+        json={
+            "session_id": "sess-weave-pub",
+            "title": "Walk with secret_weave_asset_88",
+            "description": "Contains secret_weave_asset_88",
+            "akousma_ids": [id_a, id_leak, id_f],
+            "audience": "public",
+            "missing_member_policy": "surface_absence",
+        },
+    )
+    assert pub.status_code == 200, pub.text
+    pub_col = pub.json()["collection"]
+    auditum.validate_collection(pub_col)
+    pub_text = json.dumps(pub_col)
+    for forbidden in (
+        id_f,
+        "private-yard-loc",
+        "asset_a_001",
+        "asset_b_002",
+        "asset_f_003",
+        "secret_weave_asset_88",
+        digest(rec_a),
+        digest(rec_leak),
+    ):
+        assert forbidden not in pub_text
+    assert any(m["status"] == "forgotten" for m in pub_col["members"])
+
+    # Session ID embedding an ungranted asset ID fails closed on public audience.
+    assert (
+        client.post(
+            url,
+            json={
+                "session_id": "sess-secret_weave_asset_88",
+                "akousma_ids": [id_leak],
+                "audience": "public",
+            },
+        ).status_code
+        == 409
+    )
+
+    # 4. Default fail_closed rejects forgotten or missing members.
+    assert client.post(url, json={"akousma_ids": [id_a, id_f]}).status_code == 409
+    assert client.post(url, json={"akousma_ids": [id_a, "akm_MISSING"]}).status_code == 404
+
+    # 5. Unauthorized, interrupted, contradictory, and forged-approval inputs ALWAYS fail closed.
+    assert (
+        client.post(
+            url,
+            json={"akousma_ids": [id_a, id_u], "missing_member_policy": "surface_absence"},
+        ).status_code
+        == 409
+    )
+    for bad_run in ("run_int_02", "run_bad_03", "run_conf_04", "run_missing"):
+        assert (
+            client.post(
+                url,
+                json={"run_ids": [bad_run], "missing_member_policy": "surface_absence"},
+            ).status_code
+            == 409
+        )
+    assert client.post(url, json={"akousma_ids": [id_a], "trusted_local": True}).status_code == 400
+    assert (
+        client.post(
+            url, json={"akousma_ids": [id_a]}, headers={"sec-fetch-site": "cross-site"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            url, json={"akousma_ids": [id_a]}, headers={"X-Khipu-Agent": "assistant"}
+        ).status_code
+        == 403
+    )
+    with monkeypatch.context() as mp:
+        mp.setattr(OwnerReads, "visibility", lambda self, ids: dict.fromkeys(ids, "withheld"))
+        assert (
+            client.post(
+                url,
+                json={"akousma_ids": [id_a], "missing_member_policy": "surface_absence"},
+            ).status_code
+            == 409
+        )
+
+
+def test_audio_only_refusal_emits_media_scoped_gate_and_control_ids(tmp_path):
+    import re
+
+    media_gates = {
+        "media",
+        "media_release",
+        "media_export",
+        "audio",
+        "audio_release",
+        "audio_export",
+    }
+    media_ctrl_re = re.compile(
+        r"^(?:media|audio)(?:[._:-](?:release|export|withheld|embed|bytes|stream))?(?:[._:-][a-z0-9._-]+)?$"
+    )
+
+    # 1. Missing audio release produces a media-only refusal layer.
+    store, record, _, _ = _seed_store(tmp_path / "r1")
+    rid = record["akousma_id"]
+    with store:
+        res = export_encounter_auditum(
+            store,
+            rid,
+            audience="editorial",
+            target_projection="redacted",
+            disclosure_review=_review(store, rid),
+            research_registry=[],
+            include_audio=True,
+            require_audio_release=False,
+        )
+    out1 = tmp_path / "audio-refusal.auditum"
+    out1.write_bytes(res["bytes"])
+    assert auditum.verify(out1, verify_signatures=False).ok
+    refusals = [
+        layer
+        for layer in _layers_from_archive(out1).values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusals) == 1
+    assert refusals[0]["gate"] in media_gates
+    assert refusals[0]["gate"] == "media_release"
+    assert refusals[0]["control_ids"] == ["media.release.withheld"]
+    assert all(media_ctrl_re.fullmatch(cid) for cid in refusals[0]["control_ids"])
+
+    # 2. Research sample refusal also carries explicit media-scoped refusal metadata.
+    store2, record2, _, sha2 = _seed_store(tmp_path / "r2", asset_id="rs_audio_002")
+    rid2 = record2["akousma_id"]
+    with store2:
+        res2 = export_encounter_auditum(
+            store2,
+            rid2,
+            audience="editorial",
+            target_projection="redacted",
+            disclosure_review=_review(store2, rid2),
+            research_registry=[
+                {
+                    "id": "rs_" + "a" * 24,
+                    "contract": "oida/research-sample/v1",
+                    "audience": "local",
+                    "exportable": False,
+                    "sha256": sha2,
+                    "record_id": rid2,
+                }
+            ],
+            include_audio=True,
+        )
+    out2 = tmp_path / "research-refusal.auditum"
+    out2.write_bytes(res2["bytes"])
+    assert auditum.verify(out2, verify_signatures=False).ok
+    refusals2 = [
+        layer
+        for layer in _layers_from_archive(out2).values()
+        if layer.get("kind") == "governance" and layer.get("subtype") == "refusal"
+    ]
+    assert len(refusals2) == 1
+    assert refusals2[0]["gate"] == "media_release"
+    assert refusals2[0]["control_ids"] == ["media.export.ephemeral_local"]
+    assert all(media_ctrl_re.fullmatch(cid) for cid in refusals2[0]["control_ids"])
+
+
+@pytest.fixture
+def managed_handoff(tmp_path, monkeypatch, auditum_station):
+    from khipu.workspace import WorkspaceRegistry
+
+    registry = WorkspaceRegistry(tmp_path / "managed")
+    registry.ensure_defaults()
+    context = registry.publish_active("testing")
+    station = context.paths["station"]
+    monkeypatch.setenv("KHIPU_STATION_ROOT", str(station))
+    monkeypatch.setenv("AKOUSMATA_PATH", str(context.paths["akousmata"]))
+    reviews = station / "auditum-reviews"
+    reviews.mkdir(parents=True)
+    ids = []
+    for asset, summary, tags in (
+        ("seg_rain", "Rain on the roof", ["rain"]),
+        ("seg_wind", "Wind in the reeds", ["research_sample"]),
+    ):
+        store, record, _, _ = _seed_store(
+            context.paths["akousmata"], asset_id=asset, summary=summary, tags=tags
+        )
+        with store:
+            rid = record["akousma_id"]
+            ids.append(rid)
+            (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
+    app = create_app(
+        tmp_path / "static",
+        owner_urls={"oida": "http://127.0.0.1:5191", "germ": "http://127.0.0.1:5192"},
+        workspace_context=context,
+        workspace_registry=registry,
+    )
+    headers = {"X-Khipu-Workspace": context.id, "X-Khipu-Generation": context.generation}
+    return context, TestClient(app, client=LOOPBACK, headers=headers), ids
+
+
+def test_germ_handoff_uses_active_binding_and_reviewed_members(managed_handoff, monkeypatch):
+    from email import policy
+    from email.parser import BytesParser
+
+    from khipu import auditum_station
+    from khipu.compatibility import workspace_headers
+
+    context, client, ids = managed_handoff
+    path = "/api/owner/station/auditum/germ-handoff"
+    options = {"germ_url": "http://127.0.0.1:5192/akousma/auditum/import", "akousma_ids": ids}
+    expected = hashlib.sha256(
+        json.dumps(
+            ["germ", context.id, context.generation, str(context.paths["germ"].resolve())],
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    received = []
+    exports = []
+    export = auditum_station.export_encounter_auditum
+
+    def record_export(*args, **kwargs):
+        result = export(*args, **kwargs)
+        exports.append(result)
+        return result
+
+    def receive(**kwargs):
+        received.append(kwargs)
+        return 200, "{}"
+
+    monkeypatch.setattr(auditum_station, "export_encounter_auditum", record_export)
+    monkeypatch.setattr(auditum_station, "_post_loopback_germ", receive)
+    for headers in (
+        {"X-Khipu-Binding": "stale"},
+        {"X-Khipu-Binding": ""},
+        {**workspace_headers(context.id, context.generation, "stale"), "X-Khipu-Binding": expected},
+        [("X-Khipu-Binding", expected), ("X-Khipu-Binding", "stale")],
+    ):
+        assert client.post(path, json=options, headers=headers).status_code == 409
+    assert not exports and not received
+
+    response = client.post(path, json=options)
+    assert response.status_code == 200, response.text
+    assert response.json()["member_count"] == 2
+    assert len(received) == 1 and len(exports) == 2
+    headers = received[0]["headers"]
+    assert headers["X-Khipu-Binding"] == expected
+    message = BytesParser(policy=policy.default).parsebytes(
+        f"Content-Type: {headers['Content-Type']}\r\n\r\n".encode() + received[0]["payload"]
+    )
+    parts = list(message.iter_parts())
+    assert [part.get_param("name", header="content-disposition") for part in parts] == [
+        "mode",
+        "file",
+        "member_files",
+        "member_files",
+    ]
+    collection = json.loads(parts[1].get_payload(decode=True))
+    assert collection["missing_member_policy"] == "fail_closed"
+    assert {m["genesis_id"] for m in collection["members"]} == {e["genesis_id"] for e in exports}
+    assert [p.get_payload(decode=True) for p in parts[2:]] == [e["bytes"] for e in exports]
+    assert not any(e["audio_included"] for e in exports)
+
+    monkeypatch.setattr(
+        auditum_station, "_GERM_UPLOAD_LIMIT", sum(len(e["bytes"]) for e in exports)
+    )
+    assert client.post(path, json=options).status_code == 413
+    (context.paths["station"] / "auditum-reviews" / f"{ids[1]}.editorial.redacted.json").unlink()
+    assert client.post(path, json=options).status_code == 409
+    assert len(received) == 1
+
+
+def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station):
+    import threading
+    from email import policy as email_policy
+    from email.parser import BytesParser
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    def parse_multipart(content_type: str, body: bytes) -> dict[str, dict]:
+        raw_msg = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode() + body
+        msg = BytesParser(policy=email_policy.default).parsebytes(raw_msg)
+        assert msg.is_multipart(), content_type
+        parts: dict[str, dict] = {}
+        for part in msg.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            assert isinstance(name, str)
+            parts[name] = {
+                "filename": part.get_filename(),
+                "content_type": part.get_content_type(),
+                "payload": part.get_payload(decode=True) or b"",
+            }
+        return parts
+
+    station, client = auditum_station
+    workspace = station.parent
+    store, record, _, wav_sha = _seed_store(workspace / "akousmata")
+    rid = record["akousma_id"]
+    reviews = station / "auditum-reviews"
+    reviews.mkdir()
+    (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
+    store.close()
+    record_release(
+        station,
+        asset_id="seg_khipu_001",
+        record_id=rid,
+        audience="editorial",
+        authorized_by="eme",
+        basis="germ handoff release",
+        content_sha256=wav_sha,
+        record_sha256=digest(record),
+        expires_at="2099-01-01T00:00:00Z",
+    )
+
+    received: list[tuple[str, dict[str, str], bytes]] = []
+    response_mode = {"status": 200, "location": ""}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length)
+            received.append((self.path, dict(self.headers.items()), body))
+            self.send_response(response_mode["status"])
+            if response_mode["location"]:
+                self.send_header("Location", response_mode["location"])
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}')
+
+        def log_message(self, *args):
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        handoff = "/api/owner/station/auditum/germ-handoff"
+        germ_endpoint = f"http://127.0.0.1:{port}/akousma/auditum/import"
+        ws_headers = {
+            "X-Khipu-Workspace": "ws_testing",
+            "X-Khipu-Generation": "gen_1",
+            "X-Khipu-Binding": "bind_abc123",
+        }
+        secret_token = "germ-secret-fixture-token"
+
+        # 1. Strict SSRF/loopback URL and mode rejection before any contact.
+        for bad_url in (
+            f"https://127.0.0.1:{port}/auditum",
+            f"http://example.com:{port}/auditum",
+            f"http://127.1:{port}/auditum",
+            f"http://127.0.0.1.evil.test:{port}/auditum",
+            "http://169.254.169.254:80/latest",
+            f"http://user:pass@127.0.0.1:{port}/auditum",
+            f"http://127.0.0.1:{port}/auditum?next=http://example.com",
+            f"http://127.0.0.1:{port}/auditum#frag",
+            "http://127.0.0.1/auditum",
+            f"http://127.0.0.1:{port}/",
+            f"http://[::ffff:127.0.0.1]:{port}/auditum",
+            f"http://127.0.0.1:{port}/../secret",
+            f"http://127.0.0.1:0{port}/auditum",
+        ):
+            r = client.post(handoff, json={"germ_url": bad_url, "akousma_id": rid})
+            assert r.status_code == 400, (bad_url, r.text)
+        assert (
+            client.post(
+                handoff, json={"germ_url": germ_endpoint, "akousma_id": rid, "mode": "invalid"}
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                handoff,
+                json={
+                    "germ_url": germ_endpoint,
+                    "kind": "session_weave",
+                    "akousma_ids": [rid],
+                    "mode": "sound",
+                },
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                handoff,
+                json={
+                    "germ_url": germ_endpoint,
+                    "akousma_id": rid,
+                    "germ_token": "bad\r\ntoken",
+                },
+            ).status_code
+            == 400
+        )
+        assert received == []
+
+        # 2. Unreviewed export fails closed before contacting GERM.
+        r_unrev = client.post(
+            handoff,
+            json={"germ_url": germ_endpoint, "akousma_id": "akm_MISSING"},
+        )
+        assert r_unrev.status_code == 404
+        assert received == []
+
+        # 3. Valid encounter .auditum handoff uses GERM-compatible multipart/form-data,
+        # forwards Bearer auth and X-Khipu-* workspace headers, and never echoes the token.
+        ok = client.post(
+            handoff,
+            headers=ws_headers,
+            json={
+                "germ_url": germ_endpoint,
+                "akousma_id": rid,
+                "mode": "both",
+                "germ_token": secret_token,
+            },
+        )
+        assert ok.status_code == 200, ok.text
+        assert secret_token not in ok.text
+        ok_body = ok.json()
+        assert ok_body["ok"] is True
+        assert ok_body["kind"] == "encounter"
+        assert ok_body["mode"] == "both"
+        assert len(received) == 1
+        sent_path, sent_headers, sent_body = received[0]
+        assert sent_path == "/akousma/auditum/import"
+        assert sent_headers["Content-Type"].startswith("multipart/form-data; boundary=")
+        assert sent_headers["Authorization"] == f"Bearer {secret_token}"
+        for k, v in ws_headers.items():
+            assert sent_headers[k] == v
+        parts = parse_multipart(sent_headers["Content-Type"], sent_body)
+        assert set(parts) == {"mode", "file"}
+        assert parts["mode"]["payload"] == b"both"
+        assert parts["file"]["filename"].endswith(".auditum")
+        assert parts["file"]["content_type"] == "application/vnd.auditum+zip"
+        sent_bytes = parts["file"]["payload"]
+        assert hashlib.sha256(sent_bytes).hexdigest() == ok_body["archive_sha256"]
+        sent_file = tmp_path / "germ-received.auditum"
+        sent_file.write_bytes(sent_bytes)
+        assert auditum.verify(sent_file, verify_signatures=False).ok
+
+        # 4. Valid session_weave handoff sends mode=prompt, *.auditum.collection.json, and header token.
+        ok_w = client.post(
+            handoff,
+            headers={**ws_headers, "X-Germ-Authorization": f"Bearer {secret_token}"},
+            json={
+                "germ_url": germ_endpoint,
+                "kind": "session_weave",
+                "akousma_ids": [rid],
+                "include_audio": False,
+            },
+        )
+        assert ok_w.status_code == 200, ok_w.text
+        assert secret_token not in ok_w.text
+        assert ok_w.json()["kind"] == "session_weave"
+        assert ok_w.json()["mode"] == "prompt"
+        assert len(received) == 2
+        w_headers, w_body = received[1][1], received[1][2]
+        assert w_headers["Authorization"] == f"Bearer {secret_token}"
+        for k, v in ws_headers.items():
+            assert w_headers[k] == v
+        w_parts = parse_multipart(w_headers["Content-Type"], w_body)
+        assert set(w_parts) == {"mode", "file", "member_files"}
+        assert w_parts["mode"]["payload"] == b"prompt"
+        assert w_parts["file"]["filename"].endswith(".auditum.collection.json")
+        assert w_parts["file"]["content_type"] == "application/json"
+        collection = auditum.validate_collection(json.loads(w_parts["file"]["payload"]))
+        assert w_parts["member_files"]["content_type"] == "application/vnd.auditum+zip"
+        member_file = tmp_path / "member.auditum"
+        member_file.write_bytes(w_parts["member_files"]["payload"])
+        member = auditum.verify(member_file, verify_signatures=False)
+        assert member.ok
+        assert member.manifest["genesis_id"] == collection["members"][0]["genesis_id"]
+
+        # 5. Redirect response from loopback receiver is refused (no SSRF bounce).
+        response_mode["status"] = 302
+        response_mode["location"] = "http://example.com/exfil"
+        redir = client.post(
+            handoff,
+            json={"germ_url": germ_endpoint, "akousma_id": rid},
+        )
+        assert redir.status_code == 502
+
+        # 6. Error status from GERM returns 502 cleanly.
+        response_mode["status"] = 500
+        response_mode["location"] = ""
+        err = client.post(
+            handoff,
+            json={"germ_url": germ_endpoint, "akousma_id": rid},
+        )
+        assert err.status_code == 502
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+    # 7. Closed loopback port returns clean 503 with helpful message.
+    down = client.post(
+        "/api/owner/station/auditum/germ-handoff",
+        json={"germ_url": f"http://127.0.0.1:{port}/akousma/auditum/import", "akousma_id": rid},
+    )
+    assert down.status_code == 503
+    assert "not reachable" in down.json()["detail"].lower()

@@ -185,6 +185,106 @@ def _clean_sha256_hex(value: Any) -> str | None:
     return cleaned if _SHA256_HEX_RE.fullmatch(cleaned) else None
 
 
+def contains_protected_public_token(
+    text: str,
+    *,
+    asset_ids: tuple[str, ...] = (),
+    digests_hex: tuple[str, ...] = (),
+) -> bool:
+    """Return True if text contains a file: URI, protected digest, or ungranted asset ID."""
+    if re.search(r"(?<![a-z0-9+.-])file:", text, re.I):
+        return True
+    lower = text.lower()
+    if any(token and token.lower() in lower for token in digests_hex):
+        return True
+    for aid in asset_ids:
+        clean = aid.strip() if isinstance(aid, str) else ""
+        if not clean:
+            continue
+        if (
+            (len(clean) >= 6 or any(ch in clean for ch in "_-0123456789"))
+            and clean.lower() in lower
+        ) or re.search(
+            rf"(?<![A-Za-z0-9_-]){re.escape(clean)}(?![A-Za-z0-9_-])",
+            text,
+            re.I,
+        ):
+            return True
+    return False
+
+
+_PUBLIC_ENVELOPE_KEYS = frozenset(
+    {"projection_contract", "akousma_id", "created_at", "source_schema_version"}
+)
+
+
+def redact_public_value(
+    value: Any,
+    *,
+    asset_ids: tuple[str, ...] = (),
+    digests_hex: tuple[str, ...] = (),
+    preserve_envelope: bool = False,
+) -> Any:
+    """Recursively drop public metadata carrying ungranted asset IDs, digests, or file: URIs."""
+    if isinstance(value, str):
+        if contains_protected_public_token(value, asset_ids=asset_ids, digests_hex=digests_hex):
+            return None
+        return value
+    if isinstance(value, list):
+        return [
+            cleaned
+            for item in value
+            if (
+                cleaned := redact_public_value(
+                    item,
+                    asset_ids=asset_ids,
+                    digests_hex=digests_hex,
+                )
+            )
+            is not None
+        ]
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            key_name = str(k)
+            if key_name in ("asset_id", "record_sha256", "media_sha256"):
+                continue
+            if preserve_envelope and key_name in _PUBLIC_ENVELOPE_KEYS:
+                out[key_name] = v
+                continue
+            cleaned = redact_public_value(
+                v,
+                asset_ids=asset_ids,
+                digests_hex=digests_hex,
+            )
+            if cleaned is not None:
+                out[key_name] = cleaned
+        return out
+    return value
+
+
+def _public_encounter_subject(
+    public: dict[str, Any],
+    *,
+    asset_ids: tuple[str, ...] = (),
+    digests_hex: tuple[str, ...] = (),
+) -> str:
+    """Return a sanitized disclosed summary/title for a public encounter, or a neutral label."""
+    for key in ("summary", "subject"):
+        value = public.get(key)
+        if not isinstance(value, str):
+            continue
+        cleaned = "".join(ch if (ch.isprintable() and ch not in "\r\n\t") else " " for ch in value)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if not cleaned:
+            continue
+        candidate = cleaned[:2048]
+        if contains_protected_public_token(candidate, asset_ids=asset_ids, digests_hex=digests_hex):
+            continue
+        return candidate
+    return "Public encounter"
+
+
 def _is_research_sample(
     record: dict[str, Any],
     *,
@@ -464,15 +564,43 @@ def export_encounter_auditum(
                         "attributed_to": base_authority,
                     }
                 )
+            protected_asset_ids = tuple(
+                dict.fromkeys(
+                    aid
+                    for aid in (
+                        asset_id,
+                        ((effective.get("audio") or {}).get("asset_id")),
+                        matched_release.asset_id if matched_release is not None else None,
+                    )
+                    if isinstance(aid, str) and aid.strip()
+                )
+            )
+            protected_digests = tuple(
+                dict.fromkeys(
+                    tok
+                    for tok in (digest(record), actual_sha)
+                    if isinstance(tok, str) and tok.strip()
+                )
+            )
+            redacted_public = redact_public_value(
+                public,
+                asset_ids=protected_asset_ids,
+                digests_hex=protected_digests,
+                preserve_envelope=True,
+            )
             auditum.init_bundle(
                 work_dir,
-                subject="Public encounter",
+                subject=_public_encounter_subject(
+                    redacted_public,
+                    asset_ids=protected_asset_ids,
+                    digests_hex=protected_digests,
+                ),
                 profiles=[KHIPU_PROFILE_ID],
                 logical_ids=[f"urn:sfl:akousma:{akousma_id}"],
                 created_at=_normalize_utc_z(record["created_at"]),
                 media_entries=media,
                 media_files=files,
-                ext={KHIPU_PROFILE_ID: {"metadata": public}},
+                ext={KHIPU_PROFILE_ID: {"metadata": redacted_public}},
                 media_absence=None
                 if media or files
                 else {"absence_kind": "unavailable", "attributed_to": base_authority},
@@ -563,6 +691,10 @@ def export_encounter_auditum(
                 "kind": "governance",
                 "subtype": "refusal",
                 "authority": refusal_policy_authority,
+                "gate": "media_release",
+                "control_ids": [
+                    "media.export.ephemeral_local" if is_research else "media.release.withheld"
+                ],
                 "absence_kind": "refused",
                 "attributed_to": refusal_policy_authority,
                 "reason": audio_refusal_reason[:2048],
@@ -1861,5 +1993,7 @@ __all__ = [
     "MOVE_ROLES",
     "RESEARCH_SAMPLE_ATTRIBUTION",
     "build_session_collection",
+    "contains_protected_public_token",
     "export_encounter_auditum",
+    "redact_public_value",
 ]

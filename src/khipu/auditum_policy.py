@@ -31,19 +31,7 @@ def _lineage_time(value):
         raise AuditumExportError("A zoned lineage timestamp is required") from exc
 
 
-def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
-    basis = raw.get("basis")
-    run_id = basis.get("run_id") if isinstance(basis, dict) else None
-    if (
-        not isinstance(run_id, str)
-        or not run_id.strip()
-        or identifier not in (raw.get("child_record_id"), raw.get("parent_record_id"))
-    ):
-        raise AuditumExportError("Missing lineage run or unrelated record")
-    runs = [run for run in recorded_runs if run.get("id") == run_id]
-    if len(runs) != 1:
-        raise AuditumExportError("Missing or ambiguous recorded lineage run")
-    run = runs[0]
+def _check_generation_review_run(run, *, receipt_time=None, expected_record_id=None):
     results = run.get("results")
     review = results.get("generation_review") if isinstance(results, dict) else None
     steps = run.get("steps")
@@ -54,7 +42,7 @@ def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
         or run.get("stage") not in ("complete", "generation_review")
         or not isinstance(review, dict)
         or review.get("status") != "complete"
-        or results.get("record_id") != raw["parent_record_id"]
+        or (expected_record_id is not None and results.get("record_id") != expected_record_id)
         or not isinstance(steps, list)
         or not steps
         or any(not isinstance(step, dict) for step in steps)
@@ -62,8 +50,6 @@ def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
     ):
         raise AuditumExportError("Inconsistent generation review receipt")
 
-    timestamp = raw.get("attested_at")
-    when = _lineage_time(timestamp)
     created = _lineage_time(run.get("created_at"))
     started = _lineage_time(run.get("stage_started_at"))
     completed = _lineage_time(steps[-1].get("at"))
@@ -81,11 +67,106 @@ def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
     if receipt_time is not None:
         upper = min(upper, _lineage_time(receipt_time))
     if (
-        not created <= started <= completed <= when <= upper
+        not created <= started <= completed <= upper
         or (
             "created_at" in review
             and not started <= _lineage_time(review["created_at"]) <= completed
         )
+        or ("updated_at" in run and not completed <= _lineage_time(run["updated_at"]) <= upper)
+    ):
+        raise AuditumExportError("Attestation chronology conflicts with the recorded run")
+    return review, completed, upper
+
+
+def validate_run_for_weave(run, *, receipt_time=None):
+    """Validate a recorded run is complete, chronologically consistent, and names one record."""
+    if not isinstance(run, dict):
+        raise AuditumExportError("Invalid recorded run")
+    if run.get("status") != "complete":
+        raise AuditumExportError("Run is not complete")
+    stage = run.get("stage")
+    if stage not in ("complete", "generation_review"):
+        raise AuditumExportError("Run stage is not complete")
+    results = run.get("results")
+    if not isinstance(results, dict):
+        raise AuditumExportError("Run has no results")
+    steps = run.get("steps")
+    has_review = (
+        stage == "generation_review"
+        or "generation_review" in results
+        or (
+            isinstance(steps, list)
+            and any(
+                isinstance(step, dict) and step.get("stage") == "generation_review"
+                for step in steps
+            )
+        )
+    )
+    if has_review:
+        _check_generation_review_run(run, receipt_time=receipt_time)
+    else:
+        created = _lineage_time(run.get("created_at"))
+        upper = datetime.now(UTC)
+        if receipt_time is not None:
+            upper = min(upper, _lineage_time(receipt_time))
+        if created > upper:
+            raise AuditumExportError("Run timestamp is in the future")
+        if "stage_started_at" in run and run["stage_started_at"] is not None:
+            started = _lineage_time(run["stage_started_at"])
+            if not created <= started <= upper:
+                raise AuditumExportError("Run stage chronology is inconsistent")
+        else:
+            started = None
+        previous = created
+        if steps is not None:
+            if not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps):
+                raise AuditumExportError("Run steps are malformed")
+            for step in steps:
+                at = _lineage_time(step.get("at"))
+                if not previous <= at <= upper:
+                    raise AuditumExportError("Run step chronology is inconsistent")
+                previous = at
+        if "updated_at" in run and run["updated_at"] is not None:
+            updated = _lineage_time(run["updated_at"])
+            lower = max(previous, started) if started is not None else previous
+            if not lower <= updated <= upper:
+                raise AuditumExportError("Run updated_at chronology is inconsistent")
+    rec_id = results.get("record_id")
+    akm_id = results.get("akousma_id")
+    if rec_id is not None and (not isinstance(rec_id, str) or not rec_id.strip()):
+        raise AuditumExportError("Run record_id is invalid")
+    if akm_id is not None and (not isinstance(akm_id, str) or not akm_id.strip()):
+        raise AuditumExportError("Run akousma_id is invalid")
+    if rec_id is not None and akm_id is not None and rec_id.strip() != akm_id.strip():
+        raise AuditumExportError("Run record_id and akousma_id conflict")
+    resolved = (rec_id or akm_id or "").strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", resolved):
+        raise AuditumExportError("Run does not identify a valid encounter record")
+    return resolved
+
+
+def validate_attestation(raw, recorded_runs, identifier, *, receipt_time=None):
+    basis = raw.get("basis")
+    run_id = basis.get("run_id") if isinstance(basis, dict) else None
+    if (
+        not isinstance(run_id, str)
+        or not run_id.strip()
+        or identifier not in (raw.get("child_record_id"), raw.get("parent_record_id"))
+    ):
+        raise AuditumExportError("Missing lineage run or unrelated record")
+    runs = [run for run in recorded_runs if run.get("id") == run_id]
+    if len(runs) != 1:
+        raise AuditumExportError("Missing or ambiguous recorded lineage run")
+    run = runs[0]
+    review, completed, upper = _check_generation_review_run(
+        run,
+        receipt_time=receipt_time,
+        expected_record_id=raw["parent_record_id"],
+    )
+    timestamp = raw.get("attested_at")
+    when = _lineage_time(timestamp)
+    if (
+        not completed <= when <= upper
         or ("updated_at" in run and not completed <= _lineage_time(run["updated_at"]) <= when)
         or ("attested_at" in review and _lineage_time(review["attested_at"]) != when)
     ):
