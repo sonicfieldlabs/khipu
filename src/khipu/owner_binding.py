@@ -44,28 +44,39 @@ _IDENTITY_TTL_SECONDS = 2.0
 WORKSPACE_INDEPENDENT_OWNERS = frozenset({"cosmoaudition"})
 
 
+def _fingerprint(owner, context, *roots) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            [owner, context.id, context.generation, *map(str, roots)], separators=(",", ":")
+        ).encode()
+    ).hexdigest()
+
+
+def germ_binding(context) -> str:
+    """Bind local handoffs to the same output root as GERM's owner identity."""
+    if not context.id or not context.generation or context.generation == "pending":
+        raise HTTPException(409, "A verified workspace generation is required")
+    return _fingerprint("germ", context, context.paths["germ"].resolve())
+
+
 def configure(origins: dict[str, str], context) -> None:
     global _expected, _workspace
     workspace_id = context.id if context else None
     generation = context.generation if context else None
     fingerprints = {}
     if context and generation != "pending":
-        roots = {
-            "akousmata": [str(context.paths["akousmata"])],
-            "germ": [str(context.paths["germ"])],
-            "oida": [
-                str(context.paths["oida"]),
-                str(context.paths["oida_audio"]),
-                str(context.trial_root),
-                str(context.paths["akousmata"]),
-            ],
+        fingerprints = {
+            "akousmata": _fingerprint("akousmata", context, context.paths["akousmata"]),
+            "germ": germ_binding(context),
+            "oida": _fingerprint(
+                "oida",
+                context,
+                context.paths["oida"],
+                context.paths["oida_audio"],
+                context.trial_root,
+                context.paths["akousmata"],
+            ),
         }
-        for owner, values in roots.items():
-            fingerprints[owner] = hashlib.sha256(
-                json.dumps(
-                    [owner, workspace_id, generation, *values], separators=(",", ":")
-                ).encode()
-            ).hexdigest()
     with _lock:
         _workspace = context
         _identity_cache.clear()

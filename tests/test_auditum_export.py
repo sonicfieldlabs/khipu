@@ -58,6 +58,7 @@ def _seed_store(
     store_dir: Path,
     *,
     asset_id: str = "seg_khipu_001",
+    summary: str = "Rain on a tin roof in a courtyard",
     tags: list[str] | None = None,
     location: dict | None = None,
     extra_extensions: dict | None = None,
@@ -78,7 +79,7 @@ def _seed_store(
         originating_app="oida",
         source_type="recorded",
         origin="live-input",
-        summary="Rain on a tin roof in a courtyard",
+        summary=summary,
         tags=tags or ["rain", "courtyard"],
         location=location
         or {"lat": 6.2442, "lon": -75.5812, "label": "private-yard", "source": "gps"},
@@ -3257,6 +3258,111 @@ def test_audio_only_refusal_emits_media_scoped_gate_and_control_ids(tmp_path):
     assert all(media_ctrl_re.fullmatch(cid) for cid in refusals2[0]["control_ids"])
 
 
+@pytest.fixture
+def managed_handoff(tmp_path, monkeypatch, auditum_station):
+    from khipu.workspace import WorkspaceRegistry
+
+    registry = WorkspaceRegistry(tmp_path / "managed")
+    registry.ensure_defaults()
+    context = registry.publish_active("testing")
+    station = context.paths["station"]
+    monkeypatch.setenv("KHIPU_STATION_ROOT", str(station))
+    monkeypatch.setenv("AKOUSMATA_PATH", str(context.paths["akousmata"]))
+    reviews = station / "auditum-reviews"
+    reviews.mkdir(parents=True)
+    ids = []
+    for asset, summary, tags in (
+        ("seg_rain", "Rain on the roof", ["rain"]),
+        ("seg_wind", "Wind in the reeds", ["research_sample"]),
+    ):
+        store, record, _, _ = _seed_store(
+            context.paths["akousmata"], asset_id=asset, summary=summary, tags=tags
+        )
+        with store:
+            rid = record["akousma_id"]
+            ids.append(rid)
+            (reviews / f"{rid}.editorial.redacted.json").write_text(json.dumps(_review(store, rid)))
+    app = create_app(
+        tmp_path / "static",
+        owner_urls={"oida": "http://127.0.0.1:5191", "germ": "http://127.0.0.1:5192"},
+        workspace_context=context,
+        workspace_registry=registry,
+    )
+    headers = {"X-Khipu-Workspace": context.id, "X-Khipu-Generation": context.generation}
+    return context, TestClient(app, client=LOOPBACK, headers=headers), ids
+
+
+def test_germ_handoff_uses_active_binding_and_reviewed_members(managed_handoff, monkeypatch):
+    from email import policy
+    from email.parser import BytesParser
+
+    from khipu import auditum_station
+    from khipu.compatibility import workspace_headers
+
+    context, client, ids = managed_handoff
+    path = "/api/owner/station/auditum/germ-handoff"
+    options = {"germ_url": "http://127.0.0.1:5192/akousma/auditum/import", "akousma_ids": ids}
+    expected = hashlib.sha256(
+        json.dumps(
+            ["germ", context.id, context.generation, str(context.paths["germ"].resolve())],
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    received = []
+    exports = []
+    export = auditum_station.export_encounter_auditum
+
+    def record_export(*args, **kwargs):
+        result = export(*args, **kwargs)
+        exports.append(result)
+        return result
+
+    def receive(**kwargs):
+        received.append(kwargs)
+        return 200, "{}"
+
+    monkeypatch.setattr(auditum_station, "export_encounter_auditum", record_export)
+    monkeypatch.setattr(auditum_station, "_post_loopback_germ", receive)
+    for headers in (
+        {"X-Khipu-Binding": "stale"},
+        {"X-Khipu-Binding": ""},
+        {**workspace_headers(context.id, context.generation, "stale"), "X-Khipu-Binding": expected},
+        [("X-Khipu-Binding", expected), ("X-Khipu-Binding", "stale")],
+    ):
+        assert client.post(path, json=options, headers=headers).status_code == 409
+    assert not exports and not received
+
+    response = client.post(path, json=options)
+    assert response.status_code == 200, response.text
+    assert response.json()["member_count"] == 2
+    assert len(received) == 1 and len(exports) == 2
+    headers = received[0]["headers"]
+    assert headers["X-Khipu-Binding"] == expected
+    message = BytesParser(policy=policy.default).parsebytes(
+        f"Content-Type: {headers['Content-Type']}\r\n\r\n".encode() + received[0]["payload"]
+    )
+    parts = list(message.iter_parts())
+    assert [part.get_param("name", header="content-disposition") for part in parts] == [
+        "mode",
+        "file",
+        "member_files",
+        "member_files",
+    ]
+    collection = json.loads(parts[1].get_payload(decode=True))
+    assert collection["missing_member_policy"] == "fail_closed"
+    assert {m["genesis_id"] for m in collection["members"]} == {e["genesis_id"] for e in exports}
+    assert [p.get_payload(decode=True) for p in parts[2:]] == [e["bytes"] for e in exports]
+    assert not any(e["audio_included"] for e in exports)
+
+    monkeypatch.setattr(
+        auditum_station, "_GERM_UPLOAD_LIMIT", sum(len(e["bytes"]) for e in exports)
+    )
+    assert client.post(path, json=options).status_code == 413
+    (context.paths["station"] / "auditum-reviews" / f"{ids[1]}.editorial.redacted.json").unlink()
+    assert client.post(path, json=options).status_code == 409
+    assert len(received) == 1
+
+
 def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station):
     import threading
     from email import policy as email_policy
@@ -3443,11 +3549,17 @@ def test_germ_handoff_loopback_validation_and_delivery(tmp_path, auditum_station
         for k, v in ws_headers.items():
             assert w_headers[k] == v
         w_parts = parse_multipart(w_headers["Content-Type"], w_body)
-        assert set(w_parts) == {"mode", "file"}
+        assert set(w_parts) == {"mode", "file", "member_files"}
         assert w_parts["mode"]["payload"] == b"prompt"
         assert w_parts["file"]["filename"].endswith(".auditum.collection.json")
         assert w_parts["file"]["content_type"] == "application/json"
-        auditum.validate_collection(json.loads(w_parts["file"]["payload"].decode("utf-8")))
+        collection = auditum.validate_collection(json.loads(w_parts["file"]["payload"]))
+        assert w_parts["member_files"]["content_type"] == "application/vnd.auditum+zip"
+        member_file = tmp_path / "member.auditum"
+        member_file.write_bytes(w_parts["member_files"]["payload"])
+        member = auditum.verify(member_file, verify_signatures=False)
+        assert member.ok
+        assert member.manifest["genesis_id"] == collection["members"][0]["genesis_id"]
 
         # 5. Redirect response from loopback receiver is refused (no SSRF bounce).
         response_mode["status"] = 302

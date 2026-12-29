@@ -45,6 +45,7 @@ _SESSION_OR_RUN_ID_RE = re.compile(r"^[a-zA-Z0-9._:-]{1,128}$")
 _MAX_WEAVE_MEMBERS = 128
 _GERM_HANDOFF_TIMEOUT_SECONDS = 5
 _GERM_RESPONSE_LIMIT = 64 * 1024
+_GERM_UPLOAD_LIMIT = 64 * 1024 * 1024
 _GERM_MODES = ("prompt", "sound", "both")
 
 
@@ -302,6 +303,14 @@ def _check_weave_options(options):
 
 def create_session_weave(svc, options):
     """Build and verify an auditum.collection/1 session_weave manifest fail-closed."""
+    metadata, _ = _build_session_weave(svc, options, collect_members=False)
+    return metadata
+
+
+def _build_session_weave(svc, options, *, collect_members: bool):
+    """Keep the exact reviewed exports only for the duration of a GERM handoff."""
+    member_files: list[bytes] = []
+    member_bytes = 0
     akousma_ids, run_ids, audience, projection, missing_policy = _check_weave_options(options)
     station = svc.workspace / "station"
     if svc.root != station / "feed":
@@ -419,6 +428,14 @@ def create_session_weave(svc, options):
                     include_audio=options.get("include_audio", False),
                     require_audio_release=options.get("require_audio_release", False),
                 )
+                if collect_members:
+                    archive = exported["bytes"]
+                    if not archive or not exported["verified"]:
+                        raise AuditumExportError("Missing verified session member")
+                    member_bytes += len(archive)
+                    if member_bytes > _GERM_UPLOAD_LIMIT:
+                        raise HTTPException(413, "Session exceeds the GERM import size limit")
+                    member_files.append(archive)
                 entry: dict = {
                     "akousma_id": member_id,
                     "status": "present",
@@ -555,7 +572,7 @@ def create_session_weave(svc, options):
                 "member_count": len(collection["members"]),
                 "verified": True,
                 "collection": collection,
-            }
+            }, member_files
     except HTTPException:
         raise
     except (
@@ -650,6 +667,7 @@ def _encode_multipart_form(
     filename: str,
     file_content_type: str,
     file_bytes: bytes,
+    member_files: list[bytes],
 ) -> tuple[bytes, str]:
     boundary = f"khipu-auditum-{uuid4().hex}"
     safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:180] or "export.auditum"
@@ -660,17 +678,23 @@ def _encode_multipart_form(
                 f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
             ).encode()
         )
-    parts.append(
-        (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_filename}"\r\n'
-            f"Content-Type: {file_content_type}\r\n"
-            "\r\n"
-        ).encode()
-        + file_bytes
-        + b"\r\n"
-    )
+
+    def add_file(field: str, name: str, mime: str, payload: bytes):
+        parts.append(
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{field}"; filename="{name}"\r\n'
+                f"Content-Type: {mime}\r\n\r\n"
+            ).encode()
+        )
+        parts.extend((payload, b"\r\n"))
+
+    add_file(file_field, safe_filename, file_content_type, file_bytes)
+    for index, payload in enumerate(member_files, start=1):
+        add_file("member_files", f"member-{index}.auditum", "application/vnd.auditum+zip", payload)
     parts.append(f"--{boundary}--\r\n".encode())
+    if sum(map(len, parts)) > _GERM_UPLOAD_LIMIT:
+        raise HTTPException(413, "Auditum upload exceeds the GERM import size limit")
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
@@ -749,6 +773,7 @@ def send_to_germ(
 
     audience = options.get("audience", "editorial")
     projection = options.get("projection", "redacted")
+    member_files: list[bytes] = []
     if kind == "encounter":
         export_opts = {
             k: v
@@ -795,7 +820,7 @@ def send_to_germ(
                 "lineage_attestations",
             )
         }
-        weave = create_session_weave(svc, weave_opts)
+        weave, member_files = _build_session_weave(svc, weave_opts, collect_members=True)
         file_bytes = json.dumps(
             weave["collection"], sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")
@@ -820,6 +845,7 @@ def send_to_germ(
         filename=filename,
         file_content_type=file_content_type,
         file_bytes=file_bytes,
+        member_files=member_files,
     )
     send_headers["Content-Type"] = content_type
     if token is not None:

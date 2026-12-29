@@ -1319,20 +1319,32 @@ def build_router(origins: dict, workspace_context=None, service_factory=None):
     @router.post("/api/owner/station/auditum/germ-handoff")
     async def owner_auditum_germ_handoff(request: Request):
         from .auditum_station import send_to_germ
+        from .compatibility import workspace_headers
+        from .owner_binding import germ_binding
 
         svc = auditum_owner(request)
         options = await body(request, limit=1024 * 1024)
         body_token = options.pop("germ_token", None)
         header_token = request.headers.get("x-germ-authorization")
         germ_token = header_token if header_token is not None else body_token
-        forwarded_workspace: dict[str, str] = {}
-        for header_name in ("X-Khipu-Workspace", "X-Khipu-Generation", "X-Khipu-Binding"):
-            value = request.headers.get(header_name.lower())
-            if value is not None:
-                forwarded_workspace[header_name] = value
         if workspace_context is not None:
-            forwarded_workspace.setdefault("X-Khipu-Workspace", workspace_context.id)
-            forwarded_workspace.setdefault("X-Khipu-Generation", workspace_context.generation)
+            forwarded_workspace = workspace_headers(
+                workspace_context.id,
+                workspace_context.generation,
+                germ_binding(workspace_context),
+                include_legacy=False,
+            )
+            for name, expected in forwarded_workspace.items():
+                for prefix in ("X-Khipu-", "X-Telar-", "X-Centaur-"):
+                    values = request.headers.getlist(prefix + name.removeprefix("X-Khipu-"))
+                    if any(value != expected for value in values):
+                        raise HTTPException(409, "GERM workspace binding mismatch")
+        else:
+            forwarded_workspace = {
+                name: request.headers[name]
+                for name in ("X-Khipu-Workspace", "X-Khipu-Generation", "X-Khipu-Binding")
+                if name in request.headers
+            }
         return await asyncio.to_thread(
             send_to_germ,
             svc,

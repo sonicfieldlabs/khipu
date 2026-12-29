@@ -96,10 +96,16 @@ chronology, attestation, and consent checks:
   `both`; session weaves require `mode: "prompt"`) to an explicit loopback
   HTTP `germ_url` (`127.0.0.1`, `localhost`, or `[::1]` with an explicit port
   and path, no credentials, query, fragment, proxy use, or redirect following).
+  For a weave, each present member travels in a repeated `member_files` part
+  using the exact archive approved for that export. The complete multipart
+  request is limited to 64 MiB. A missing approval stops the entire handoff.
   An optional owner-supplied bearer token (`X-Germ-Authorization` header or
   `germ_token` field, held in memory only and never stored or logged) is
   forwarded as `Authorization: Bearer <token>`, alongside active
   `X-Khipu-Workspace`, `X-Khipu-Generation`, and `X-Khipu-Binding` headers.
+  In workspace mode Khipu derives the binding from the active workspace,
+  generation, and resolved GERM output directory. A conflicting caller
+  binding returns HTTP 409 before export.
   Audio-only refusal layers carry `gate: "media_release"` and media-scoped
   `control_ids` (`media.release.withheld` or `media.export.ephemeral_local`).
   Unreachable local GERM instances return HTTP 503 with a clear retry or
